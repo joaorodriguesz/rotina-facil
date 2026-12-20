@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "configured": false,
+  "note": "Preenchido por devops-platform com a aprovação da pessoa. Só NOMES de secrets, nunca valores. A Factory só confere (saas-deploy.mjs check); o deploy exige aprovação explícita.",
+  "target": { "kind": "vps", "provider": "", "note": "kind: vps | claude-cloud | apk | play-store | app-store | other" },
+  "environments": {
+    "staging": { "onDemand": true, "url": "" },
+    "production": { "url": "" }
+  },
+  "artifacts": [],
+  "secrets": [],
+  "healthcheck": { "path": "", "expectStatus": 200 },
+  "rollback": { "strategy": "", "steps": "" }
+}

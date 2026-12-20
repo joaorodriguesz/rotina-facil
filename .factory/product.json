@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "slug": "rotina-facil",
+  "title": "RotinaFácil",
+  "created": "2026-12-20",
+  "factoryVersion": "0.4.1",
+  "origin": {
+    "type": "direct"
+  },
+  "platforms": [
+    "web"
+  ],
+  "payments": false,
+  "mockups": "all",
+  "stage": "discovery",
+  "stageHistory": [
+    {
+      "stage": "discovery",
+      "at": "2026-12-20T23:35:32.899Z"
+    }
+  ],
+  "gate": {
+    "status": "not-evaluated",
+    "score": null,
+    "evaluated": null
+  },
+  "plan": {
+    "status": "not-started"
+  },
+  "approvals": [],
+  "note": "Estado oficial do produto. Desenvolvimento funcional só no estágio development, com as aprovações readiness-gate e execution-plan.",
+  "updated": "2026-12-20T23:35:32Z"
+}

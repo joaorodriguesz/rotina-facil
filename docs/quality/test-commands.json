@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +.",
+  "suites": {}
+}

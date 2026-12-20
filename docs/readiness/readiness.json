@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "review_policy": 1,
+  "product": "rotina-facil",
+  "updated": "2026-12-20",
+  "note": "Preenchido pelos agentes. Pesos, áreas críticas e evidências mínimas são definidos pela Factory (readiness-gate.mjs), não por este arquivo. Estados: not-started | in-analysis | partially-defined | defined | validated | blocked.",
+  "areas": [
+    {
+      "id": "business",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "requirements",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "ux-nfr",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "architecture",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "data-api",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "security-privacy",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "infra-devops",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    },
+    {
+      "id": "costs-risks",
+      "status": "not-started",
+      "evidence": [],
+      "notes": "",
+      "blockers": []
+    }
+  ],
+  "decisions": [],
+  "assumptions": [],
+  "platforms": [
+    "web"
+  ]
+}
