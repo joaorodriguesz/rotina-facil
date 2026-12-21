@@ -7,9 +7,15 @@
   "areas": [
     {
       "id": "business",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/discovery/PRODUCT_BRIEF.md",
+        "docs/discovery/MARKET_RESEARCH.md",
+        "docs/discovery/COMPETITOR_ANALYSIS.md",
+        "docs/discovery/BUSINESS_VALIDATION.md",
+        "docs/discovery/reviews/AREA1_REVIEW_project-delivery.md"
+      ],
+      "notes": "Dono: business-product. Revisado por project-delivery (G1-G4 e M1-M6 resolvidos). Sem entrevistas com clientes reais: risco registrado; uso pessoal.",
       "blockers": []
     },
     {

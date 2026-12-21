@@ -1,0 +1,81 @@
+# Product & Architecture Readiness Report — RotinaFácil
+
+> Gerado por `readiness-gate.mjs` em 2026-12-20T23:41:10Z. Não edite à mão: rode a avaliação de novo.
+
+**Resultado:** NÃO APROVADO · **Score:** 15% (mínimo 90%) · **Estágio:** discovery
+
+**Plataformas:** web
+
+## Pontuação por área
+
+| Área | Peso | Crítica | Alegado | Considerado | Pontos |
+|---|---|---|---|---|---|
+| Negócio e mercado | 15% | não | Validado | Validado | 15 |
+| Requisitos e regras | 20% | sim | Não iniciado | Não iniciado | 0 |
+| UX e requisitos não funcionais | 10% | não | Não iniciado | Não iniciado | 0 |
+| Arquitetura e decisões técnicas | 20% | sim | Não iniciado | Não iniciado | 0 |
+| Banco e APIs | 10% | não | Não iniciado | Não iniciado | 0 |
+| Segurança e privacidade | 10% | sim | Não iniciado | Não iniciado | 0 |
+| Infraestrutura e DevOps | 10% | não | Não iniciado | Não iniciado | 0 |
+| Custos, riscos e planejamento | 5% | não | Não iniciado | Não iniciado | 0 |
+
+## Condições do gate
+
+| Condição | Resultado | Detalhe |
+|---|---|---|
+| Score geral ≥ 90% | FALHA | 15% |
+| Áreas críticas (requisitos, arquitetura, segurança e privacidade) validadas | FALHA | requirements, architecture, security-privacy |
+| Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | FALHA | requirements=Não iniciado, ux-nfr=Não iniciado, architecture=Não iniciado, data-api=Não iniciado, security-privacy=Não iniciado, infra-devops=Não iniciado, costs-risks=Não iniciado |
+| Nenhuma área bloqueada | OK | ok |
+| Nenhum bloqueador crítico (score alto não supera risco grave) | OK | ok |
+| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 10 decisão(ões), 1 pendente(s) de confirmação |
+
+## Evidências
+
+| Área | Documento | Obrigatório | Situação |
+|---|---|---|---|
+| business | `docs/discovery/PRODUCT_BRIEF.md` | sim | OK |
+| business | `docs/discovery/MARKET_RESEARCH.md` | sim | OK |
+| business | `docs/discovery/COMPETITOR_ANALYSIS.md` | sim | OK |
+| business | `docs/discovery/BUSINESS_VALIDATION.md` | sim | OK |
+| business | `docs/discovery/reviews/AREA1_REVIEW_project-delivery.md` | não | OK |
+| requirements | `docs/discovery/PRD.md` | sim | ainda é modelo (marca factory:template presente) |
+| requirements | `docs/requirements/BUSINESS_RULES.md` | sim | ainda é modelo (marca factory:template presente) |
+| ux-nfr | `docs/ux/UX_UI_SPECIFICATION.md` | sim | ainda é modelo (marca factory:template presente) |
+| ux-nfr | `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md` | sim | ainda é modelo (marca factory:template presente) |
+| architecture | `docs/architecture/ARCHITECTURE.md` | sim | ainda é modelo (marca factory:template presente) |
+| architecture | `docs/architecture/adr/ADR-0001-architecture-style.md` | sim | ainda é modelo (marca factory:template presente) |
+| data-api | `docs/data/DATA_MODEL.md` | sim | ainda é modelo (marca factory:template presente) |
+| data-api | `docs/api/API_CONTRACTS.md` | sim | ainda é modelo (marca factory:template presente) |
+| security-privacy | `docs/security/SECURITY_REQUIREMENTS.md` | sim | ainda é modelo (marca factory:template presente) |
+| security-privacy | `docs/security/LGPD_COMPLIANCE_ASSESSMENT.md` | sim | ainda é modelo (marca factory:template presente) |
+| infra-devops | `docs/infrastructure/INFRASTRUCTURE_PLAN.md` | sim | ainda é modelo (marca factory:template presente) |
+| infra-devops | `docs/quality/TEST_STRATEGY.md` | sim | ainda é modelo (marca factory:template presente) |
+| costs-risks | `docs/planning/COST_ESTIMATION.md` | sim | ainda é modelo (marca factory:template presente) |
+| costs-risks | `docs/planning/RISK_ANALYSIS.md` | sim | ainda é modelo (marca factory:template presente) |
+| costs-risks | `docs/discovery/PRODUCT_ROADMAP.md` | sim | ainda é modelo (marca factory:template presente) |
+
+## Bloqueadores
+
+Nenhum registrado.
+
+## Inconsistências encontradas
+
+Nenhuma.
+
+## Decisões e premissas registradas
+
+- Nenhuma decisão registrada.
+- Nenhuma premissa registrada.
+
+## Notas por área
+
+- **Negócio e mercado:** Dono: business-product. Revisado por project-delivery (G1-G4 e M1-M6 resolvidos). Sem entrevistas com clientes reais: risco registrado; uso pessoal.
+
+## Aprovação humana
+
+Ainda não aprovado por uma pessoa.
+
+## Recomendação
+
+Não avance para o planejamento. Resolva primeiro as condições em FALHA e as inconsistências acima, começando pelas áreas críticas.

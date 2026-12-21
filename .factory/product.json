@@ -12,22 +12,26 @@
   ],
   "payments": false,
   "mockups": "all",
-  "stage": "discovery",
+  "stage": "readiness",
   "stageHistory": [
     {
       "stage": "discovery",
       "at": "2026-12-20T23:35:32.899Z"
+    },
+    {
+      "stage": "readiness",
+      "at": "2026-12-20T23:41:10Z"
     }
   ],
   "gate": {
-    "status": "not-evaluated",
-    "score": null,
-    "evaluated": null
+    "status": "not-approved",
+    "score": 15,
+    "evaluated": "2026-12-20T23:41:10Z"
   },
   "plan": {
     "status": "not-started"
   },
   "approvals": [],
   "note": "Estado oficial do produto. Desenvolvimento funcional só no estágio development, com as aprovações readiness-gate e execution-plan.",
-  "updated": "2026-12-20T23:35:32Z"
+  "updated": "2026-12-20T23:41:10Z"
 }
