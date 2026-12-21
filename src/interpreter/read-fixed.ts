@@ -226,6 +226,8 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
     title = { value, origin: 'explicit', span: [texts[0]?.sp[0] ?? 0, texts[texts.length - 1]?.sp[1] ?? 0] };
   }
   if (title && /^\d+$/.test(trimmed.flat().at(-1)?.text ?? '')) return unparsed('title-loose-number', title.span);
+  // duração sem "por" sobrando no texto ("correr 30 min às 6"): não vira título com duração embutida (T-022, M2)
+  if (/(?<![a-z0-9])\d+\s*(?:minutos?|min|horas?)(?![a-z])|(?<![a-z])meia hora(?![a-z])/.test(work)) return unparsed('duration-not-understood');
   const typeId = typeFor(trimmed.flat(), context.types, n, shift);
 
   // campos de horário
