@@ -8,12 +8,14 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLayers, RULES as LAYER_RULES } from './check-layers.mjs';
 import { checkSinks, RULES as SINK_RULES } from './check-sinks.mjs';
+import { checkIcons, RULES as ICON_RULES } from './check-icons.mjs';
 import { walkSources } from './lib/static-common.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures', 'static');
 const suites = [
   { name: 'layers', rules: LAYER_RULES, run: (dir) => checkLayers(dir) },
   { name: 'sinks', rules: SINK_RULES, run: (dir) => checkSinks([dir]) },
+  { name: 'icons', rules: ICON_RULES, run: (dir) => checkIcons({ iconsDir: dir, scan: [dir] }) },
 ];
 
 const failures = [];
@@ -54,4 +56,4 @@ if (failures.length) {
   console.error(`check-static-selftest: FALHOU (${failures.length} falha(s), ${passed} verificação(ões) ok)`);
   process.exit(1);
 }
-console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length} regras)`);
+console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length + ICON_RULES.length} regras)`);
