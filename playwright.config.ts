@@ -1,14 +1,18 @@
 import { defineConfig } from '@playwright/test';
 
-// E2E (T-007). Usa o Microsoft Edge JÁ instalado (channel 'msedge'): nenhum navegador é baixado.
+// E2E (T-007). Usa um navegador JÁ instalado, nunca baixa nenhum. Padrão: Microsoft Edge ('msedge').
+// No CI (T-009) o runner ubuntu-latest já traz o Google Chrome: defina PW_CHANNEL=chrome.
 // Sem WebKit aqui (T-008). Serve o pacote de `npm run build` por `vite preview`.
-// Para usar o Chrome instalado, troque o channel para 'chrome'.
+// Sem @types/node no projeto: leitura da variável por globalThis (tipagem mínima).
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const channel = env?.PW_CHANNEL || 'msedge';
+
 export default defineConfig({
   testDir: 'tests/e2e',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    channel: 'msedge',
+    channel,
     viewport: { width: 360, height: 640 },
   },
   webServer: {

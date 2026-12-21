@@ -1,0 +1,68 @@
+# CI do RotinaFácil (T-009; ADR-0003, SEC-18..23). Só leitura, sem segredos.
+# NÃO foi executado no GitHub ainda. Tornar o job `build` verificação obrigatória da `main`
+# é passo manual com "sim" da pessoa (T-011).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Token somente leitura. Nenhum job amplia isto. Sem `secrets:` em lugar nenhum.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # O runner já traz o Google Chrome; o Playwright usa-o e NÃO baixa navegadores.
+      PW_CHANNEL: chrome
+    steps:
+      # actions/checkout v7.0.1 (commit conferido em 2026-12-21 no repositório oficial)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0 (commit conferido em 2026-12-21 no repositório oficial)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Instalar dependências (sem scripts de instalação)
+        run: npm ci --ignore-scripts
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Testes unitários (Vitest)
+        run: npm run test:unit
+
+      - name: Testes unitários (node --test)
+        run: npm run test:unit-node
+
+      - name: Verificações estáticas
+        run: npm run check:static
+
+      - name: Auditoria de dependências de produção (alto e crítico; ADR-0003, SEC-20)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Auditoria completa (informativa)
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Build
+        run: npm run build
+
+      - name: E2E (Chrome do runner)
+        run: npm run test:e2e
+
+      - name: Tamanho do pacote (informativo)
+        run: npm run check:size
+        continue-on-error: true
