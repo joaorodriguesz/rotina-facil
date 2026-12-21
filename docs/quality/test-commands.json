@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Existem typecheck, build, static (check:static), static-selftest (T-002), ux, unit (Vitest, T-005), unit-node (node --test) e trace (check:trace, G6). As demais suítes entram conforme TEST_STRATEGY seção 11, só quando o comando existir e rodar.",
+  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Existem typecheck, build, static (check:static), static-selftest (T-002), ux, unit (Vitest, T-005), unit-node (node --test) trace (check:trace, G6) e coverage (T-006, G7: registro, não obrigatória). As demais suítes entram conforme TEST_STRATEGY seção 11, só quando o comando existir e rodar.",
   "suites": {
     "typecheck": {
       "cmd": [
@@ -73,6 +73,15 @@
       ],
       "required": true,
       "timeoutSec": 120
+    },
+    "coverage": {
+      "cmd": [
+        "npm",
+        "run",
+        "test:coverage"
+      ],
+      "required": false,
+      "timeoutSec": 300
     }
   }
 }
