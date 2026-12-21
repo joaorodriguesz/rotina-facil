@@ -3,6 +3,7 @@ import { createRulesInterpreter, DURATION_SUGGESTIONS, ITEMS_MAX, roundToGrid, T
 import type { InterpretInput, InterpretResult, ParsedItem } from '../../src/interpreter';
 import { LIMITS } from '../../src/domain/limits';
 import { roundTimeToGrid } from '../../src/domain/time/grid';
+import { splitOvernight } from '../../src/domain/rules/overnight';
 
 const TYPES = [
   { id: 1, name: 'Trabalho' },
@@ -286,5 +287,93 @@ describe('RN-66a: travessia da meia-noite só marcada (RF-03 e)', () => {
   it('RN-66a: início por duração que passa de 24:00 cruza ("às 23h por 2 horas" = 23:00 até 01:00)', async () => {
     const { item } = await one('ronda sábado às 23h por 2 horas');
     expect([val(item.fields.start), val(item.fields.end), item.crossesMidnight]).toEqual([1380, 60, true]);
+  });
+});
+
+describe('RN-34a e RN-31a: intervalo "X às Y" sem "das" antes (G1) lido por inteiro, nunca com número no título', () => {
+  const cases: [string, string | undefined, number, number, number[] | undefined][] = [
+    ['trabalho segunda 9 às 18', 'trabalho', 540, 1080, [0]],
+    ['reunião segunda 14 às 15', 'reunião', 840, 900, [0]],
+    ['trabalho seg 9 às 18', 'trabalho', 540, 1080, [0]],
+    ['trabalho seg 9 as 18', 'trabalho', 540, 1080, [0]],
+    ['trabalho 9h as 18h', 'trabalho', 540, 1080, undefined],
+    ['trabalho 9 às 18', 'trabalho', 540, 1080, undefined],
+    ['reunião 14 às 15', 'reunião', 840, 900, undefined],
+    ['trabalho das 9 às 18', 'trabalho', 540, 1080, undefined],
+    ['trabalho segunda das 9 às 18', 'trabalho', 540, 1080, [0]],
+    ['reunião segunda 9 até 18', 'reunião', 540, 1080, [0]],
+  ];
+  it.each(cases)('RN-34a: "%s" vira início/fim certos e título limpo', async (text, title, start, end, days) => {
+    const { item } = await one(text);
+    expect(val(item.fields.title)).toBe(title);
+    expect(val(item.fields.start)).toBe(start);
+    expect(val(item.fields.end)).toBe(end);
+    expect(val(item.fields.days)).toEqual(days);
+    expect(item.crossesMidnight).toBeUndefined();
+  });
+  it('RN-31a: "reunião segunda 9 às 10" (as duas pontas ambíguas) pergunta e não põe número no título', async () => {
+    const r = await run('reunião segunda 9 às 10');
+    const item = r.items[0];
+    expect(item?.kind === 'fixed' && item.fields.title?.value).toBe('reunião');
+    expect(r.questions.map((q) => q.field).sort()).toEqual(['end', 'start']);
+  });
+  it('RN-31a: título nunca termina em número solto ("por 1 hora e 7" vira "Não entendi")', async () => {
+    const r = await run('reunião segunda às 9h por 1 hora e 7');
+    expect(r.items).toEqual([]);
+    expect(r.unparsed).toHaveLength(1);
+  });
+});
+
+describe('RN-66a e D-73: fim 0h é 24:00, turnos de 12 h e limite de 24 h (G2, M1, M3)', () => {
+  it('RN-66a: "22h às 0h", "22h às 00:00" e "22h às meia-noite" saem iguais: fim 1440, sem travessia', async () => {
+    for (const text of ['plantão sexta das 22h às 0h', 'plantão sexta das 22h às 00:00', 'plantão sexta das 22h à meia-noite']) {
+      const { item } = await one(text);
+      expect([val(item.fields.start), val(item.fields.end), item.crossesMidnight]).toEqual([1320, 1440, undefined]);
+    }
+  });
+  it.each([['19h às 7h', 1140, 420], ['18h às 6h', 1080, 360], ['20h às 8h', 1200, 480], ['22h às 10h', 1320, 600]])(
+    'RN-66a: turno de 12 h "plantão sexta %s" cruza a meia-noite sem pergunta (D-73)',
+    async (hours, start, end) => {
+      const { item, r } = await one(`plantão sexta das ${hours}`);
+      expect([val(item.fields.start), val(item.fields.end), item.crossesMidnight]).toEqual([start, end, true]);
+      expect(r.questions).toEqual([]);
+    },
+  );
+  it('D-22: "das 10 da noite às 9 da noite" e início antes das 17:00 seguem "Não entendi"', async () => {
+    for (const text of ['reunião segunda das 10 da noite às 9 da noite', 'plantão sexta das 16h às 4h']) {
+      const r = await run(text);
+      expect(r.items).toEqual([]);
+      expect(r.unparsed).toHaveLength(1);
+    }
+  });
+  it('D-73: travessia por duração só com início >= 17:00 e fim <= 12:00 ("21h por 20 horas" é "Não entendi")', async () => {
+    for (const text of ['plantão sexta às 21h por 20 horas', 'plantão sexta às 22h por 23 horas', 'plantão sexta às 22h por 24 horas']) {
+      const r = await run(text);
+      expect(r.items).toEqual([]);
+      expect(r.unparsed).toHaveLength(1);
+    }
+    const { item } = await one('plantão sexta às 22h por 14 horas');
+    expect([val(item.fields.end), item.crossesMidnight]).toEqual([720, true]);
+  });
+});
+
+describe('RN-66a: composição interpretador -> splitOvernight (T-015)', () => {
+  it('RN-66a: a frase (e) vira o par sexta 22:00-24:00 + sábado 00:00-06:00 no domínio', async () => {
+    const { item } = await one('plantão sexta das 22h às 6h');
+    const sp = splitOvernight(val(item.fields.days) ?? [], val(item.fields.start) ?? -1, val(item.fields.end) ?? -1);
+    expect(sp).toEqual({
+      ok: true,
+      value: { kind: 'pair', first: { days: [4], start: 1320, end: 1440 }, second: { days: [5], start: 0, end: 360 } },
+    });
+  });
+  it('RN-66a: domingo vira segunda; "22h às 0h" e "22h às meia-noite" são bloco único', async () => {
+    const dom = await one('plantão domingo das 19h às 7h');
+    const sp = splitOvernight(val(dom.item.fields.days) ?? [], val(dom.item.fields.start) ?? -1, val(dom.item.fields.end) ?? -1);
+    expect(sp.ok && sp.value.kind === 'pair' && sp.value.second.days).toEqual([0]);
+    for (const text of ['plantão sexta das 22h às 0h', 'plantão sexta das 22h às meia-noite']) {
+      const { item } = await one(text);
+      const one1 = splitOvernight(val(item.fields.days) ?? [], val(item.fields.start) ?? -1, val(item.fields.end) ?? -1);
+      expect(one1).toEqual({ ok: true, value: { kind: 'single', block: { days: [4], start: 1320, end: 1440 } } });
+    }
   });
 });

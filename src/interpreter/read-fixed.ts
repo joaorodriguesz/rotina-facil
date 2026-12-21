@@ -13,8 +13,8 @@ import { ACTIVITY_SIGNALS, TITLE_FILLERS, TYPE_KEYWORDS } from './vocab/pt-BR/ty
 /** Duplica `LIMITS.itemTitleMax` do domain (a camada só importa tipos de lá); um teste garante a igualdade. */
 export const TITLE_MAX = 80;
 export const GRID = 15;
-/** Travessia da meia-noite só para início a partir das 18:00 e fim até 12:00 (plantão, RN-66); fora disso é "Não entendi" (D-22). Proposta: confirmar com business-product. */
-const OVERNIGHT_START_MIN = 1080;
+/** Travessia da meia-noite (D-73): início a partir das 17:00, fim até 12:00 e duração até 24 h (plantão, RN-66); fora disso é "Não entendi" (D-22). */
+const OVERNIGHT_START_MIN = 1020;
 const OVERNIGHT_END_MAX = 720;
 const DAY_MINUTES = 1440;
 /** Durações sugeridas quando falta o fim (RN-31). */
@@ -43,7 +43,9 @@ const BARE = String.raw`\d{1,2}(?![\d:a-z])`;
 const CORE = `(?:${SPECIAL}|${UNIT}|(?:${HOUR_ALT})(?![a-z])|${BARE})`;
 const TIME = `${CORE}(?: e (?:meia|quinze|quarenta e cinco))?(?: (?:${MARK_ALT}))?`;
 const PRE = String.raw`(?:(?:as|ao|das|dos|de|do|pelas)\s+)`;
-const SEP = String.raw`(?:\s+(?:as|a|ate)\s+|\s*[-–—]\s*)`;
+const SEP = String.raw`(?<sep>\s+(?:as|a|ate)\s+|\s*[-–—]\s*)`;
+/** "9 às 18" sem "das" antes: o "às"/"até" entre duas horas basta para ler o intervalo (G1). */
+const WEAK_SEP_RE = /^\s+(?:as|ate)\s+$/;
 const RANGE_RE = new RegExp(`(?<![a-z0-9])(?<pre>${PRE})?(?<l>${TIME})${SEP}(?:${PRE})?(?<r>${TIME})(?![a-z0-9])`, 'g');
 const SINGLE_RE = new RegExp(`(?<![a-z0-9])(?<pre>${PRE})?(?<t>${TIME})(?![a-z0-9])`, 'g');
 const STRONG_RE = new RegExp(`^(?:${SPECIAL}|${UNIT})|(?: (?:${MARK_ALT}))$`);
@@ -152,7 +154,7 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
   for (const m of work.matchAll(RANGE_RE)) {
     const g = m.groups ?? {};
     const strong = STRONG_RE.test(g['l'] ?? '') || STRONG_RE.test(g['r'] ?? '');
-    if (!g['pre'] && !strong) continue;
+    if (!g['pre'] && !strong && !WEAK_SEP_RE.test(g['sep'] ?? '')) continue;
     ranges.push({ index: m.index, text: m[0], pre: Boolean(g['pre']) });
   }
   let startR: TimeReading | undefined;
@@ -173,7 +175,7 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
       if (!o) return unparsed('end-not-after-start', full(range.index, range.index + range.text.length));
       startR = o.start;
       endR = o.end;
-      crosses = true;
+      crosses = o.crosses;
     } else return unparsed(r.reason, full(range.index, range.index + range.text.length));
     if (duration) return unparsed('duration-and-end');
   } else {
@@ -223,6 +225,7 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
     if ([...value].length > TITLE_MAX) return unparsed('title-too-long');
     title = { value, origin: 'explicit', span: [texts[0]?.sp[0] ?? 0, texts[texts.length - 1]?.sp[1] ?? 0] };
   }
+  if (title && /^\d+$/.test(trimmed.flat().at(-1)?.text ?? '')) return unparsed('title-loose-number', title.span);
   const typeId = typeFor(trimmed.flat(), context.types, n, shift);
 
   // campos de horário
@@ -261,6 +264,7 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
     const total = start.value + duration.value;
     const raw = total > DAY_MINUTES ? total - DAY_MINUTES : total;
     crosses = total > DAY_MINUTES;
+    if (crosses && (start.value < OVERNIGHT_START_MIN || raw > OVERNIGHT_END_MAX)) return unparsed('overnight-out-of-range', duration.span);
     const rd = roundToGrid(raw);
     const f: Field<MinuteOfDay> = { value: rd.value, origin: 'deduced', span: duration.span, note: 'end-from-duration' };
     end = rd.adjustedFrom === null ? f : { ...f, origin: 'rounded', adjustedFrom: rd.adjustedFrom };
@@ -300,7 +304,7 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
   return { kind: 'item', item, questions };
 
   /** "22h às 6h": início explícito e fim que não vem depois dele no mesmo dia. Só marca a travessia (RN-66). */
-  function overnight(text: string): { start: TimeReading; end: TimeReading } | null {
+  function overnight(text: string): { start: TimeReading; end: TimeReading; crosses: boolean } | null {
     const sep = /(?:^| )(?:as|a|ate)(?= )| ?[-–—] ?/g;
     for (const s of text.matchAll(sep)) {
       const e = s.index + s[0].length;
@@ -309,10 +313,16 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
       if (left.kind !== 'time') continue;
       const right = shiftReading(rightRaw, e);
       if (left.minutes < OVERNIGHT_START_MIN) continue;
-      if (right.kind === 'time' && right.minutes < left.minutes && right.minutes <= OVERNIGHT_END_MAX) return { start: left, end: right };
-      if (right.kind === 'ask' && right.candidates.every((c) => c < left.minutes) && Math.min(...right.candidates) <= OVERNIGHT_END_MAX) {
-        const lowest = Math.min(...right.candidates);
-        return { start: left, end: { kind: 'time', minutes: lowest, origin: 'deduced', span: right.span, note: 'range-deduced' } };
+      // "22h às 0h" é 24:00 do mesmo dia: bloco único, sem travessia (igual a "meia-noite"; `splitOvernight`)
+      if (right.kind === 'time' && right.minutes === 0) return { start: left, end: { ...right, minutes: DAY_MINUTES }, crosses: false };
+      if (right.kind === 'time' && right.minutes < left.minutes && right.minutes <= OVERNIGHT_END_MAX) return { start: left, end: right, crosses: true };
+      if (right.kind === 'ask') {
+        // leitura única: só sobram candidatas abaixo do início, ou a candidata 12 h depois é o próprio início (19h às 7h)
+        const below = right.candidates.filter((c) => c < left.minutes);
+        const rest = right.candidates.filter((c) => c >= left.minutes);
+        if (below.length > 0 && rest.every((c) => c === left.minutes) && Math.min(...below) <= OVERNIGHT_END_MAX) {
+          return { start: left, end: { kind: 'time', minutes: Math.min(...below), origin: 'deduced', span: right.span, note: 'range-deduced' }, crosses: true };
+        }
       }
     }
     return null;
