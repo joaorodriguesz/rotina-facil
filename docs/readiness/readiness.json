@@ -20,9 +20,15 @@
     },
     {
       "id": "requirements",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/discovery/PRD.md",
+        "docs/requirements/BUSINESS_RULES.md",
+        "docs/discovery/reviews/AREA2_REVIEW_software-architecture.md",
+        "docs/discovery/reviews/AREA2_REVIEW_qa-testing.md",
+        "docs/discovery/reviews/AREA2_RECHECK.md"
+      ],
+      "notes": "Dono: business-product. Revisado por software-architecture e qa-testing; graves resolvidos e reconferidos (G1 HTTPS aceito pelo usuário). Decisões D-11..D-29 confirmadas.",
       "blockers": []
     },
     {

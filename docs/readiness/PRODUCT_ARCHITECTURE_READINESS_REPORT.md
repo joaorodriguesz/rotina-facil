@@ -1,8 +1,8 @@
 # Product & Architecture Readiness Report — RotinaFácil
 
-> Gerado por `readiness-gate.mjs` em 2026-12-20T23:41:10Z. Não edite à mão: rode a avaliação de novo.
+> Gerado por `readiness-gate.mjs` em 2026-12-21T00:07:09Z. Não edite à mão: rode a avaliação de novo.
 
-**Resultado:** NÃO APROVADO · **Score:** 15% (mínimo 90%) · **Estágio:** discovery
+**Resultado:** NÃO APROVADO · **Score:** 35% (mínimo 90%) · **Estágio:** readiness
 
 **Plataformas:** web
 
@@ -11,7 +11,7 @@
 | Área | Peso | Crítica | Alegado | Considerado | Pontos |
 |---|---|---|---|---|---|
 | Negócio e mercado | 15% | não | Validado | Validado | 15 |
-| Requisitos e regras | 20% | sim | Não iniciado | Não iniciado | 0 |
+| Requisitos e regras | 20% | sim | Validado | Validado | 20 |
 | UX e requisitos não funcionais | 10% | não | Não iniciado | Não iniciado | 0 |
 | Arquitetura e decisões técnicas | 20% | sim | Não iniciado | Não iniciado | 0 |
 | Banco e APIs | 10% | não | Não iniciado | Não iniciado | 0 |
@@ -23,12 +23,12 @@
 
 | Condição | Resultado | Detalhe |
 |---|---|---|
-| Score geral ≥ 90% | FALHA | 15% |
-| Áreas críticas (requisitos, arquitetura, segurança e privacidade) validadas | FALHA | requirements, architecture, security-privacy |
-| Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | FALHA | requirements=Não iniciado, ux-nfr=Não iniciado, architecture=Não iniciado, data-api=Não iniciado, security-privacy=Não iniciado, infra-devops=Não iniciado, costs-risks=Não iniciado |
+| Score geral ≥ 90% | FALHA | 35% |
+| Áreas críticas (requisitos, arquitetura, segurança e privacidade) validadas | FALHA | architecture, security-privacy |
+| Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | FALHA | ux-nfr=Não iniciado, architecture=Não iniciado, data-api=Não iniciado, security-privacy=Não iniciado, infra-devops=Não iniciado, costs-risks=Não iniciado |
 | Nenhuma área bloqueada | OK | ok |
 | Nenhum bloqueador crítico (score alto não supera risco grave) | OK | ok |
-| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 10 decisão(ões), 1 pendente(s) de confirmação |
+| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 30 decisão(ões), 0 pendente(s) de confirmação |
 
 ## Evidências
 
@@ -39,8 +39,11 @@
 | business | `docs/discovery/COMPETITOR_ANALYSIS.md` | sim | OK |
 | business | `docs/discovery/BUSINESS_VALIDATION.md` | sim | OK |
 | business | `docs/discovery/reviews/AREA1_REVIEW_project-delivery.md` | não | OK |
-| requirements | `docs/discovery/PRD.md` | sim | ainda é modelo (marca factory:template presente) |
-| requirements | `docs/requirements/BUSINESS_RULES.md` | sim | ainda é modelo (marca factory:template presente) |
+| requirements | `docs/discovery/PRD.md` | sim | OK |
+| requirements | `docs/requirements/BUSINESS_RULES.md` | sim | OK |
+| requirements | `docs/discovery/reviews/AREA2_REVIEW_software-architecture.md` | não | OK |
+| requirements | `docs/discovery/reviews/AREA2_REVIEW_qa-testing.md` | não | OK |
+| requirements | `docs/discovery/reviews/AREA2_RECHECK.md` | não | OK |
 | ux-nfr | `docs/ux/UX_UI_SPECIFICATION.md` | sim | ainda é modelo (marca factory:template presente) |
 | ux-nfr | `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md` | sim | ainda é modelo (marca factory:template presente) |
 | architecture | `docs/architecture/ARCHITECTURE.md` | sim | ainda é modelo (marca factory:template presente) |
@@ -71,6 +74,7 @@ Nenhuma.
 ## Notas por área
 
 - **Negócio e mercado:** Dono: business-product. Revisado por project-delivery (G1-G4 e M1-M6 resolvidos). Sem entrevistas com clientes reais: risco registrado; uso pessoal.
+- **Requisitos e regras:** Dono: business-product. Revisado por software-architecture e qa-testing; graves resolvidos e reconferidos (G1 HTTPS aceito pelo usuário). Decisões D-11..D-29 confirmadas.
 
 ## Aprovação humana
 
