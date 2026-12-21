@@ -12,7 +12,10 @@ Requisitos: Node 22.18 ou superior e npm 10 ou superior.
 ```
 npm ci --ignore-scripts   # instala as dependências exatas do package-lock.json
 npm run dev               # servidor local de desenvolvimento
-npm run build             # verificação de tipos e build em dist/
+npm run build             # tipos + build em dist/ (scripts/build.mjs injeta a CSP por <meta>, único dono)
+npm run preview           # serve o dist em http://127.0.0.1:4173 (vite preview)
+npm run test:e2e          # Playwright a 360 px com o Edge já instalado (precisa do dist: rode build antes)
+npm run check:size        # tamanho gzip do dist (G9, informativo, não bloqueia; referência 500 KB)
 npm run typecheck         # só a verificação de tipos
 npm run test:unit         # Vitest (tests/unit/**/*.test.ts)
 npm run test:unit-node    # node --test (tests/unit/**/*.test.mjs)
@@ -67,8 +70,9 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 | `preact` | 11.3.0 | MIT | produção (UI) |
 | `typescript` | 7.1.2 | Apache-2.0 | desenvolvimento |
 | `vite` | 8.4.4 | MIT | desenvolvimento |
+| `@playwright/test` | 1.66.1 | Apache-2.0 | desenvolvimento (E2E; traz `playwright` e `playwright-core`, ambos 1.66.1 Apache-2.0, sem script de instalação) |
 
-O `.npmrc` usa `ignore-scripts=true` e `save-exact=true`. Nenhuma outra dependência foi aprovada nesta etapa.
+O `.npmrc` usa `ignore-scripts=true` e `save-exact=true`. Os navegadores do Playwright NÃO são baixados: o E2E usa o Microsoft Edge instalado (`channel: 'msedge'`; para Chrome, troque o channel em `playwright.config.ts`). Sem o navegador, o E2E falha por ambiente, e isso não é verde. WebKit fica para T-008.
 
 ## Documentação
 - [Contexto do projeto](PROJECT_CONTEXT.md)
