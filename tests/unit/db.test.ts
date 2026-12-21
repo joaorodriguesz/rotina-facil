@@ -248,6 +248,25 @@ describe('db.ts: registro corrompido (I-11, SEC-07: INCONSISTENT_RECORD, nada ap
     db.close();
   });
 
+  it('G1: chave de 100000 caracteres com marcador não aparece no erro (getAll, get e put)', async () => {
+    const db = await open();
+    const marker = 'SEGREDO-' + 'y'.repeat(100000);
+    await rawPut(db, 'kv', { counters: { type: 0, fixed: 0, activity: 0, session: 0, task: 0, subroutineItem: 0 } }, 'meta');
+    await rawPut(db, 'weeks', { ...aWeek(), weekStart: marker });
+    const all = await runTransaction(db, ['weeks'], 'readonly', (tx) => tx.getAll('weeks'));
+    expect(!all.ok && all.error.code).toBe('INCONSISTENT_RECORD');
+    expect(!all.ok && 'key' in all.error).toBe(false);
+    expect(JSON.stringify(all)).not.toContain('SEGREDO');
+    const one = await runTransaction(db, ['weeks'], 'readonly', (tx) => tx.get('weeks', marker));
+    expect(!one.ok && one.error.code).toBe('INCONSISTENT_RECORD');
+    expect(JSON.stringify(one)).not.toContain('SEGREDO');
+    const put = await runTransaction(db, ['weeks', 'kv'], 'readwrite', (tx) => tx.put('weeks', { ...aWeek(), weekStart: marker }));
+    expect(!put.ok && put.error.code).toBe('INVALID_RECORD');
+    expect(JSON.stringify(put)).not.toContain('SEGREDO');
+    expect(JSON.stringify(put).length).toBeLessThan(1000);
+    db.close();
+  });
+
   it('getAll acusa o registro corrompido, conta quantos são e não apaga nem conserta nenhum', async () => {
     const db = await open();
     await rawPut(db, 'kv', { counters: { type: 0, fixed: 0, activity: 0, session: 0, task: 3, subroutineItem: 0 } }, 'meta');

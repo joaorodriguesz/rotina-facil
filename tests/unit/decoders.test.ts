@@ -22,6 +22,8 @@ describe('decodificadores: registros válidos (I-11, SEC-07)', () => {
     expect(decoded.ok && decoded.value).toEqual(type);
     expect(decoded.ok && decoded.value === type).toBe(false);
     expect(decodeFixedItem(aFixed()).ok).toBe(true);
+    expect(decodeFixedItem({ ...aFixed(), days: new Array(3) }).ok).toBe(false); // M2: array esparso
+    expect(decodeWeek({ ...aWeek(), sessions: new Array(2) }).ok).toBe(false);
     expect(decodeActivity(anActivity()).ok).toBe(true);
     expect(decodeTask(aTask()).ok).toBe(true);
     expect(decodeChecklistItem(anItem()).ok).toBe(true);

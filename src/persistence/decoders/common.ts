@@ -184,6 +184,12 @@ export function readList(value: unknown, path: string, issues: Issues, min: numb
     issues.add('OUT_OF_RANGE', path);
     return undefined;
   }
+  for (let i = 0; i < value.length; i += 1) {
+    if (!(i in value)) { // M2: array esparso (buraco) não é lista válida
+      issues.add('WRONG_TYPE', join(path, i));
+      return undefined;
+    }
+  }
   return value as readonly unknown[];
 }
 

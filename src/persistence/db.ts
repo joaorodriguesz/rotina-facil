@@ -9,7 +9,7 @@
 // confirmar sozinha e quebra a atomicidade. Migração do esquema (T-059) e cópia (T-053) não estão aqui.
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
-import { MAX_ID } from '../domain/model/stored-ranges';
+import { isStoredDate, MAX_ID } from '../domain/model/stored-ranges';
 import type { DataError, FieldIssue } from '../domain/model/data-error';
 import type { Activity, ChecklistItem, Counters, FixedItem, Id, RoutineType, Task, Week } from '../domain/model/types';
 import {
@@ -131,9 +131,17 @@ function keyOf(store: EntityStoreName, record: StoreRecords[EntityStoreName]): n
   return store === STORE.weeks ? (record as Week).weekStart : (record as { id: number }).id;
 }
 
-function inconsistent(store: string, key: number | string | undefined, issues: readonly FieldIssue[], count = 1): DataError {
-  const error: DataError = { code: 'INCONSISTENT_RECORD', store, issues: issues.slice(0, MAX_ISSUES), details: { count } };
-  return key === undefined ? error : { ...error, key };
+/** G1 (T-017): só chave inteira segura ou data real `AAAA-MM-DD`; qualquer outra coisa é omitida, nunca o valor cru. */
+function safeKey(key: unknown): number | string | undefined {
+  if (typeof key === number) return Number.isSafeInteger(key) ? key : undefined;
+  if (typeof key === string && key.length === 10 && isStoredDate(key)) return key;
+  return undefined;
+}
+
+function inconsistent(store: string, key: unknown, issues: readonly FieldIssue[], count = 1): DataError {
+  const error: DataError = { code: INCONSISTENT_RECORD, store, issues: issues.slice(0, MAX_ISSUES), details: { count } };
+  const safe = safeKey(key);
+  return safe === undefined ? error : { ...error, key: safe };
 }
 
 /** I-09: todo ID gravado <= contador da sua entidade. */
@@ -221,7 +229,7 @@ function makeTx(tx: IDBTransaction): Tx {
           }
           if (issues.length > 0) {
             broken += 1;
-            first ??= inconsistent(store, typeof rawKey === 'number' || typeof rawKey === 'string' ? rawKey : undefined, issues);
+            first ??= inconsistent(store, rawKey, issues);
           } else if (decoded.ok) {
             records.push(decoded.value);
           }
@@ -242,12 +250,13 @@ function makeTx(tx: IDBTransaction): Tx {
     put: (store, record) =>
       guard(async () => {
         const decoded = DECODERS[store](record);
-        const key = keyOf(store, record);
-        if (!decoded.ok) return err({ code: 'INVALID_RECORD', store, key, issues: decoded.error.slice(0, MAX_ISSUES) });
+        const key = safeKey(keyOf(store, record));
+        const keyPart = key === undefined ? {} : { key };
+        if (!decoded.ok) return err({ code: 'INVALID_RECORD', store, ...keyPart, issues: decoded.error.slice(0, MAX_ISSUES) });
         const counters = await readCounters();
         if (!counters.ok) return counters;
         const issues = counterIssues(store, decoded.value, counters.value);
-        if (issues.length > 0) return err({ code: 'INVALID_RECORD', store, key, issues });
+        if (issues.length > 0) return err({ code: 'INVALID_RECORD', store, ...keyPart, issues });
         await wrap(tx.objectStore(store).put(decoded.value));
         return ok(decoded.value);
       }),
