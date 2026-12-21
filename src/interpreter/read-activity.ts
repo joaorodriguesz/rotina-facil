@@ -18,6 +18,7 @@ import {
   DEFAULT_PRIORITY, MINUTE_WORDS, OUT_OF_VOCABULARY, PRIORITY_PHRASES, STRICT_WORDS, WINDOW_PERIODS, WINDOW_PREPOSITIONS,
 } from './vocab/pt-BR/activities';
 import { HOUR_WORDS } from './vocab/pt-BR/numbers';
+import { UNSUPPORTED_TIME_RE } from './vocab/pt-BR/unsupported-time';
 import { ACTIVITY_SIGNALS, TITLE_FILLERS } from './vocab/pt-BR/types';
 
 /** Duplicam `LIMITS` e as regras de RN-10, RN-11 e RN-14 do domínio (a camada só importa tipos de lá); um teste compara. */
@@ -221,6 +222,10 @@ export function interpretActivitySegment(segment: string, shift: number, itemInd
     const m = re.exec(work);
     if (m) return unparsed(reason, full(m.index, m.index + m[0].length));
   }
+
+  // palavra temporal que não entendemos (hoje, amanhã, alternados, mês, "15/03"...) não vira título (D-22, D-72)
+  const timeWord = UNSUPPORTED_TIME_RE.exec(work);
+  if (timeWord) return unparsed('unsupported-time-word', full(timeWord.index, timeWord.index + timeWord[0].length));
 
   // título e tipo: o que sobrou
   const words = [...work.matchAll(WORD_RE)].map((m) => ({ text: m[0], from: m.index, to: m.index + m[0].length }));
