@@ -55,22 +55,45 @@ function compareActivities(a: ProposalActivity, b: ProposalActivity): number {
   );
 }
 
-function validate(input: ProposalInput, seed: number): boolean {
-  const w = input.week;
-  if (!Number.isInteger(seed) || seed < 0) return false;
-  if (!isValidInterval({ start: w.activeStart, end: w.activeEnd })) return false;
+type Rec = Record<string, unknown>;
+
+function isRec(v: unknown): v is Rec {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Inteiro; `Number.isInteger` já recusa NaN, Infinity, fração e texto. */
+function isInt(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v);
+}
+
+function hasInterval(v: unknown): boolean {
+  return isRec(v) && isInt(v.start) && isInt(v.end) && isValidInterval({ start: v.start, end: v.end });
+}
+
+/** Valida a FORMA e os valores da entrada sem confiar nos tipos (a função nunca lança). */
+function validate(raw: unknown, seed: unknown): boolean {
+  if (!isInt(seed) || seed < 0) return false;
+  if (!isRec(raw)) return false;
+  const w = raw.week;
+  if (!isRec(w) || !Array.isArray(raw.fixed) || !Array.isArray(raw.activities)) return false;
+  if (!hasInterval({ start: w.activeStart, end: w.activeEnd })) return false;
   if (w.minGap !== 0 && w.minGap !== 15 && w.minGap !== 30) return false;
   if (w.weekStartDay !== undefined && !isDay(w.weekStartDay)) return false;
-  if (!w.activeDays.every(isDay) || new Set(w.activeDays).size !== w.activeDays.length) return false;
-  if (w.notBefore !== undefined && (!isDay(w.notBefore.day) || !Number.isInteger(w.notBefore.minute) || w.notBefore.minute < 0 || w.notBefore.minute > MINUTES_PER_DAY)) return false;
-  if (!input.fixed.every((f) => f.days.every(isDay) && isValidInterval(f))) return false;
+  const active: unknown = w.activeDays;
+  if (!Array.isArray(active) || !active.every(isDay) || new Set<unknown>(active).size !== active.length) return false;
+  const nb = w.notBefore;
+  if (nb !== undefined && !(isRec(nb) && isDay(nb.day) && isInt(nb.minute) && nb.minute >= 0 && nb.minute <= MINUTES_PER_DAY)) return false;
+  for (const f of raw.fixed as unknown[]) {
+    if (!isRec(f) || !Array.isArray(f.days) || !f.days.every(isDay) || !hasInterval(f)) return false;
+  }
   const ids = new Set<number>();
-  for (const a of input.activities) {
-    if (!Number.isInteger(a.id) || ids.has(a.id)) return false;
+  for (const a of raw.activities as unknown[]) {
+    if (!isRec(a) || !isInt(a.id) || ids.has(a.id)) return false;
     ids.add(a.id);
-    if (!Number.isInteger(a.sessions)) return false;
+    if (!isInt(a.sessions) || a.sessions < 1) return false; // RN-11: 1 a 7; acima de 7 é aceito e vai a `limit`
+    if (typeof a.minutes !== 'number') return false; // fora de 15..480 ou da grade vai a `limit` (RN-10)
     if (a.priority !== 'alta' && a.priority !== 'media' && a.priority !== 'baixa') return false;
-    if (!a.windows.every((x) => isValidInterval(x))) return false;
+    if (typeof a.strict !== 'boolean' || !Array.isArray(a.windows) || !a.windows.every(hasInterval)) return false;
     if (a.strict && a.windows.length === 0) return false;
   }
   return true;
@@ -96,7 +119,8 @@ function sameGroup(a: Candidate, b: Candidate): boolean {
 /**
  * Propõe sessões para as atividades (RN-21, guloso, sem retrocesso). Semente 0 = RN-21; semente s > 0 troca
  * só o desempate (e): entre os candidatos empatados em (a)..(d) escolhe o de índice `s mod m` em ordem de início (RN-27).
- * Entrada inválida (limites, grade, IDs repetidos, semente negativa) = `INVALID_INPUT`, nunca exceção.
+ * Entrada inválida (forma ou tipos errados, NaN, fração, limites, grade, IDs repetidos, `sessions` < 1, semente negativa) = `INVALID_INPUT`, nunca exceção.
+ * `sessions` acima de 7 (RN-11): 7 são propostas e as demais viram UM item `limit` (índice 8), sem um item por sessão pedida.
  */
 export function propose(input: ProposalInput, seed: number): Result<Proposal, ProposalError> {
   if (!validate(input, seed)) return invalid();
@@ -129,19 +153,22 @@ export function propose(input: ProposalInput, seed: number): Result<Proposal, Pr
 
   for (const act of ordered) {
     const durationOk = act.minutes >= MIN_SESSION && act.minutes <= MAX_SESSION && isOnGrid(act.minutes);
-    const count = act.sessions >= 1 ? act.sessions : 1;
-    if (!durationOk || act.sessions < 1) {
-      for (let i = 1; i <= count; i += 1) unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
+    if (!durationOk) {
+      // Teto: no máximo 7 itens + 1 item que representa "as sessões acima de 7" (nunca 1 por sessão pedida).
+      for (let i = 1; i <= Math.min(act.sessions, MAX_PER_ACTIVITY); i += 1) unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
+      if (act.sessions > MAX_PER_ACTIVITY) unplaced.push({ activityId: act.id, index: MAX_PER_ACTIVITY + 1, reason: 'limit' });
       continue;
     }
     const usedPos = new Set<number>();
     let firstStart: number | null = null;
-    for (let i = 1; i <= act.sessions; i += 1) {
-      if (i > MAX_PER_ACTIVITY || placed.length >= LIMITS.sessionsPerWeekMax) {
+    const toPlace = Math.min(act.sessions, MAX_PER_ACTIVITY);
+    if (act.sessions > MAX_PER_ACTIVITY) unplaced.push({ activityId: act.id, index: MAX_PER_ACTIVITY + 1, reason: 'limit' });
+    for (let i = 1; i <= toPlace; i += 1) {
+      if (placed.length >= LIMITS.sessionsPerWeekMax) {
         unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
         continue;
       }
-      const target = TARGETS[Math.min(act.sessions, MAX_PER_ACTIVITY)]![i - 1]!;
+      const target = TARGETS[toPlace]![i - 1]!;
       const cands: Candidate[] = [];
       let hadOutside = false;
       for (const pos of activePos) {
