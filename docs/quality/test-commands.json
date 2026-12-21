@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Em T-001 só existem typecheck e build; a suíte unit (Vitest) entra na T-005 e as demais conforme TEST_STRATEGY seção 11.",
+  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Existem typecheck, build, static (check:static) e static-selftest (T-002); a suíte unit (Vitest) entra na T-005 e as demais conforme TEST_STRATEGY seção 11.",
   "suites": {
     "typecheck": {
       "cmd": [
