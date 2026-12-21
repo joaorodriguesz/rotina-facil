@@ -33,9 +33,15 @@
     },
     {
       "id": "ux-nfr",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/ux/UX_UI_SPECIFICATION.md",
+        "docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md",
+        "docs/ux/diagrams/screen-flow.drawio",
+        "docs/ux/mockups/index.html",
+        "docs/ux/reviews/AREA3_REVIEW_sre-operations.md"
+      ],
+      "notes": "Donos: ux-ui-design e software-architecture. Revisado por sre-operations (G1-G4, M1-M7 resolvidos). Mockups: cobertura = todas (24 telas); a pessoa viu os prints das telas 01-23 e confirmou fluxo e decisões de UX; tela 24 (apagar dados) adicionada depois, ainda não vista. Contrastes/WCAG não medidos.",
       "blockers": []
     },
     {

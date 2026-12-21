@@ -31,22 +31,22 @@
 - Para arquitetura: NFR detalhado ainda não escrito; formato JSON e interface do interpretador a definir.
 
 ## Área 3 — UX/UI
-- Spec: `docs/ux/UX_UI_SPECIFICATION.md` (7 jornadas, 23 telas numeradas, princípios de design minimalista, tabela de ícones e licença, acessibilidade). Fluxo: `docs/ux/diagrams/screen-flow.drawio` (23 telas, 2 inícios, 68 setas).
-- Mockups: cobertura = **todas** (D-03), 23 HTML em `docs/ux/mockups/` + `index.html`, ícones SVG em `mockups/assets/icons/`; dados fictícios; cada um tem anotação de estados (vazio, carregando, erro, sucesso). Prints: não gerados (agente sem shell); rodar `node scripts/lib/mockup-screenshots.mjs rotina-facil` na Factory.
+- Spec: `docs/ux/UX_UI_SPECIFICATION.md` (9 jornadas, 24 telas numeradas, princípios de design minimalista, tabela de ícones e licença, acessibilidade). Fluxo: `docs/ux/diagrams/screen-flow.drawio` (24 telas, 2 inícios, 72 setas). Revisão sre-operations resolvida: `docs/ux/reviews/AREA3_REVIEW_sre-operations.md`.
+- Mockups: cobertura = **todas** (D-03), 24 HTML em `docs/ux/mockups/` + `index.html`, ícones SVG em `mockups/assets/icons/`; dados fictícios; cada um tem anotação de estados (vazio, carregando, erro, sucesso). Prints: não gerados (agente sem shell); rodar `node scripts/lib/mockup-screenshots.mjs rotina-facil` na Factory.
 - Navegação: barra inferior Semana · Dia · [+ Adicionar] · Tarefas · Mais; Mais = Tipos, Configurações, Exportar/importar, Meu uso, Instalar, Boas-vindas.
-- Telas: 01 Boas-vindas, 02 Instalar, 03 Entrada texto/voz, 04 Voz, 05 Pergunta, 06 Revisão, 07 Semana, 08 Dia, 09 Não coube, 10 Ajustar, 11 Remover, 12 Cadastro manual, 13 Tarefas, 14 Tipos, 15 Configurações, 16 Exportar/importar, 17 Lembrete, 18 Meu uso, 19 Estados, 20 Mais, 21 Subrotina de um tipo, 22 Criar itens da subrotina, 23 Lembrete da subrotina.
+- Telas: 01 Boas-vindas, 02 Instalar, 03 Entrada texto/voz, 04 Voz, 05 Pergunta, 06 Revisão, 07 Semana, 08 Dia, 09 Não coube, 10 Ajustar, 11 Remover, 12 Cadastro manual, 13 Tarefas, 14 Tipos, 15 Configurações, 16 Exportar/importar, 17 Lembrete, 18 Meu uso, 19 Estados, 20 Mais, 21 Subrotina de um tipo, 22 Criar itens da subrotina, 23 Lembrete da subrotina, 24 Apagar todos os meus dados (a partir de 16).
 - Subrotina (D-38/D-39): lista de checagem por tipo; abre pelo cartão do tipo no Dia (08), por Tipos (14) e atalho em Tarefas (13); itens por texto/voz passam pela revisão (22); lembrete a cada 30 min como faixa no topo de Semana/Dia (23) e, se permitido, notificação; configuração por tipo em 15; estado degradado sem permissão/app fechado (RF-29).
 - Design (direção da pessoa): minimalista e intuitivo, uma ação por tela, cor só por tipo, ícones Font Awesome Free (CC BY 4.0, atribuição obrigatória no app, D-40), sem emojis.
 - Visual: cor + ícone + nome por tipo; fixo sólido, sessão tracejada, travada = cadeado, conflito = triângulo; alvos de 44 px; a 360 px a coluna do dia da semana tem cerca de 45 px (blocos pequenos só com ícone, toque abre o ajuste).
 - Ajuste por toque é o caminho principal; arrastar é opcional (D-35). Sem tema escuro no MVP (D-37).
 - Para arquitetura/engenharia: estado “segunda aba somente leitura”, “nova versão”, “armazenamento cheio/limite” e “voz desabilitada sem rede” precisam de sinais da camada de dados; interpretador deve devolver aviso por campo (arredondado/deduzido) e trecho de origem para a revisão (06).
-- Pendente (pessoa): D-33..D-37, D-39, D-40 (UX) e aprovação da identidade visual. Contrastes são estimativas: reverificar com ferramenta na construção.
+- Decisões D-33..D-37, D-39 e D-40 (UX) estão **confirmadas**. Pendente (pessoa): só a aprovação formal da identidade visual. Crédito Font Awesome (CC BY 4.0) no rodapé de Mais (20) e Boas-vindas (01). Contrastes são estimativas: reverificar com ferramenta na construção.
 
 ## Área 3 — Arquitetura e dados
 
 ### NFR
-- `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md`: 18 NFRs (NFR-01..18). Nenhuma meta medida; tempos (200 ms, 1 s, 100 ms de UI) e 500 KB são hipóteses não bloqueantes.
+- `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md`: 20 NFRs (NFR-01..20; NFR-19 lembretes sem push com degradado aceito em D-38, NFR-20 subrotina offline/limite 30/exportar/apagar). Nenhuma meta medida; tempos (200 ms, 1 s, 100 ms de UI) e 500 KB são hipóteses não bloqueantes.
 - Offline: service worker pré-cacheia o app inteiro; atualização só por toque (RN-74); manifesto e `scope` para o subcaminho do Pages; sem telemetria, diagnóstico local em "Meu uso".
 - Segurança: CSP, sem CDN/terceiros, importação validada, sem `innerHTML` com texto da pessoa; Pages não configura cabeçalhos (a verificar).
-- Pendentes: D-31 (versões mínimas de navegador, orçamento de tamanho), D-32 (WCAG 2.2 AA e "apagar todos os dados").
+- D-31 (versões de navegador, orçamento de tamanho) e D-32 (WCAG 2.2 AA e "apagar todos os dados", tela 24) estão **confirmadas**. Bloqueio de medição: modelo do aparelho de referência desconhecido.
 - Para arquitetura: núcleo (interpretador, proposta) puro com relógio/semente injetáveis; avaliar Web Worker se NFR-01/02 falharem.

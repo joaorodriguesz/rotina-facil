@@ -1,7 +1,7 @@
 # Especificação de UX/UI — RotinaFácil
 
 > Departamento: `ux-ui-design` · Criado em 2026-12-20 · Preenchido em 2026-12-20 · Área 3
-> Restrições da pessoa (D-01..D-06, D-08..D-23 confirmadas, em `docs/readiness/USER_DECISIONS.md`) valem sobre este documento. Decisões de UX tomadas sem a pessoa: D-33..D-37, D-39 e D-40 (pendentes). Escopo novo de subrotina: D-38, RF-25..RF-29, RN-77..RN-84.
+> Restrições da pessoa (todas as decisões de `docs/readiness/USER_DECISIONS.md`, inclusive D-31..D-37, D-39 e D-40, estão **confirmadas** e valem sobre este documento; D-07 consta como alterada). Escopo de subrotina: D-38, RF-25..RF-29, RN-77..RN-84. Revisão `sre-operations` (G1–G4, M1–M7) tratada em `docs/ux/reviews/AREA3_REVIEW_sre-operations.md`.
 
 ## Princípios de design (direção da pessoa: minimalista e intuitivo)
 1. **Poucos elementos por tela** e muito espaço em branco; fundo branco, sem molduras nem sombras decorativas.
@@ -10,7 +10,7 @@
 4. **Cor só onde significa algo:** o tipo de rotina e os avisos (info, aviso, erro, sucesso). Nada de cor para enfeitar.
 5. **Ícones simples de traço uniforme** (Font Awesome Free, sólido), sempre com texto ou nome acessível; sem emojis.
 6. **Detalhe sob demanda:** o que é raro (editar tipo, desmarcar todos, propor de novo) fica em menu ou segundo toque, não na tela principal.
-7. Aplicação: todas as telas (03 a 23) seguem esses princípios; as telas 01, 02 e 03 a 06 mantêm todo o conteúdo funcional, com menos elementos visíveis.
+7. Aplicação: todas as telas (03 a 24) seguem esses princípios; as telas 01, 02 e 03 a 06 mantêm todo o conteúdo funcional, com menos elementos visíveis.
 > Insumos: `docs/discovery/PRD.md` (RF-01..RF-29), `docs/requirements/BUSINESS_RULES.md` (RN), `docs/readiness/AREA_HANDOFF.md`.
 
 ## Resumo
@@ -29,16 +29,17 @@
 | Pessoa única | J4. O que não coube | Semana (07) → “N não couberam” → Não coube (09) → aplicar sugestão → Ajustar (10) ou Cadastro (12) | Entender o motivo; escolher entre reduzir duração, ampliar janela ou reduzir frequência |
 | Pessoa única | J5. Tarefas curtas do dia | Dia (08) ou aba Tarefas (13) → digitar → concluir → Pendentes (mover para hoje / descartar) | Tarefa com horário sobre fixo (mostra lacunas livres) |
 | Pessoa única | J6. Proteger os dados | Faixa/aviso (17) → Exportar (16); trocar de celular: Importar (16) | Importar substitui tudo (confirmação com resumo); iPhone pode apagar dados (aviso e instalação) |
-| Pessoa única | J7. Acompanhar o próprio uso | Mais (20) → Meu uso (18) | Amostra pequena de frases (aviso) |
+| Pessoa única | J7. Acompanhar o próprio uso | Mais (20) → Meu uso (18), com diagnóstico local (versão, armazenamento, última exportação, erros recentes, copiar diagnóstico) | Amostra pequena de frases (aviso) |
+| Pessoa única | J9. Apagar tudo (D-32) | Mais (20) → Exportar e importar (16) → Apagar todos os meus dados (24) → Exportar antes (opcional) → digitar APAGAR → Apagar tudo → Boas-vindas (01) | Ação irreversível: foco inicial em Cancelar, botão desabilitado até digitar APAGAR |
 | Pessoa única | J8. Subrotina de um tipo (ex.: Trabalho: fazer tarefa X, falar com fulano, mandar email para xpo) | Adicionar (03) com “dentro de Trabalho: …” → Revisar (22) → Subrotina (21) → marcar feitos; lembrete a cada 30 min (23) enquanto houver pendentes em bloco ativo | Tipo não reconhecido (pergunta); mais de 30 itens; notificação do sistema indisponível (lembrete só dentro do app) |
 
 ## Fluxos e arquitetura da informação
 - **Navegação principal:** barra inferior com 4 destinos e um botão central: Semana · Dia · **[+ Adicionar]** · Tarefas · Mais (D-33). Padrão de barra inferior em aplicativos móveis (Material 3, HIG): boa prática; o botão central de ação é escolha de projeto.
-- **Mais** abre: Tipos de rotina, Configurações, Exportar e importar, Meu uso, Instalar no celular, Boas-vindas.
+- **Mais** abre: Tipos de rotina, Configurações, Exportar e importar (onde fica “Apagar todos os meus dados”, tela 24), Meu uso, Instalar no celular, Boas-vindas. O rodapé da tela Mais mostra a versão e o crédito “Ícones: Font Awesome Free, CC BY 4.0” (local fixado; repetido no rodapé das Boas-vindas, D-40).
 - **Entrada:** primeira abertura (sem dados) → Boas-vindas; com dados → Semana.
 - Telas de tarefa (03, 05, 06, 10, 11, 12, 14–16, 18, 19) usam botão Voltar no topo; a barra inferior some nos fluxos de confirmação (06, 05, 10, 11, 12, 17) para reduzir saídas acidentais.
-- Fluxo completo com ações e condições: `docs/ux/diagrams/screen-flow.drawio` (23 telas, 2 inícios, 68 setas).
-- **Subrotina (D-39):** abre pelo cartão do tipo na tela Dia, pela lista em Tipos e pelo atalho em Tarefas; a lista (21) tem marcar, adicionar, e modo Editar (subir, descer, apagar); criar vários itens por texto ou voz vai à revisão (22) antes de gravar; o lembrete (23) aparece como faixa no topo da Semana e do Dia; ligar/desligar e intervalo (15/30/45/60) por tipo ficam em Configurações (15), com atalho em Tipos.
+- Fluxo completo com ações e condições: `docs/ux/diagrams/screen-flow.drawio` (24 telas, 2 inícios, 72 setas).
+- **Subrotina (D-39):** abre pelo cartão do tipo na tela Dia, pela lista em Tipos e pelo atalho em Tarefas; a lista (21) tem marcar, adicionar, e modo Editar (subir, descer, apagar); criar vários itens por texto ou voz vai à revisão (22) antes de gravar; o lembrete (23) aparece como faixa no topo da Semana (07) e do Dia (08), com o número de pendentes (também usado no badge do ícone do app quando houver suporte, RF-29); ligar/desligar e intervalo (15/30/45/60) por tipo ficam em Configurações (15), com atalho em Tipos.
 
 ```
 Início A → 01 → (02) → 03 ⇄ 04
@@ -46,11 +47,12 @@ Início A → 01 → (02) → 03 ⇄ 04
                       06 ← ────────┘
         Início B → 07 Semana ⇄ 08 Dia ⇄ 13 Tarefas ⇄ 20 Mais → 14, 15, 16, 18, 02, 01
                     ↓ 09 Não coube · 10 Ajustar → 11 Remover · 12 Cadastro · 17 Lembrete · 19 Estados
-        Subrotina: 08 / 14 / 13 → 21 Subrotina ⇄ 22 Criar itens (também de 03) · 07 → 23 Lembrete → 21
+        Subrotina: 08 / 14 / 13 → 21 Subrotina ⇄ 22 Criar itens (também de 03) · 07 / 08 → 23 Lembrete → 21
+        Apagar dados: 20 Mais → 16 Exportar/importar → 24 Apagar tudo → 01 Boas-vindas
 ```
 
 ## Telas do MVP (wireframes ou descrição)
-Mockups HTML estáticos em `docs/ux/mockups/<tela>.html` (sem JavaScript e sem recursos externos), índice em `docs/ux/mockups/index.html`. **Cobertura: todas as telas (D-03, `mockups: all`).** Telas sem mockup: nenhuma. Fluxo de navegação: `docs/ux/diagrams/screen-flow.drawio`.
+Mockups HTML estáticos em `docs/ux/mockups/<tela>.html` (24 telas, sem JavaScript e sem recursos externos), índice em `docs/ux/mockups/index.html`. **Cobertura: todas as telas (D-03, `mockups: all`).** Telas sem mockup: nenhuma. Fluxo de navegação: `docs/ux/diagrams/screen-flow.drawio`.
 
 Cada mockup traz, no final, uma anotação tracejada (“Estados e notas desta tela”) com loading/vazio/erro/sucesso daquela tela; os estados globais estão visualmente reunidos na tela 19.
 
@@ -63,25 +65,26 @@ Cada mockup traz, no final, uma anotação tracejada (“Estados e notas desta t
 | 05 | Falta um detalhe | Perguntar o campo ambíguo (manhã/tarde, duração) (RN-31, 34) | Continuar desabilitado até responder; pular para manual | `05-pergunta.html` |
 | 06 | Revisar o que entendi | Cartões editáveis, trecho de origem, avisos, “Não entendi”; nada gravado antes de confirmar (RF-05) | Sem itens válidos; sucesso com Desfazer | `06-revisao.html` |
 | 07 | Semana | Grade de 7 dias com cores/ícones por tipo, filtro por tipo, Montar/Propor de novo/Aceitar, selo “não couberam” (RF-08, 11, 13) | Vazio; esqueleto; erro → 19; semana aceita | `07-semana.html` |
-| 08 | Dia | Linha do tempo com fixos, sessões, lacunas livres, “agora”, tarefas do dia (RF-14) | Dia livre; esqueleto; erro → 19 | `08-dia.html` |
+| 08 | Dia | Linha do tempo com fixos, sessões, lacunas livres, “agora”, tarefas do dia, faixa de lembrete da subrotina no topo (RF-14, RF-27) | Dia livre; esqueleto; erro → 19; faixa só com bloco ativo e pendentes | `08-dia.html` |
 | 09 | Não coube | O que não coube, motivo e até 3 sugestões (RF-09) | “Tudo coube” com ícone de sucesso | `09-nao-coube.html` |
 | 10 | Ajustar sessão | Mover por toque (dia, ±15 min, horários livres), duração, fixar, remover (RF-10) | Conflito/aviso/bloqueio; salvo com Desfazer | `10-ajuste.html` |
 | 11 | Remover item | “Só esta ocorrência” ou “Todas”, com desfazer (RF-16, RN-60) | Cancelar como foco inicial | `11-remover.html` |
 | 12 | Cadastro manual | Criar/editar fixo ou atividade por formulário, horários em passos de 15 min (RF-06, 16) | Erros por campo; aviso de conflito; salvo | `12-formulario.html` |
 | 13 | Tarefas do dia | Lista, concluir, horário opcional, reordenar, pendentes, aviso de apagar concluídas (RF-15) | Vazio; erro de título/horário; concluída | `13-tarefas.html` |
 | 14 | Tipos de rotina | Listar tipos com resumo da subrotina; abrir a subrotina; criar; atalho a lembretes; editar cor/ícone/janelas e remover com reatribuição pelo menu da tela 21 (RF-12, RF-25) | Limite de 10; nome repetido; “Outros” fixo | `14-tipos.html` |
-| 15 | Configurações | Lembretes da subrotina por tipo (ligar/desligar, 15/30/45/60 min, permissão de notificações), dia ativo, intervalo, início da semana, lembrete de exportar, armazenamento, versão (RF-21, 24, 28) | Salvo na hora; erro de intervalo; persistência negada | `15-configuracoes.html` |
-| 16 | Exportar e importar | Exportar JSON; importar com resumo e confirmação (RF-19) | Lendo; arquivo inválido; sucesso | `16-exportar-importar.html` |
+| 15 | Configurações | Lembretes da subrotina por tipo (ligar/desligar, 15/30/45/60 min, permissão de notificações), dia ativo, intervalo, início da semana, lembrete de exportar, armazenamento, versão (RF-21, 24, 28) | Salvo na hora; erro de intervalo; persistência negada; iPhone não instalado: aviso de que lembretes e dados ficam limitados (RN-76, RN-82) | `15-configuracoes.html` |
+| 16 | Exportar e importar | Exportar JSON; importar com resumo e confirmação; atalho “Apagar todos os meus dados” (RF-19, D-32) | Lendo; arquivo inválido; sucesso | `16-exportar-importar.html` |
 | 17 | Lembrete de exportar | Folha após 14 dias; aviso iPhone (RF-24, RN-72) | Adiar; some ao exportar | `17-lembrete.html` |
-| 18 | Meu uso | Semanas aceitas, ajustes por semana, frases entendidas, só local (RF-23) | Vazio; amostra pequena | `18-meu-uso.html` |
+| 18 | Meu uso | Semanas aceitas, ajustes por semana, frases entendidas, só local (RF-23); diagnóstico local: versão do app e dos dados, armazenamento, persistência, última exportação, erros recentes e “Copiar diagnóstico” (NFR-14) | Vazio; amostra pequena; sem erros recentes | `18-meu-uso.html` |
 | 19 | Estados do sistema | Carregando, vazio, erro de gravação, limite, outra aba, nova versão, sem internet, sucesso com desfazer (RF-18, 20, RN-73..75) | Reúne todos | `19-estados.html` |
-| 20 | Mais | Menu secundário, versão | Sem estados próprios | `20-mais.html` |
+| 20 | Mais | Menu secundário, versão e crédito “Ícones: Font Awesome Free, CC BY 4.0” (D-40) | Sem estados próprios | `20-mais.html` |
 | 21 | Subrotina de um tipo | Lista de checagem do tipo: marcar feito, adicionar (texto/voz), editar, subir/descer, apagar (RF-25, RN-77, RN-78) | Vazio com exemplo; erro de título (vazio ou 80+) e de limite (31º item); feito riscado com visto; desfazer 10 s | `21-subrotina.html` |
 | 22 | Criar itens da subrotina | Revisar “dentro de Trabalho: fazer tarefa X, falar com fulano, mandar email para xpo” antes de gravar (RF-26, RN-79) | Tipo ausente (pergunta); item longo (pergunta); não entendido; sucesso com desfazer | `22-subrotina-criar.html` |
 | 23 | Lembrete da subrotina | Faixa no app, notificação do sistema (se permitida) e estado degradado (RF-27, RF-29, RN-80, RN-82) | Sem permissão, sem suporte, app fechado; dispensar | `23-lembrete-subrotina.html` |
+| 24 | Apagar todos os meus dados | Confirmação forte da ação destrutiva local: aviso, “Exportar antes”, digitar APAGAR, “Apagar tudo” (perigo, ícone trash-can) e Cancelar; apaga também subrotinas e lembretes (D-32, NFR-10, RN-84) | Foco inicial em Cancelar; “Apagar tudo” desabilitado até digitar; apagando; sucesso → Boas-vindas; erro de gravação com orientação | `24-apagar-dados.html` |
 
 ## Design system e identidade
-_Identidade própria (nome “RotinaFácil”, marca sem logotipo ainda). Nenhuma marca ou interface de terceiros foi copiada. **Identidade visual e design system exigem aprovação da pessoa** (D-33..D-37 pendentes)._
+_Identidade própria (nome “RotinaFácil”, marca sem logotipo ainda). Nenhuma marca ou interface de terceiros foi copiada. **As decisões de UX D-33..D-37, D-39 e D-40 estão confirmadas. Falta apenas a aprovação formal da identidade visual e do design system** (cores, nome, ícones), ainda não registrada como decisão._
 
 - **Cor da marca:** verde-azulado `#0f766e` (texto branco sobre ele: contraste calculado ≈ 5,5:1). Fundo `#f8fafc`, texto `#0f172a`.
 - **Cores por tipo de rotina** (fixo = fundo sólido da cor forte com texto branco; sessão = fundo claro, texto escuro e borda **tracejada** da cor forte; travada = borda cheia; todo tipo também tem **ícone e nome**):
@@ -96,7 +99,7 @@ _Identidade própria (nome “RotinaFácil”, marca sem logotipo ainda). Nenhum
 
   Contrastes estimados por cálculo de luminância relativa (WCAG), a **reverificar com ferramenta na construção**: todos os pares texto/fundo acima ficam ≥ 4,5:1 por estimativa.
 - **Marcas de estado (além da cor):** lock = travada, triangle-exclamation = conflito/aviso, clock = fora da preferência, circle-check = sucesso, circle-xmark = erro, circle-info = informação. Avisos: fundo suave (cinza, âmbar, vermelho, verde), sempre com ícone e texto.
-- **Ícones:** Font Awesome Free 6.7.2, estilo solid, embutidos como SVG inline em cada mockup (sem CDN, funcionam offline) e copiados em `docs/ux/mockups/assets/icons/`. **Licença:** ícones sob CC BY 4.0, exige atribuição (https://fontawesome.com/license/free; o texto da licença foi lido em cada arquivo SVG baixado do repositório oficial, a página de licença em si não carregou nesta sessão: reconfirmar). O app deve mostrar “Ícones: Font Awesome Free (CC BY 4.0)” em Mais > Boas-vindas ou em uma linha de créditos. Sem emojis em nenhum texto de interface.
+- **Ícones:** Font Awesome Free 6.7.2, estilo solid, embutidos como SVG inline em cada mockup (sem CDN, funcionam offline) e copiados em `docs/ux/mockups/assets/icons/`. **Licença:** ícones sob CC BY 4.0, exige atribuição (https://fontawesome.com/license/free; o texto da licença foi lido em cada arquivo SVG baixado do repositório oficial, a página de licença em si não carregou nesta sessão: reconfirmar). O app mostra o texto “Ícones: Font Awesome Free, CC BY 4.0” no rodapé da tela **Mais (20)**, local fixado (D-40), e também no rodapé das Boas-vindas (01). Sem emojis em nenhum texto de interface.
 
 | Ação / tipo | Nome do ícone (Font Awesome Free solid) |
 |---|---|
@@ -113,7 +116,7 @@ _Identidade própria (nome “RotinaFácil”, marca sem logotipo ainda). Nenhum
 | Aviso e conflito | triangle-exclamation |
 | Travada | lock |
 | Lembrete de exportar / fora da preferência | clock |
-| Apagar item | trash-can |
+| Apagar item / Apagar todos os meus dados | trash-can |
 - **Tipografia:** fonte do sistema (sem download, funciona offline); corpo 16 px; texto auxiliar 13 px; títulos 17–20 px; nenhum texto funcional menor que 12 px.
 - **Forma e espaçamento:** cantos de 10–14 px, espaçamento em múltiplos de 4 px; alvos de toque de 44 × 44 px no mínimo.
 - **Componentes:** Barra superior; Barra inferior (5 itens); Botão (primário, secundário, perigo, 44 px); Campo de texto/seleção; Seletor de dias (7 botões); Controle segmentado; Chip (filtro e janela); Etiqueta de tipo (ícone + nome + cor); Cartão (com borda lateral na cor do tipo); Bloco da grade (fixo/sessão/travada/conflito/fora da preferência); Linha do tempo; Lacuna livre (“Adicionar aqui”); Faixa de aviso (info/aviso/erro/sucesso); Folha inferior (diálogo); Lista de itens com checkbox de 44 px; Medidor com valor numérico; Esqueleto de carregamento.
@@ -150,10 +153,11 @@ Nenhuma página foi aberta nesta sessão (sem acesso à rede neste agente); as r
 ## Mobile (só se o produto tiver android ou ios)
 Não se aplica: o produto é web/PWA (D-01), sem app Android/iOS nativo. Mantidas apenas as orientações de PWA: instalação (02), safe areas do iPhone (cabeçalho e barra inferior com `env(safe-area-inset-*)` na construção), dark mode fora do escopo (D-37).
 
-## Decisões de UX pendentes de aprovação da pessoa
-D-33 a D-37, em `docs/readiness/USER_DECISIONS.md`.
+## Decisões de UX
+D-31..D-37, D-39 e D-40 estão **confirmadas** em `docs/readiness/USER_DECISIONS.md` e valem como restrições. Nada de UX está pendente como decisão; resta a aprovação formal da identidade visual (abaixo).
 
 ## Perguntas em aberto
-- Aprovar a identidade visual (cores, ícones, nome) e o design system (D-33..D-37).
+- Aprovar formalmente a identidade visual (cores, ícones, nome) e o design system; ainda não consta como decisão.
+- Aparelho de referência (modelo) desconhecido: bloqueia qualquer medição dos NFR-01..04 (ver NFR).
 - Prints dos mockups: não gerados nesta etapa (o agente não tinha acesso a shell); rodar `node scripts/lib/mockup-screenshots.mjs rotina-facil` na Factory.
 - Contrastes e rótulos de acessibilidade: confirmar por ferramenta na construção.

@@ -25,13 +25,13 @@
   ],
   "gate": {
     "status": "not-approved",
-    "score": 35,
-    "evaluated": "2026-12-21T00:07:09Z"
+    "score": 45,
+    "evaluated": "2026-12-21T00:48:38Z"
   },
   "plan": {
     "status": "not-started"
   },
   "approvals": [],
   "note": "Estado oficial do produto. Desenvolvimento funcional só no estágio development, com as aprovações readiness-gate e execution-plan.",
-  "updated": "2026-12-21T00:07:09Z"
+  "updated": "2026-12-21T00:48:38Z"
 }

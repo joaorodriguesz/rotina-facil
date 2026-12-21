@@ -1,8 +1,8 @@
 # Product & Architecture Readiness Report — RotinaFácil
 
-> Gerado por `readiness-gate.mjs` em 2026-12-21T00:07:09Z. Não edite à mão: rode a avaliação de novo.
+> Gerado por `readiness-gate.mjs` em 2026-12-21T00:48:38Z. Não edite à mão: rode a avaliação de novo.
 
-**Resultado:** NÃO APROVADO · **Score:** 35% (mínimo 90%) · **Estágio:** readiness
+**Resultado:** NÃO APROVADO · **Score:** 45% (mínimo 90%) · **Estágio:** readiness
 
 **Plataformas:** web
 
@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | Negócio e mercado | 15% | não | Validado | Validado | 15 |
 | Requisitos e regras | 20% | sim | Validado | Validado | 20 |
-| UX e requisitos não funcionais | 10% | não | Não iniciado | Não iniciado | 0 |
+| UX e requisitos não funcionais | 10% | não | Validado | Validado | 10 |
 | Arquitetura e decisões técnicas | 20% | sim | Não iniciado | Não iniciado | 0 |
 | Banco e APIs | 10% | não | Não iniciado | Não iniciado | 0 |
 | Segurança e privacidade | 10% | sim | Não iniciado | Não iniciado | 0 |
@@ -23,12 +23,12 @@
 
 | Condição | Resultado | Detalhe |
 |---|---|---|
-| Score geral ≥ 90% | FALHA | 35% |
+| Score geral ≥ 90% | FALHA | 45% |
 | Áreas críticas (requisitos, arquitetura, segurança e privacidade) validadas | FALHA | architecture, security-privacy |
-| Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | FALHA | ux-nfr=Não iniciado, architecture=Não iniciado, data-api=Não iniciado, security-privacy=Não iniciado, infra-devops=Não iniciado, costs-risks=Não iniciado |
+| Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | FALHA | architecture=Não iniciado, data-api=Não iniciado, security-privacy=Não iniciado, infra-devops=Não iniciado, costs-risks=Não iniciado |
 | Nenhuma área bloqueada | OK | ok |
 | Nenhum bloqueador crítico (score alto não supera risco grave) | OK | ok |
-| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 30 decisão(ões), 0 pendente(s) de confirmação |
+| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 40 decisão(ões), 0 pendente(s) de confirmação |
 
 ## Evidências
 
@@ -44,8 +44,11 @@
 | requirements | `docs/discovery/reviews/AREA2_REVIEW_software-architecture.md` | não | OK |
 | requirements | `docs/discovery/reviews/AREA2_REVIEW_qa-testing.md` | não | OK |
 | requirements | `docs/discovery/reviews/AREA2_RECHECK.md` | não | OK |
-| ux-nfr | `docs/ux/UX_UI_SPECIFICATION.md` | sim | ainda é modelo (marca factory:template presente) |
-| ux-nfr | `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md` | sim | ainda é modelo (marca factory:template presente) |
+| ux-nfr | `docs/ux/UX_UI_SPECIFICATION.md` | sim | OK |
+| ux-nfr | `docs/requirements/NON_FUNCTIONAL_REQUIREMENTS.md` | sim | OK |
+| ux-nfr | `docs/ux/diagrams/screen-flow.drawio` | não | OK |
+| ux-nfr | `docs/ux/mockups/index.html` | não | OK |
+| ux-nfr | `docs/ux/reviews/AREA3_REVIEW_sre-operations.md` | não | OK |
 | architecture | `docs/architecture/ARCHITECTURE.md` | sim | ainda é modelo (marca factory:template presente) |
 | architecture | `docs/architecture/adr/ADR-0001-architecture-style.md` | sim | ainda é modelo (marca factory:template presente) |
 | data-api | `docs/data/DATA_MODEL.md` | sim | ainda é modelo (marca factory:template presente) |
@@ -75,6 +78,7 @@ Nenhuma.
 
 - **Negócio e mercado:** Dono: business-product. Revisado por project-delivery (G1-G4 e M1-M6 resolvidos). Sem entrevistas com clientes reais: risco registrado; uso pessoal.
 - **Requisitos e regras:** Dono: business-product. Revisado por software-architecture e qa-testing; graves resolvidos e reconferidos (G1 HTTPS aceito pelo usuário). Decisões D-11..D-29 confirmadas.
+- **UX e requisitos não funcionais:** Donos: ux-ui-design e software-architecture. Revisado por sre-operations (G1-G4, M1-M7 resolvidos). Mockups: cobertura = todas (24 telas); a pessoa viu os prints das telas 01-23 e confirmou fluxo e decisões de UX; tela 24 (apagar dados) adicionada depois, ainda não vista. Contrastes/WCAG não medidos.
 
 ## Aprovação humana
 
