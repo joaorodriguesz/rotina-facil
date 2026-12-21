@@ -25,6 +25,12 @@ npm run check:static      # check-layers + check-sinks + check-icons + check-tra
 npm run check:static:selftest   # roda as fixtures de violação e as limpas das verificações
 ```
 
+## CI (T-009)
+- `.github/workflows/ci.yml`: roda em `pull_request` e em `push` na `main`; `permissions: contents: read`, sem segredos; `npm ci --ignore-scripts`, tipos, `test:unit`, `test:unit-node`, `check:static`, `npm audit --audit-level=high`, build, E2E e `check:size` (informativo). Ações fixadas por SHA: `actions/checkout` v7.0.1 (`3d3c42e5…`) e `actions/setup-node` v7.2.0 (`8fccf151…`), conferidos em 2026-12-21 no repositório oficial.
+- O E2E usa o Google Chrome já presente no `ubuntu-latest` (`PW_CHANNEL=chrome`; sem a variável, `playwright.config.ts` usa o Edge). Nenhum navegador é baixado.
+- `.github/dependabot.yml`: `npm` e `github-actions`, semanal, minor/patch agrupados. Que Dependabot seja gratuito aqui é **hipótese**.
+- **Estado:** o workflow nunca rodou no GitHub e não foi passado por `actionlint` (não instalado). Marcar o job `build` como verificação obrigatória da `main` é **passo manual** com "sim" da pessoa na hora (T-011); a Factory não faz isso.
+
 ## Verificações estáticas (T-002)
 Scripts Node sem dependências em `scripts/`; falham com código 1 e listam `arquivo:linha [regra]`.
 Não há comentário de supressão: exceção exige mudar a regra (com ADR).

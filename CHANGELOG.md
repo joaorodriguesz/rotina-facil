@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- T-009: `.github/workflows/ci.yml` (PR e push na `main`, `contents: read`, sem segredos, ações por SHA conferido: checkout v7.0.1, setup-node v7.2.0; install sem scripts, tipos, unitários, `check:static`, audit alto, build, E2E, `check:size` informativo) e `.github/dependabot.yml` (npm e github-actions, semanal, minor/patch agrupados; gratuidade = hipótese); `playwright.config.ts` aceita `PW_CHANNEL` (padrão `msedge`). Nada ligado no GitHub; workflow nunca executado; sem `actionlint`. Nenhuma dependência nova.
 - Estrutura inicial de documentação gerada pela Micro-SaaS Engineering Factory v0.4.1 em 2026-12-20.
 - T-001: esqueleto do projeto com Vite 8.4.4 (MIT), Preact 11.3.0 (MIT) e TypeScript 7.1.2 (Apache-2.0), camadas vazias em `src/`, scripts `dev`, `build` e `typecheck`, `.npmrc` e `.gitignore`.
 - T-002: verificações estáticas sem dependências novas: `scripts/check-layers.mjs` (direção das dependências entre camadas; `ui` só com `import type` do domínio), `scripts/check-sinks.mjs` (SEC-01..05: `innerHTML`, `eval`, `href`/`src` montados de dado etc.), `npm run check:static`, `npm run check:static:selftest` e fixtures de violação/limpas em `tests/fixtures/static/`.
