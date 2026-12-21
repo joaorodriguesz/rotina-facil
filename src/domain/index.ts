@@ -14,3 +14,4 @@ export * from './model/stored-ranges';
 export * from './model/data-error';
 export * from './model/settings';
 export * from './rules/routine-types';
+export * from './proposal';
