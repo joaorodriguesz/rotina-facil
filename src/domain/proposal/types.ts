@@ -60,6 +60,13 @@ export interface ProposedSession {
  */
 export type UnplacedReason = 'no_gap' | 'strict_window' | 'limit';
 
+/**
+ * Motivo mostrado em "Não coube" (T-026): os de `propose` mais `no_day`, derivado em `explainProposal`:
+ * `no_day` = a atividade pede mais sessões do que os dias disponíveis (RN-11: no máximo 1 sessão por dia dela), mesmo com a semana livre;
+ * `no_gap` = ainda há dia disponível, mas nenhum com lacuna livre do tamanho da sessão.
+ */
+export type NotFitReason = UnplacedReason | 'no_day';
+
 export interface UnplacedSession {
   readonly activityId: number;
   readonly index: number;
@@ -100,7 +107,7 @@ export interface NotFitItem {
   readonly requested: number;
   readonly placed: number;
   /** Motivo da primeira sessão não colocada. */
-  readonly reason: UnplacedReason;
+  readonly reason: NotFitReason;
   readonly suggestions: readonly Suggestion[];
 }
 

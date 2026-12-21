@@ -7,6 +7,7 @@ import type {
   ExplainedSession,
   Explanation,
   NotFitItem,
+  NotFitReason,
   ProposalActivity,
   ProposalError,
   ProposalInput,
@@ -88,6 +89,26 @@ function suggest(input: ProposalInput, seed: number, act: ProposalActivity, base
   return out.slice(0, MAX_SUGGESTIONS);
 }
 
+/** Dias em que a atividade ainda pode ter sessão (dias ativos, sem os anteriores a `notBefore`; mesma conta de `propose`). */
+function eligibleDays(week: ProposalInput['week']): number {
+  const start0 = week.weekStartDay ?? 0;
+  const posOf = (d: number): number => (d - start0 + 7) % 7;
+  const nb = week.notBefore;
+  let n = 0;
+  for (const pos of new Set(week.activeDays.map(posOf))) {
+    if (nb !== undefined && pos < posOf(nb.day)) continue;
+    if (nb !== undefined && pos === posOf(nb.day) && Math.ceil(nb.minute / GRID) * GRID >= week.activeEnd) continue;
+    n += 1;
+  }
+  return n;
+}
+
+/** `no_gap` vira `no_day` quando todos os dias disponíveis já têm sessão da própria atividade (RN-11). */
+function notFitReason(base: UnplacedReason | undefined, placed: number, days: number): NotFitReason {
+  const r = base ?? 'no_gap';
+  return r === 'no_gap' && placed >= days ? 'no_day' : r;
+}
+
 /** `suggestions: false` pula as simulações (só motivos e parcial): para selos e contagens; a tela "Não coube" usa o padrão (true). */
 export interface ExplainOptions {
   readonly suggestions?: boolean;
@@ -111,6 +132,7 @@ export function explainProposal(input: ProposalInput, seed: number, options?: Ex
   const firstReason = new Map<number, UnplacedReason>();
   for (const u of base.value.unplaced) if (!firstReason.has(u.activityId)) firstReason.set(u.activityId, u.reason);
   const notFit: NotFitItem[] = [];
+  const days = eligibleDays(input.week);
   for (const act of [...input.activities].sort((a, b) => a.id - b.id)) {
     const done = placed.get(act.id) ?? 0;
     if (done >= act.sessions) continue;
@@ -118,7 +140,7 @@ export function explainProposal(input: ProposalInput, seed: number, options?: Ex
       activityId: act.id,
       requested: act.sessions,
       placed: done,
-      reason: firstReason.get(act.id) ?? 'no_gap',
+      reason: notFitReason(firstReason.get(act.id), done, days),
       suggestions: options?.suggestions === false ? [] : suggest(input, seed, act, placed),
     });
   }
@@ -160,14 +182,16 @@ export function describeReason(reason: PlacementReason): string {
 }
 
 /** Motivo de não caber (RN-13, RN-22). */
-export function describeNotFitReason(reason: UnplacedReason): string {
+export function describeNotFitReason(reason: NotFitReason): string {
   switch (reason) {
     case 'no_gap':
-      return 'Não há lacuna livre nos dias ativos.';
+      return 'Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.';
+    case 'no_day':
+      return 'Há mais sessões do que dias disponíveis (no máximo 1 sessão por dia).';
     case 'strict_window':
       return 'Há lacuna, mas nenhuma dentro da janela escolhida.';
     case 'limit':
-      return 'O pedido passa dos limites do app.';
+      return 'Passa de um limite do app: até 8 h por sessão, 7 sessões por atividade e 100 sessões na semana.';
     default:
       return 'Não coube.';
   }

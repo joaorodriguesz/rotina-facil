@@ -15,7 +15,7 @@ import {
   type ProposalInput,
   type ProposalWeek,
   type Suggestion,
-  type UnplacedReason,
+  type NotFitReason,
 } from '../../src/domain';
 
 /** Gerador de números para montar entradas de teste reproduzíveis (mulberry32); não faz parte do produto. */
@@ -81,12 +81,27 @@ describe('RN-24a: motivo de uma linha por sessão colocada, a partir de código 
 
 describe('RN-22a, RN-13 e RN-23: "Não coube" com motivo por tabela', () => {
   const FULL_DAY = { id: 9, days: ALL, start: h(6), end: h(22) };
-  const CASES: ReadonlyArray<readonly [string, ProposalInput, UnplacedReason]> = [
+  const CASES: ReadonlyArray<readonly [string, ProposalInput, NotFitReason]> = [
     ['sem lacuna: semana inteira ocupada', { week: WEEK, fixed: [FULL_DAY], activities: [act(1)] }, 'no_gap'],
     [
       'janela restritiva: só à noite e a noite está ocupada',
       { week: WEEK, fixed: [{ id: 9, days: ALL, start: h(18), end: h(22) }], activities: [act(1, { windows: [NIGHT], strict: true })] },
       'strict_window',
+    ],
+    [
+      'falta dia (exemplo central de RN-22): 3 treinos, 2 dias ativos, semana vazia',
+      { week: { ...WEEK, activeDays: [0, 1] }, fixed: [], activities: [act(1, { sessions: 3 })] },
+      'no_day',
+    ],
+    [
+      'misto: 3 dias ativos, um deles sem lacuna (sobra dia, falta lacuna)',
+      { week: { ...WEEK, activeDays: [0, 1, 2] }, fixed: [{ id: 9, days: [2], start: h(6), end: h(22) }], activities: [act(1, { sessions: 3 })] },
+      'no_gap',
+    ],
+    [
+      'misto: 2 dias ativos, um deles ocupado, pede 2 (um dia livre e outro sem lacuna)',
+      { week: { ...WEEK, activeDays: [0, 1] }, fixed: [{ id: 9, days: [1], start: h(6), end: h(22) }], activities: [act(1, { sessions: 2 })] },
+      'no_gap',
     ],
     ['limite: duração acima de 8 h', { week: WEEK, fixed: [], activities: [act(1, { minutes: 600 })] }, 'limit'],
     ['limite: 8 sessões pedidas (RN-11)', { week: WEEK, fixed: [], activities: [act(1, { sessions: 8, minutes: 15 })] }, 'limit'],
@@ -97,9 +112,10 @@ describe('RN-22a, RN-13 e RN-23: "Não coube" com motivo por tabela', () => {
     expect(out.notFit[0]!.reason).toBe(reason);
   });
   it('RN-22a: textos fixos de cada motivo', () => {
-    expect(describeNotFitReason('no_gap')).toBe('Não há lacuna livre nos dias ativos.');
+    expect(describeNotFitReason('no_gap')).toBe('Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.');
+    expect(describeNotFitReason('no_day')).toBe('Há mais sessões do que dias disponíveis (no máximo 1 sessão por dia).');
     expect(describeNotFitReason('strict_window')).toBe('Há lacuna, mas nenhuma dentro da janela escolhida.');
-    expect(describeNotFitReason('limit')).toBe('O pedido passa dos limites do app.');
+    expect(describeNotFitReason('limit')).toBe('Passa de um limite do app: até 8 h por sessão, 7 sessões por atividade e 100 sessões na semana.');
   });
   it('RN-13: "Treino só à noite" sem vaga vai a "Não coube", e "de manhã" sem vaga fica como sessão fora da preferência', () => {
     const busy: ProposalFixed = { id: 9, days: ALL, start: h(6), end: h(12) };
@@ -124,7 +140,7 @@ describe('RN-22a: parcial "2 de 3 couberam"', () => {
     const out = explain({ week, fixed: [], activities: [act(1, { sessions: 3 })] });
     expect(out.sessions).toHaveLength(2);
     const item = out.notFit[0]!;
-    expect([item.placed, item.requested, item.reason]).toEqual([2, 3, 'no_gap']);
+    expect([item.placed, item.requested, item.reason]).toEqual([2, 3, 'no_day']);
     expect(describePartial(item.placed, item.requested)).toBe('2 de 3 couberam.');
     expect(item.suggestions).toEqual([{ kind: 'reduce_sessions', sessions: 2 }]);
   });
