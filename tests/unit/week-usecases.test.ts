@@ -112,6 +112,14 @@ describe('RN-28a: contagem de ajustes por operação (D-25) e inverso exato (RF-
     });
   }
 
+  it('RN-28a: mover a mesma sessão duas vezes seguidas = 2 ajustes, sem destravar', async () => {
+    const store = createStore(planOf(CONTEXT));
+    await exec(store, moveSessionUseCase(deps(), 1, 0, h(19)));
+    await exec(store, moveSessionUseCase(deps(), 1, 0, h(20)));
+    expect(store.getState().adjustments).toBe(2);
+    expect(sessionById(store.getState(), 1)).toMatchObject({ start: h(20), locked: true });
+  });
+
   it('RN-28a: mover a mesma sessão duas vezes conta 2 (e destravar entre elas não conta)', async () => {
     const store = createStore(planOf(CONTEXT));
     await exec(store, moveSessionUseCase(deps(), 1, 0, h(19)));
@@ -150,7 +158,7 @@ describe('RN-28a: contagem de ajustes por operação (D-25) e inverso exato (RF-
   });
 });
 
-describe('RN-25a: travada não se move; ajuste manual trava a sessão', () => {
+describe('RN-25a: ajuste manual trava a sessão; só o recálculo respeita a trava', () => {
   it('RN-25a: mover, mudar duração e "fixar aqui" travam; a sessão fica manual com motivo "ajuste_manual"', async () => {
     const store = createStore(planOf(CONTEXT));
     await exec(store, moveSessionUseCase(deps(), 1, 0, h(19)));
@@ -159,19 +167,32 @@ describe('RN-25a: travada não se move; ajuste manual trava a sessão', () => {
     expect(sessionById(store.getState(), 2)).toMatchObject({ minutes: 90, locked: true, manual: true });
   });
 
-  it('RN-25a: mover, mudar duração ou remover sessão travada = SESSION_LOCKED, sem mudar nada', async () => {
+  it('RN-25a: sessão travada pode ser movida, redimensionada e removida pela pessoa (G1); mover e duração a mantêm travada', async () => {
+    const store = createStore(planOf(CONTEXT));
+    await exec(store, setSessionLocked(1, true));
+    await exec(store, moveSessionUseCase(deps(), 1, 1, h(19)));
+    expect(sessionById(store.getState(), 1)).toMatchObject({ day: 1, start: h(19), locked: true });
+    await exec(store, changeDurationUseCase(deps(), 1, 30));
+    expect(sessionById(store.getState(), 1)).toMatchObject({ minutes: 30, locked: true });
+    expect(store.getState().adjustments).toBe(2);
+  });
+
+  it('RN-25a: remover sessão travada funciona e o inverso a restaura travada', async () => {
+    const store = createStore(planOf(CONTEXT));
+    await exec(store, setSessionLocked(1, true));
+    const before = store.getState();
+    const { inverse } = await exec(store, removeSessionUseCase(1));
+    expect(store.getState().sessions.some((x) => x.id === 1)).toBe(false);
+    await exec(store, inverse);
+    expect(store.getState()).toEqual(before);
+    expect(sessionById(store.getState(), 1).locked).toBe(true);
+  });
+
+  it('RN-25a: setSessionLocked recusa valor não booleano (INVALID_INPUT) e nada muda', async () => {
     const initial = planOf(CONTEXT);
     const store = createStore(initial);
-    await exec(store, setSessionLocked(1, true));
-    const locked = store.getState();
-    expect(await codeOf(store.execute(moveSessionUseCase(deps(), 1, 1, h(19))))).toBe('SESSION_LOCKED');
-    expect(await codeOf(store.execute(changeDurationUseCase(deps(), 1, 30)))).toBe('SESSION_LOCKED');
-    expect(await codeOf(store.execute(removeSessionUseCase(1)))).toBe('SESSION_LOCKED');
-    expect(store.getState()).toEqual(locked);
-    // destravar libera
-    await exec(store, setSessionLocked(1, false));
-    await exec(store, moveSessionUseCase(deps(), 1, 1, h(19)));
-    expect(sessionById(store.getState(), 1)).toMatchObject({ day: 1, start: h(19) });
+    expect(await codeOf(store.execute(setSessionLocked(1, 'x' as unknown as boolean)))).toBe('INVALID_INPUT');
+    expect(store.getState()).toEqual(initial);
   });
 
   it('RN-25a: propor de novo mantém as travadas exatamente onde estão e só recalcula as outras (sementes 1..15)', async () => {
@@ -295,6 +316,16 @@ describe('RN-28a: validação mínima dos ajustes (grade, 24 h, sessão sobre fi
     const added = sessionById(store.getState(), 5);
     expect(added).toMatchObject({ activityId: 1, day: s1.day, start: s1.start, locked: true, manual: true });
     expect(store.getState().nextSessionId).toBe(6);
+  });
+
+  it('RN-28a: adicionar com a contagem em 9.999 vai a 10.000 e em 10.000 = LIMIT_REACHED', async () => {
+    const at = { ...planOf(CONTEXT), adjustments: 9999 };
+    const store = createStore(at);
+    await exec(store, addSessionUseCase(deps(), 1, 6, h(10), 30));
+    expect(store.getState().adjustments).toBe(10000);
+    const full = store.getState();
+    expect(await codeOf(store.execute(addSessionUseCase(deps(), 1, 6, h(12), 30)))).toBe('LIMIT_REACHED');
+    expect(store.getState()).toEqual(full);
   });
 
   it('RN-28a: adicionar passa de 100 sessões = LIMIT_REACHED (limite da semana)', async () => {

@@ -4,9 +4,9 @@
 // Contagem de ajustes (D-25, RN-28): mover, duração, remover e adicionar = 1; travar/destravar e propor de novo = 0.
 // Cada caso de uso tem `inverse` EXATO: restaurar o `before` inteiro (sessões, semente, contagem e não colocadas); o inverso
 // carrega `adjustDelta` oposto (`0 - delta`, nunca `-0`), então desfazer também devolve a contagem (RN-28, "desconta").
-// Regras de travada (RN-25): mover, mudar a duração ou "fixar aqui" TRAVA a sessão; sessão travada não se move, não muda de
-// duração e não é removida: a pessoa destrava antes (erro `SESSION_LOCKED`, sem mudar nada). Propor de novo trata as travadas
-// como bloqueio e recalcula só as outras. Mudança manual nunca recalcula as demais sozinha.
+// Regras de travada (RN-25): mover, mudar a duração ou "fixar aqui" TRAVA a sessão (e ela continua travada depois). A trava
+// protege só do recálculo ("Montar semana" e "Propor de novo"), não do gesto da pessoa: a travada pode ser movida,
+// redimensionada e removida (sem `SESSION_LOCKED`). Propor de novo trata as travadas como bloqueio e recalcula só as outras. Mudança manual nunca recalcula as demais sozinha.
 // Validação mínima aqui (grade, dia, limites do dia de 24 h, sessão sobre fixo proibida, RN-05a); confirmações de sobreposição entre
 // sessões, fora dos limites do dia e aviso de intervalo (RN-05b, RN-06, RN-07) são da interface e de T-040.
 import type { UseCase } from '../use-case';
@@ -50,7 +50,6 @@ export interface WeekDeps {
 export type WeekErrorCode =
   | 'SESSION_NOT_FOUND'
   | 'ACTIVITY_NOT_FOUND'
-  | 'SESSION_LOCKED'
   | 'INVALID_PLACEMENT'
   | 'SESSION_OVER_FIXED'
   | 'NO_CHANGE'
@@ -134,7 +133,10 @@ export function setSessionLocked(sessionId: Id, locked: boolean): UseCase<WeekPl
   return {
     name: locked ? 'week.lock' : 'week.unlock',
     adjustDelta: 0,
-    run: (state) => replaceSession(state, { ...findSession(state, sessionId), locked }, 0),
+    run(state) {
+      if (typeof locked !== 'boolean') fail('INVALID_INPUT'); // chamada fora do tipo não grava lixo no estado
+      return replaceSession(state, { ...findSession(state, sessionId), locked }, 0);
+    },
     inverse: (before) => restoreWeek(before, 0),
   };
 }
@@ -146,7 +148,6 @@ export function moveSessionUseCase(deps: WeekDeps, sessionId: Id, day: DayOfWeek
     adjustDelta: 1,
     run(state) {
       const s = findSession(state, sessionId);
-      if (s.locked) fail('SESSION_LOCKED');
       if (s.day === day && s.start === start) fail('NO_CHANGE');
       validatePlacement(deps, day, start, s.minutes);
       checkCounter(state, 1);
@@ -163,7 +164,6 @@ export function changeDurationUseCase(deps: WeekDeps, sessionId: Id, minutes: nu
     adjustDelta: 1,
     run(state) {
       const s = findSession(state, sessionId);
-      if (s.locked) fail('SESSION_LOCKED');
       if (s.minutes === minutes) fail('NO_CHANGE');
       validatePlacement(deps, s.day, s.start, minutes);
       checkCounter(state, 1);
@@ -180,7 +180,6 @@ export function removeSessionUseCase(sessionId: Id): UseCase<WeekPlan> {
     adjustDelta: 1,
     run(state) {
       const s = findSession(state, sessionId);
-      if (s.locked) fail('SESSION_LOCKED');
       checkCounter(state, 1);
       return { ...state, adjustments: state.adjustments + 1, sessions: state.sessions.filter((x) => x.id !== s.id) };
     },
