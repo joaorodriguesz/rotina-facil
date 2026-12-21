@@ -123,7 +123,7 @@ describe('db.ts: criar e ler (IDs crescentes com contador persistido, I-09)', ()
     again.close();
   });
 
-  it('ID nunca é reutilizado depois de remover (RN-20 usa o ID como ordem de cadastro)', async () => {
+  it('ID nunca é reutilizado depois de remover (o ID é a ordem de cadastro)', async () => {
     const db = await open();
     await runTransaction(db, ['fixed'], 'readwrite', async (tx) => {
       await tx.create('fixed', (id) => aFixed({ id }));
