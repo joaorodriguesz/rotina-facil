@@ -6,3 +6,4 @@ export { findDays, readDays, type DaysReading } from './read-days';
 export { createRulesInterpreter, RULES_INTERPRETER_ID, RULES_INTERPRETER_VERSION } from './rules-interpreter';
 export { interpretFixedSegment, roundToGrid, DURATION_SUGGESTIONS, TITLE_MAX, type FixedOutcome } from './read-fixed';
 export { ITEMS_MAX } from './rules-interpreter';
+export { interpretActivitySegment, isActivityPhrase, roundUpTo15, splitWeeklyTotal, SESSION_MAX, SESSION_MIN, SESSIONS_PER_WEEK_MAX, SPLIT_SESSION_MAX, type ActivityOutcome } from './read-activity';

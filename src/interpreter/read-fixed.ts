@@ -83,7 +83,7 @@ interface Found {
   readonly pre: boolean;
 }
 
-function typeFor(words: readonly { text: string; from: number; to: number }[], types: InterpretInput['context']['types'], n: Normalized, shift: number): Field<number> | undefined {
+export function typeFor(words: readonly { text: string; from: number; to: number }[], types: InterpretInput['context']['types'], n: Normalized, shift: number): Field<number> | undefined {
   const names = new Set<string>();
   let hit: { from: number; to: number } | undefined;
   for (const w of words) {
