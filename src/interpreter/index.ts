@@ -4,3 +4,5 @@ export { exceedsInputLimit, INPUT_TEXT_MAX, normalize, spanOf, type Normalized }
 export { readTime, readTimeRange, type TimeReading, type TimeRangeReading, type TimeRole } from './read-time';
 export { findDays, readDays, type DaysReading } from './read-days';
 export { createRulesInterpreter, RULES_INTERPRETER_ID, RULES_INTERPRETER_VERSION } from './rules-interpreter';
+export { interpretFixedSegment, roundToGrid, DURATION_SUGGESTIONS, TITLE_MAX, type FixedOutcome } from './read-fixed';
+export { ITEMS_MAX } from './rules-interpreter';
