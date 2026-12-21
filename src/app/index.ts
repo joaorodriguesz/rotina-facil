@@ -2,3 +2,4 @@
 export type { Executed, UseCase } from './use-case';
 export { createStore } from './store';
 export type { Listener, Store } from './store';
+export * from './usecases';

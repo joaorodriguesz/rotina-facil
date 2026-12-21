@@ -37,6 +37,16 @@ export const DATA_ERROR_CODES = [
   /** Limite de quantidade ao gravar (I-07; RN-73). */
   'LIMIT_REACHED',
   'NOT_FOUND',
+  /** Nome de tipo repetido, sem diferenciar maiúsculas (I-06, RN-41). */
+  'DUPLICATE_NAME',
+  /** O tipo protegido "Outros" não pode ser removido (I-12, RN-42). */
+  'DEFAULT_TYPE_PROTECTED',
+  /** Remover tipo em uso exige o tipo de destino (RN-42). */
+  'DESTINATION_REQUIRED',
+  /** Destino inexistente ou igual ao tipo removido (RN-42). */
+  'DESTINATION_INVALID',
+  /** Ainda há referências ao tipo em dados que a remoção não sabe reatribuir (semanas T-029, tarefas, subrotina T-050): nada muda. */
+  'TYPE_REFERENCED',
   /** Banco com versão maior que a do código (ARCHITECTURE seção 8). */
   'NEWER_SCHEMA',
   /** Falta de espaço ao gravar (tela 19). */
