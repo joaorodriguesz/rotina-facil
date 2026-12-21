@@ -4,7 +4,7 @@
 //   forbidden-layer-dependency  import de camada não permitida pela tabela abaixo
 //   ui-value-import             `ui` importa VALOR de domain/interpreter (só `import type` é permitido)
 //   domain-external-import      `domain` importa pacote (especificador sem ./ ou ../), `node:` ou arquivo de fora dele
-//   import-outside-layer        import relativo que sai da pasta raiz ou aponta para um arquivo solto da raiz (ex.: main.tsx)
+//   import-outside-layer        import com template literal (conservador) ou relativo que sai da pasta raiz ou aponta para um arquivo solto da raiz (ex.: main.tsx)
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lineOf, readSource, rel, report, stripSource, toPosix, walkSources } from './lib/static-common.mjs';
@@ -31,7 +31,7 @@ const ALLOWED = {
 };
 
 const IMPORT_RE =
-  /\b(?:import|export)\s+(type\s+)?(?:[^'";]*?\bfrom\s*)?(['"])([^'"\n]+)\2|\bimport\s*\(\s*(['"])([^'"\n]+)\4\s*\)|\brequire\s*\(\s*(['"])([^'"\n]+)\6\s*\)/g;
+  /\b(?:import|export)\s+(type\s+)?(?:[^'";`]*?\bfrom\s*)?(['"`])([^'"`\n]+)\2|\bimport\s*\(\s*(['"`])([^'"`\n]+)\4\s*\)|\brequire\s*\(\s*(['"`])([^'"`\n]+)\6\s*\)/g;
 
 /** Extrai os imports de um arquivo: { spec, typeOnly, index }. Só `import type` / `export type ... from` é type-only. */
 export function extractImports(source) {
@@ -46,11 +46,11 @@ export function extractImports(source) {
       // `import x from` / `import 'x'` / `export {..} from`; `export const a = 'x'` não casa porque exige `from` ou `import 'x'`
       const isBareExport = /^\s*export\b/.test(text.slice(m.index, m.index + 7)) && !/\bfrom\s*['"]/.test(m[0]);
       if (isBareExport) continue;
-      found.push({ spec: m[3], typeOnly: Boolean(m[1]), index: m.index });
+      found.push({ spec: m[3], typeOnly: Boolean(m[1]), index: m.index, template: m[2] === '`' });
     } else if (m[5] !== undefined) {
-      found.push({ spec: m[5], typeOnly: false, index: m.index });
+      found.push({ spec: m[5], typeOnly: false, index: m.index, template: m[4] === '`' });
     } else if (m[7] !== undefined) {
-      found.push({ spec: m[7], typeOnly: false, index: m.index });
+      found.push({ spec: m[7], typeOnly: false, index: m.index, template: m[6] === '`' });
     }
   }
   return found;
@@ -74,6 +74,10 @@ export function checkLayers(root) {
     for (const imp of extractImports(source)) {
       const line = lineOf(source, imp.index);
       const add = (rule, message) => violations.push({ file: relFile, line, rule, message });
+      if (imp.template) {
+        add('import-outside-layer', `import com template literal ("${imp.spec}") não é analisável; use string simples`);
+        continue;
+      }
       if (!imp.spec.startsWith('.')) {
         if (from === 'domain') {
           add('domain-external-import', `domain não pode importar "${imp.spec}" (só TypeScript e arquivos do próprio domain)`);
