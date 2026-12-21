@@ -133,13 +133,13 @@ function keyOf(store: EntityStoreName, record: StoreRecords[EntityStoreName]): n
 
 /** G1 (T-017): só chave inteira segura ou data real `AAAA-MM-DD`; qualquer outra coisa é omitida, nunca o valor cru. */
 function safeKey(key: unknown): number | string | undefined {
-  if (typeof key === number) return Number.isSafeInteger(key) ? key : undefined;
-  if (typeof key === string && key.length === 10 && isStoredDate(key)) return key;
+  if (typeof key === 'number') return Number.isSafeInteger(key) ? key : undefined;
+  if (typeof key === 'string' && key.length === 10 && isStoredDate(key)) return key;
   return undefined;
 }
 
 function inconsistent(store: string, key: unknown, issues: readonly FieldIssue[], count = 1): DataError {
-  const error: DataError = { code: INCONSISTENT_RECORD, store, issues: issues.slice(0, MAX_ISSUES), details: { count } };
+  const error: DataError = { code: 'INCONSISTENT_RECORD', store, issues: issues.slice(0, MAX_ISSUES), details: { count } };
   const safe = safeKey(key);
   return safe === undefined ? error : { ...error, key: safe };
 }
