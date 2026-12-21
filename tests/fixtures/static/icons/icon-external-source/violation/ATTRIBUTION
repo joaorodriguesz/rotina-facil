@@ -1,0 +1,10 @@
+Ícones: Font Awesome Free 6.7.2 (estilo solid), https://fontawesome.com
+Fonte: https://github.com/FortAwesome/Font-Awesome (tag 6.7.2, pasta svgs/solid/)
+Licença dos ícones: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/ ; resumo: https://fontawesome.com/license/free
+Copyright 2024 Fonticons, Inc.
+
+Os ícones foram embutidos como dados (viewBox e caminho) em fa-solid.ts, sem alteração do desenho,
+com o cabeçalho de licença de cada arquivo oficial preservado. Nenhum ícone é carregado de CDN ou de URL externa.
+O app exibe "Ícones: Font Awesome Free, CC BY 4.0" no rodapé de Mais (20) e das Boas-vindas (01) (D-40; tarefa T-084).
+Lista aprovada: approved-icons.json. Verificação: npm run check:icons.

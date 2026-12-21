@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit",
     "check:layers": "node scripts/check-layers.mjs",
     "check:sinks": "node scripts/check-sinks.mjs",
-    "check:static": "npm run check:layers && npm run check:sinks",
+    "check:static": "npm run check:layers && npm run check:sinks && npm run check:icons",
     "check:ux": "node scripts/check-ux-phrases.mjs",
-    "check:static:selftest": "node scripts/check-static-selftest.mjs"
+    "check:static:selftest": "node scripts/check-static-selftest.mjs",
+    "check:icons": "node scripts/check-icons.mjs",
+    "test:unit-node": "node --test tests/unit"
   },
   "dependencies": {
     "preact": "11.3.0"

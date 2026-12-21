@@ -1,0 +1,153 @@
+{
+  "source": "Font Awesome Free",
+  "version": "6.7.2",
+  "repository": "https://github.com/FortAwesome/Font-Awesome",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://fontawesome.com/license/free",
+  "icons": [
+    {
+      "name": "arrow-down",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/arrow-down.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "arrow-left",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/arrow-left.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "arrow-up",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/arrow-up.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "bars",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/bars.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "book-open",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/book-open.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "briefcase",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/briefcase.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "calendar-day",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/calendar-day.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "calendar-week",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/calendar-week.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "check",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/check.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "chevron-right",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/chevron-right.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "circle-check",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/circle-check.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "circle-info",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/circle-info.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "circle-xmark",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/circle-xmark.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "clock",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/clock.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "dumbbell",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/dumbbell.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "list-check",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/list-check.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "lock",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/lock.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "microphone",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/microphone.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "plus",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/plus.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "shapes",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/shapes.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "stop",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/stop.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "trash-can",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/trash-can.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "triangle-exclamation",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/triangle-exclamation.svg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "user",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/user.svg",
+      "license": "CC BY 4.0"
+    }
+  ]
+}
