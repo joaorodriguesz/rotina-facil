@@ -151,11 +151,11 @@ Determinismo garantido por: só inteiros; ordenações com desempate total (ID);
 
 | Store | Chave | Campos |
 |---|---|---|
-| `types` | `id` | `name`, `colorId`, `iconId` (enumerações do catálogo D-34/D-40), `isDefault`, `windows[]` (início/fim em minutos), carimbos |
-| `fixed` | `id` | `title`, `typeId`, `days[]` (0 a 6, crescente, sem repetição), `start`, `end`, carimbos |
+| `types` | `id` | `name`, `colorId`, `iconId` (enumerações do catálogo D-34/D-40), `isDefault` (exatamente um: o tipo protegido "Outros"), `windows[]` (início/fim em minutos), carimbos |
+| `fixed` | `id` | `title`, `typeId`, `days[]` (0 a 6, crescente, sem repetição), `start`, `end`, `pairId` ou nulo (RN-66), carimbos |
 | `activities` | `id` | `title`, `typeId`, `sessions` (1 a 7), `sessionMinutes`, `priority` (`alta`/`media`/`baixa`), `window` ou nulo, `windowStrict` (RN-12/13), carimbos |
-| `weeks` | `weekStart` (segunda, `AAAA-MM-DD`) | `seed`, `accepted`, `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`; ordenada por `id`), carimbos |
-| `tasks` | `id` | `title` (até 80), `date`, `start`/`minutes` ou nulos, `done`, `doneAt` ou nulo, carimbos |
+| `weeks` | `weekStart` (segunda, `AAAA-MM-DD`) | `seed`, `accepted`, `adjustments` (RN-28), `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos com `typeId` e `pairId`, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`, `needsReadjust` (RN-62), `reason` (RN-24, código de lista fechada); ordenada por `id`), carimbos |
+| `tasks` | `id` | `title` (até 80), `date`, `typeId` ou nulo, `start`/`minutes` ou nulos, `position` (RN-52), `done`, `doneAt` ou nulo, carimbos |
 | `subroutine_items` | `id` (índice por `typeId`) | `typeId`, `text`, `position` (1 a 30, define a ordem, RN-84), `done`, carimbos |
 | `kv/settings` | — | dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
 | `kv/usage` | — | contadores de "Meu uso" (RF-23): conjunto fechado de chaves inteiras >= 0 |
@@ -177,9 +177,10 @@ Todo o fluxo é da aba escritora, e o diagrama está em `update-migration.drawio
 3. Fechar a conexão e reabrir com a **versão nova**. Outras abas recebem `versionchange` e fecham a conexão (mostram "recarregue"). Se alguma não fechar, o `open` dispara `blocked`: a UI mostra "Feche as outras janelas do app para concluir a atualização" e espera (a migração não é falha). **Fato (MDN, 2026-12-20):** `open()` pode disparar `upgradeneeded`, `blocked` e `versionchange`; o comportamento de `blocked` vem da especificação, não da página consultada (**hipótese**, testar).
 4. `onupgradeneeded` executa as etapas `n → n+1` na transação de upgrade, que é atômica: abortar mantém o banco na versão anterior (**hipótese**, vem da especificação; teste de falha injetada em navegador real).
 5. **Falha ou app encerrado no meio:** o banco fica na versão antiga (passo 4 atômico) e a cópia fica como está; na próxima abertura o passo 1 detecta de novo `db.version` menor e refaz tudo (idempotente). Estados possíveis: (i) morreu entre 2 e 3: banco antigo, cópia "ready"; (ii) morreu em 3/4: banco antigo; (iii) migrou: banco novo, cópia com `targetVersion` = versão atual, mantida até a próxima migração. Cópia velha nunca é aplicada automaticamente.
-6. Em falha, o app mostra a **tela de recuperação**: "Seus dados continuam como estavam", **Baixar meus dados** (despejo bruto de todos os stores, em formato `rotinafacil-raw`, que não depende da migração), **Tentar de novo**; e nada é apagado.
+6. Em falha, o app mostra a **tela de recuperação**: "Seus dados continuam como estavam", **Baixar meus dados** (despejo bruto de todos os stores, em formato `rotinafacil-raw`, que não depende da migração; texto claro, não passa pelos decodificadores e **não é importável**, `DATA_MODEL.md`), **Tentar de novo**, **Descartar cópia**; e nada é apagado sem a pessoa pedir.
+7. **Cópia temporária (proposta, D-50 pendente):** ao concluir a migração (ou a importação) com sucesso e verificar, o app **apaga** `rf-rotinafacil-backup`; a cópia só permanece após falha, para a recuperação, e aparece em "Meu uso" com a ação "Descartar cópia". Assim o banco de cópia não retém o que a pessoa apagou depois (itens, tipos, tarefas concluídas expiradas).
 
-**O que a cópia protege e o que não protege.** Ela vive na mesma origem e no mesmo armazenamento: protege contra **bug de migração**, não contra o apagamento do navegador (R1) nem contra outra página da mesma origem (R13). "Apagar tudo" a remove e ela **duplica o volume** de dados (limitado por RN-73; da ordem de alguns MB no máximo, hipótese). A proteção contra perda real continua sendo exportar (D-10).
+**O que a cópia protege e o que não protege.** Ela vive na mesma origem e no mesmo armazenamento: protege contra **bug de migração**, não contra o apagamento do navegador (R1) nem contra outra página da mesma origem (R13). "Apagar tudo" a remove e, enquanto existe, ela **duplica o volume** de dados (limitado por RN-73; da ordem de alguns MB no máximo, hipótese). A proteção contra perda real continua sendo exportar (D-10).
 
 **Teste exigido antes de aprovar o desenho:** migração sintética v1 → v2 (fixture `export-v2-synthetic.json` e um esquema v2 fictício com uma mudança real de campo) com sucesso, com falha injetada, com `blocked` por segunda aba e com morte no meio, em **Chromium real (Playwright)**; `fake-indexeddb` cobre a lógica, mas **não** aborto de upgrade, `blocked` nem várias abas.
 
@@ -196,7 +197,7 @@ Só a aba escritora executa; em aba somente leitura o botão fica desativado com
 
 1. Confirmação explícita (com sugestão de exportar antes) e `Cancelar` como padrão.
 2. Avisar as outras abas pelo `rf-channel` (elas fecham a conexão e mostram "dados apagados, recarregue"); a escritora fecha a sua conexão, para o driver de lembretes e cancela temporizadores.
-3. `deleteDatabase('rf-rotinafacil')` e depois `deleteDatabase('rf-rotinafacil-backup')`. **Fato (MDN, 2026-12-20):** se uma conexão não fechar em resposta a `versionchange`, a remoção fica **bloqueada**, o `success` não dispara e dispara `blocked`; a remoção fica pendente. Em `blocked`: aguardar até 5 s mostrando "fechando outras janelas"; se persistir, **erro honesto** ("não foi possível apagar tudo; feche as outras janelas do app e toque de novo"), sem dizer que apagou.
+3. `deleteDatabase('rf-rotinafacil')` e depois `deleteDatabase('rf-rotinafacil-backup')`. **Fato (MDN, 2026-12-20):** se uma conexão não fechar em resposta a `versionchange`, a remoção fica **bloqueada**, o `success` não dispara e dispara `blocked`; a remoção fica pendente. Em `blocked`: aguardar até 5 s mostrando "fechando outras janelas"; se persistir, **erro honesto** ("não foi possível apagar tudo; feche as outras janelas do app e toque de novo"), sem dizer que apagou. Se só um dos bancos foi apagado, a mensagem diz o que já foi apagado; repetir é seguro e o app não reabre o banco principal até os dois serem verificados vazios.
 4. **Verificação:** reabrir cada nome e conferir `oldVersion === 0` (banco vazio recém-criado), então apagá-lo de novo. Só depois mostrar sucesso.
 5. **Estado em memória:** descartar store, histórico de desfazer, `reminderState`, resultados do interpretador e qualquer rascunho; recarregar na tela de boas-vindas.
 6. **Outros armazenamentos:** o app não guarda dado da pessoa em `localStorage`/`sessionStorage`; as chaves `rf.*` existentes (se houver) são removidas. O Cache Storage só contém arquivos do app: regra **testada** (teste lista as entradas `rf-*` e afirma que cada URL está na lista de pré-cache).
@@ -217,7 +218,9 @@ Um arquivo JSON legível, nome `rotinafacil-AAAA-MM-DD.json`, tipo `application/
   "data": {
     "types": [], "fixed": [], "activities": [], "weeks": [], "tasks": [],
     "subroutine": { "items": [] },
-    "settings": {}, "usage": {}, "meta": { "counters": { "type": 0, "fixed": 0, "activity": 0, "session": 0, "task": 0, "subroutineItem": 0 } }
+    "settings": { "activeStart": 360, "activeEnd": 1320, "minGap": 0, "exportReminderDays": 14, "noticeText": "generic", "reminders": [] },
+    "usage": { "phrasesTotal": 0, "phrasesUnderstood": 0 },
+    "meta": { "counters": { "type": 0, "fixed": 0, "activity": 0, "session": 0, "task": 0, "subroutineItem": 0 } }
   }
 }
 ```
@@ -234,7 +237,7 @@ Um arquivo JSON legível, nome `rotinafacil-AAAA-MM-DD.json`, tipo `application/
 4. **Lista de permissão:** cada entidade tem conjunto exato de chaves; chave desconhecida ou faltante → rejeitar. O validador **constrói objetos novos campo a campo**; nunca `Object.assign`, spread ou `structuredClone` do objeto importado dentro de objeto de domínio.
 5. **Enumerações fechadas:** `colorId` e `iconId` só do catálogo (paleta de D-34, SVGs de D-40), `priority`, `kind` e demais; nunca valor livre que vire classe CSS, cor ou ícone. IDs: `Number.isSafeInteger`, em faixa; minutos: inteiros múltiplos de 15 em 0..1440 (RN-02); datas `AAAA-MM-DD` **reais** (calendário próprio); caracteres de controle e de direção de texto (U+202A a U+202E, U+2066 a U+2069) rejeitados em textos.
 6. Integridade referencial (tipo, fixo, atividade existem), IDs únicos, contadores >= maior ID, limites de quantidade.
-7. `schemaVersion` inteiro: menor → migrar **em memória** pela cadeia; maior ou desconhecido → rejeitar.
+7. `schemaVersion` inteiro: menor → migrar **em memória** pela cadeia; maior ou desconhecido → rejeitar. **Ordem real (ajuste da Área 5):** `format` e `schemaVersion` e a migração em memória vêm **antes** dos passos 4 a 6, que validam com o esquema atual; as invariantes de sobreposição são avisos, não erros; domínio completo dos campos em `DATA_MODEL.md`.
 8. Mostrar resumo e pedir confirmação (RN-72); sugerir exportar antes.
 9. Cópia de segurança (a mesma da migração) e **substituir tudo numa transação**. Depois, `kv/device.lastExportAt` = agora (proposta, **D-45 pendente**: a data antiga do arquivo dispararia o lembrete de exportar logo em seguida); avisar as outras abas ("dados mudaram, recarregue").
 
@@ -366,7 +369,7 @@ IndexedDB, Cache Storage, permissões (microfone, notificação) e `BroadcastCha
 - **Regra:** nenhum outro conteúdo sob `joaorodriguesz.github.io` (nem site de usuário, nem outro projeto de Pages) a não ser conteúdo estático próprio, sem JavaScript de terceiros, revisado. Se isso mudar, usar **domínio próprio** (origem separada) para o RotinaFácil: custo e conta nova, exige o "sim" (**hipótese** de que um domínio personalizado separa a origem; custo não pesquisado).
 - Prefixo `rf-` em bancos, caches, canal, lock e chaves (seção 8): evita colisão acidental, **não** impede acesso malicioso.
 - **Não confiar em dados da origem:** registros lidos passam por decodificador; mensagens do canal são validadas e não destrutivas; arquivo importado passa pelo validador completo; saída sempre como texto.
-- **Risco residual aceito, pendente da pessoa (D-46):** não há como eliminar sem origem separada; a segurança depende da regra acima. Até a pessoa responder, vale como risco **proposto**, não aceito.
+- **Risco residual aceito pela pessoa (D-46, confirmada):** não há como eliminar sem origem separada; a segurança depende da regra acima.
 
 ## 14. Estratégia de testes
 
@@ -403,7 +406,9 @@ Nenhuma integração com calendários, nuvem, IA externa, pagamento ou analytics
 
 Ver `docs/architecture/adr/`. Principais trade-offs: (a) sem backend = sem sincronização, sem push, risco de perda (D-10) mitigado por exportar/importar; (b) Preact em vez de vanilla (D-42); (c) guloso sem retrocesso troca otimalidade por previsibilidade e testabilidade; (d) lembrete só confiável com o app vivo; (e) cache-first com recuperação em vez de rede primeiro, para o app abrir offline.
 
-**Decisões novas da pessoa (pendentes, em `USER_DECISIONS.md`):** D-44 leitura literal de RN-21/27 e suas consequências; D-45 `lastExportAt` depois de importar; D-46 risco da origem compartilhada; D-47 texto genérico nos avisos do sistema.
+**Decisões da pessoa em `USER_DECISIONS.md`:** **confirmadas:** D-44 leitura literal de RN-21/27 e suas consequências; D-45 `lastExportAt` depois de importar; D-46 risco da origem compartilhada; D-47 texto genérico nos avisos do sistema. **Pendentes:** D-48 limites de texto; D-49 remover tipo reatribui também as cópias de fixo de semanas congeladas; D-50 cópia de segurança temporária (apagada após migração/importação bem-sucedida).
+
+**Ajustes da Área 5 nesta arquitetura (2026-12-20, só o necessário):** seção 8 (campos acrescentados às RN na tabela de stores, cópia temporária, despejo bruto, apagar tudo parcial) e seção 9 (esqueleto sem objetos vazios, ordem de validação). Detalhe em `DATA_MODEL.md`.
 
 **Privacidade e LGPD (uso pessoal; não é parecer jurídico).** **Fato (Planalto, 2026-12-20):** o art. 4º, I, da Lei 13.709/2018 exclui da LGPD o tratamento realizado por pessoa natural para fins exclusivamente particulares e não econômicos. **Hipótese:** isso cobre o uso atual, enquanto só a própria pessoa usa e nenhum dado chega ao autor. Ponto de **reavaliação** (registrado aqui e no ADR-0003): se outras pessoas passarem a usar o app público, ou surgir qualquer coleta, reavaliar; mesmo sem backend, convém uma nota de privacidade curta no app (o que fica no aparelho, a voz como exceção, o GitHub vendo o IP). Declarações de limite, para não sugerir proteção que não existe: o IndexedDB **não é cifrado** (ameaça de aparelho comprometido está fora do escopo) e o arquivo exportado fica em **texto claro** em Downloads ou na nuvem do aparelho.
 
@@ -423,7 +428,7 @@ Ver `docs/architecture/adr/`. Principais trade-offs: (a) sem backend = sem sincr
 | R10 | Cadeia de suprimentos npm e Actions | Código malicioso, licença | Lista mínima e "sim" (D-42); lockfile; `npm ci --ignore-scripts`; audit; Dependabot; ações por SHA; permissões mínimas |
 | R11 | Playwright WebKit difere do Safari iPhone | Falso conforto | Aparelho real |
 | R12 | Web Locks e demais APIs podem faltar em algum alvo | Duas abas gravando | Alternativa `BroadcastChannel`; teste nos alvos |
-| R13 | Origem compartilhada `github.io` | Outra página lê ou apaga dados e permissões | Seção 13; **aceite pendente (D-46)** |
+| R13 | Origem compartilhada `github.io` | Outra página lê ou apaga dados e permissões | Seção 13; risco aceito (D-46, confirmada) |
 | R14 | Build ruim publicado e preso no cache | App não inicia | `recover.ts`; reversão; portão de testes; seção 10 |
 | R15 | Migração falha ou é interrompida | Perda de dados | Cópia antes, upgrade atômico, recuperação, teste em navegador real; cópia não protege contra apagamento do navegador |
 | R16 | Exportar/importar pode não funcionar no PWA instalado do iPhone | Única proteção quebrada | Plano B (compartilhar, copiar texto); teste bloqueante em aparelho |

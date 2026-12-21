@@ -58,30 +58,47 @@
     },
     {
       "id": "data-api",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/data/DATA_MODEL.md",
+        "docs/api/API_CONTRACTS.md",
+        "docs/data/reviews/AREA5_REVIEW_security-privacy.md"
+      ],
+      "notes": "Dono: software-architecture. Revisada por security-privacy (G1-G5 resolvidos). Sem API HTTP: contratos internos e arquivo de exportação. D-48..D-50 pendentes da pessoa.",
       "blockers": []
     },
     {
       "id": "security-privacy",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/security/SECURITY_REQUIREMENTS.md",
+        "docs/security/LGPD_COMPLIANCE_ASSESSMENT.md",
+        "docs/security/reviews/AREA6_REVIEW_software-architecture.md"
+      ],
+      "notes": "Dono: security-privacy. Revisada por software-architecture (G1-G6 resolvidos). LGPD uso pessoal = hipótese, não é parecer jurídico. Nenhum teste de segurança executado (sem código). D-51..D-53 pendentes.",
       "blockers": []
     },
     {
       "id": "infra-devops",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/infrastructure/INFRASTRUCTURE_PLAN.md",
+        "docs/quality/TEST_STRATEGY.md",
+        "docs/infrastructure/reviews/AREA7_REVIEW_sre-operations.md"
+      ],
+      "notes": "Donos: devops-platform e qa-testing. Revisada por sre-operations (G1-G3 resolvidos). Nada executado; rollback e V1-V9 não verificados. D-54..D-57, D-62, D-63 pendentes.",
       "blockers": []
     },
     {
       "id": "costs-risks",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/planning/COST_ESTIMATION.md",
+        "docs/planning/RISK_ANALYSIS.md",
+        "docs/discovery/PRODUCT_ROADMAP.md",
+        "docs/planning/reviews/AREA8_REVIEW_business-product.md"
+      ],
+      "notes": "Donos: sre-operations e project-delivery. Revisada por business-product (G1-G7 resolvidos). Custo R$ 0 (hipóteses sinalizadas). D-58..D-61 pendentes.",
       "blockers": []
     }
   ],

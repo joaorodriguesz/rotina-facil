@@ -1,14 +1,18 @@
 {
   "schema_version": 1,
   "configured": false,
-  "note": "Preenchido por devops-platform com a aprovação da pessoa. Só NOMES de secrets, nunca valores. A Factory só confere (saas-deploy.mjs check); o deploy exige aprovação explícita.",
-  "target": { "kind": "vps", "provider": "", "note": "kind: vps | claude-cloud | apk | play-store | app-store | other" },
+  "note": "Preenchido por devops-platform em 2026-12-20 (Area 7), so documentacao. 'configured' continua false de proposito: o comando de build (package.json) ainda nao existe, o repositorio remoto e o Pages ainda nao foram criados, o deploy de ensaio (D-62) ainda nao ocorreu e o primeiro deploy valendo exige o 'sim' proprio da pessoa. A instalacao (npm ci --ignore-scripts, .npmrc) e etapa do workflow, nao do 'build' abaixo. A URL depende do nome do repositorio (rotina-facil). Pendente de decisao da pessoa: ver INFRASTRUCTURE_PLAN.md secao 'Pendencias'. Nao ha secrets. Sem staging por desenho (INFRASTRUCTURE_PLAN.md, Ambientes).",
+  "target": { "kind": "other", "provider": "GitHub Pages", "note": "Site estatico em joaorodriguesz/rotina-facil (D-07, D-24, ADR-0003). 'other' porque o Pages nao esta na lista de tipos da Factory." },
   "environments": {
-    "staging": { "onDemand": true, "url": "" },
-    "production": { "url": "" }
+    "production": { "url": "https://joaorodriguesz.github.io/rotina-facil/", "note": "Hipotese ate o Pages ser ativado: o subcaminho segue o nome do repositorio. Nao ha staging; a homologacao e o E2E do job build (ARCHITECTURE 13)." }
   },
-  "artifacts": [],
+  "artifacts": [
+    { "name": "rotina-facil-dist", "build": ["npm", "run", "build"], "output": "dist", "note": "PROPOSTA: o script 'build' so existe depois da construcao (Vite, base './'). Pacote estatico unico, publicado por actions/upload-pages-artifact." }
+  ],
   "secrets": [],
-  "healthcheck": { "path": "", "expectStatus": 200 },
-  "rollback": { "strategy": "", "steps": "" }
+  "healthcheck": { "path": "/rotina-facil/", "expectStatus": 200, "note": "O app nao tem backend nem endpoint de saude; a checagem e a pagina inicial responder 200 e o service worker registrar. Sem cabecalho de saude (hipotese: Pages nao configura cabecalhos)." },
+  "rollback": {
+    "strategy": "revert-commit-and-republish",
+    "steps": "Abrir PR de reversao do commit ruim na main, passar pelos mesmos portoes (job build com todos os testes) e deixar o pages.yml republicar. Alternativa a testar (hipotese): reexecutar a execucao de um commit anterior ou workflow_dispatch. ATENCAO: nao vale para release que muda o schemaVersion (o app recusa banco mais novo, NEWER_SCHEMA, e a copia de seguranca e apagada apos migracao verificada): nesse caso exportar antes e corrigir para a frente com nova versao (D-63, INFRASTRUCTURE_PLAN, Rollback). Tempo de recuperacao: hipotese a medir no deploy de ensaio. Quem recebeu build que nao inicia e recuperado por recover.ts; dados protegidos por copia de seguranca e despejo bruto (ARCHITECTURE 8 e 13)."
+  }
 }

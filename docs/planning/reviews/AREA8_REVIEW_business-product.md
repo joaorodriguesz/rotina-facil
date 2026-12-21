@@ -1,0 +1,63 @@
+# Revisão da Área 8 (business-product) — RotinaFácil
+
+> Revisor: `business-product` · 2026-12-20 · Rodada 1 · Documentos revisados (não editados): `docs/planning/COST_ESTIMATION.md`, `docs/planning/RISK_ANALYSIS.md`, `docs/discovery/PRODUCT_ROADMAP.md`. Lidos antes: `AREA_HANDOFF.md`, `USER_DECISIONS.md` (D-01..D-63); PRD como referência (RF-01..29).
+> Verificado hoje por mim: limites do GitHub Pages (docs.github.com, "GitHub Pages limits", 2026-12-20: 1 GB, 100 GB/mês brando, 10 builds/h brando que não vale para workflow próprio, timeout de 10 min, proibido para "rodar seu negócio online"): **conferem** com o documento de custos. Registro.br: a página oficial de preços voltou vazia na minha consulta; só achei fontes secundárias (blogs de hospedagem) que repetem "R$ 40/ano" (hipótese reforçada, não fato primário confirmado).
+
+## Checklist
+| Item | Resultado |
+|---|---|
+| Custos com fonte, data e fato/hipótese | Parcial (M3, M4, M5) |
+| Riscos consolidados, sem omissão relevante, mitigação e gatilho acionáveis | Não (G4, G5, G6, M6, M7) |
+| Roadmap por valor e dependência, sem datas inventadas, futuro fora do MVP | Parcial (G1, G2, G3, G7; sem datas: ok; futuro: ok) |
+| Consistência com PRD/RF (RF-01..29 todos presentes) | Ok na cobertura; ordem de RF-29 e RF-26 com problema (G7, M8) |
+| Consistência com D-30 e D-38 | D-38 ok; D-30 com conflito (G2) |
+| IDs de decisão sem colisão | Sem colisão (D-58..D-63 únicos). Mas D-62 e D-63 não aparecem nos três documentos (G1, M1) |
+
+## Problemas graves
+
+**G1. Roadmap e riscos ignoram D-62 e D-63 (Área 7).** F9 só cita "ensaio de rollback (D-55)". D-62 cria uma etapa restrita própria, o "deploy de ensaio" (pacote real com dados fictícios, sem divulgar, depois retirado), porque V1-V3, V8, V9 e o ensaio de rollback só se fazem publicando. D-63 diz que revert não vale em release que muda o `schemaVersion`. Consequências: (a) F9 não tem o passo "deploy de ensaio" nem o "sim" próprio; (b) F6 e F8 listam verificação manual em aparelho (V-roteiro, iPhone) antes de existir qualquer publicação; (c) R-15 declara "reversão por revert com ensaio (D-55)" como mitigação, o que D-63 desmente para mudança de esquema, e R-15 não traz o gatilho "release muda schemaVersion". Corrigir: incluir D-62 em F9 (ou em fase própria antes dela) e deslocar o que depende de publicação; ajustar R-15 e a lista de decisões pendentes.
+
+**G2. Conflito entre D-30 e o roadmap (repositório remoto só em F9).** D-30 (confirmada) manda trabalhar por PRs reais em `joaorodriguesz/rotina-facil` se o Pages for usado, com merge após testes e revisão por outro agente. O roadmap só cria o repositório e a proteção da `main` em F9, depois de F0..F8. R-16 diz que a proteção deve existir "na primeira tarefa" e o gatilho é "primeiro merge no remoto"; R-09 pede varredura local e secret scanning antes do "primeiro push". Os três não podem ser verdade ao mesmo tempo. Decidir e escrever: o repositório remoto, a varredura de segredos e a proteção da `main` entram em F0 (cada um com "sim" na hora), ou o desenvolvimento F0..F8 é local e D-30 passa a valer só a partir de F9 (então R-16 e R-09 mudam de gatilho).
+
+**G3. A viabilidade do Pages (R-01, a maior incerteza de infraestrutura) só é testada no fim.** R-01 tem "Bloqueia: primeiro deploy" e D-07 segue "alterada" (condicional). O roadmap só chega ao Pages em F9, depois de toda a construção; falhar ali derruba offline e voz fora de `localhost` e o que já foi feito para PWA. Falta uma verificação antecipada e barata (a conferência de plano e visibilidade na documentação já pode ser feita; o teste real é o deploy de ensaio de D-62, que deveria vir logo após F5, não depois de F8). Registrar isso como critério de F5 ou fase própria.
+
+**G4. Falta o risco central aceito em D-10: perda de dados fora do iPhone.** R-02 cobre só o iPhone. Limpar o navegador, trocar de aparelho, expulsão de armazenamento no Android sem `persist()` e armazenamento cheio/limite (estado já previsto na UX da Área 3 e pedido às camadas de dados) não têm risco próprio, mitigação (exportação, RF-24, `persist()`) nem gatilho. É o risco de maior impacto do produto sem backend e está só em D-10, ausente da "consolidação das áreas 1 a 7". Também não consta a exportação em texto claro e os canais de saída (SEC-35: compartilhar, copiar texto, despejo bruto) como risco de privacidade.
+
+**G5. Status "Aceito" e "Mitigado" contradizem a legenda e D-61.** A legenda diz "Aceito (pela pessoa)", mas D-61, que é quem registra a aceitação, está **pendente**. R-12, R-14 e R-17 estão "Aceito" sem decisão da pessoa (R-14 até "a verificar"); R-05 e R-07 citam D-38/D-46, que cobrem a decisão técnica mas não a aceitação como limitação. Além disso D-61 diz que os demais "ficam abertos até mitigação verificada", enquanto R-02 e R-04 aparecem "Mitigado no desenho; não verificado", status fora da legenda que sugere meio-termo. Corrigir: usar "Proposto como aceito (D-61 pendente)" e só "Aberto" para o resto, ou ajustar a legenda.
+
+**G6. Falta o risco de escopo, esforço e abandono.** O critério de sucesso (D-08: 3 de 4 semanas) depende de a pessoa concluir e usar o produto. O MVP tem 29 RF, 24 telas, F1 estimado G e F4 M-G, feito por uma pessoa com agentes, sem prazo. Não há risco de escopo/esforço excessivo, de não terminar ou de não usar o produto depois (R-12 trata só de falta de validação com clientes). Mitigação sugerida: critério de corte por MoSCoW (Should e Could caem primeiro), marco M2 já utilizável, revisão de escopo por fase; gatilho observável: uma fase passa do dobro da estimativa relativa ou o uso real não chega às 3 de 4 semanas.
+
+**G7. Dependências erradas no roadmap.** (a) RF-29 (comportamento degradado dos lembretes, depende de RF-27/RN-82) está em F3, antes de RF-27 em F7; não é testável em F3. (b) RF-26 "itens por texto/voz" está em F3 mas a voz (RF-02) só chega em F6 e a regra "F3 e F6 dependem de F1" omite F6 depender de F3 para esse caso. (c) F7 depende de F3 (os lembretes são da subrotina), mas "Ordem" não declara F3 antes de F7, e diz que F3 e F4 andam em paralelo, ao passo que o critério de F3 ("itens entram em exportação") exige F4. (d) RF-23 (medição de H3 e D-08) está em F8, mas F1 depende do marcador "entendida/não entendida" e M5 mede D-08 só depois de M4; sem RF-23 antes, a meta H3 da fase do interpretador não é medível. Reordenar ou declarar as dependências.
+
+## Problemas menores
+
+- **M1. Lista de pendências desatualizada.** R-18 e o roadmap citam D-48..D-57; pendentes reais incluem D-58..D-63 (o handoff diz D-48..D-61; D-62 e D-63 não constam em nenhum). Atualizar R-18, o roadmap ("Decisões pendentes que alteram o roadmap") e o handoff da Área 8. D-60 e D-61 não são citadas no roadmap nem em RISK_ANALYSIS, embora as aprovem.
+- **M2. Falta a seção "Fatos verificados / Hipóteses / Desconhecido"** (critério de qualidade do departamento) em RISK_ANALYSIS e PRODUCT_ROADMAP; COST_ESTIMATION só tem a coluna "Tipo". As estimativas P/M/G estão marcadas como hipótese, mas não há lista de desconhecidos (aparelho, D-07, H3 real).
+- **M3. Rótulos fora da taxonomia no custo.** A coluna "Tipo" usa "Decisão", "Nota" e "Fato (herdado)". Secret scanning e HTTPS estão "Fato (herdado)" sem consulta nesta rodada, e a própria linha diz "não reconsultado": deveriam ser hipótese com data da fonte original, ou reconsultados. Dependabot é hipótese, mas R-11 o lista como mitigação sem ressalva.
+- **M4. Registro.br R$ 40/ano sem fonte primária confirmada** na minha consulta (página oficial vazia; só blogs). Registrar a URL exata, o texto citado e o tipo "fato" só após conferir; senão "hipótese". Também lembrar que `.com.br` exige CPF/CNPJ e que o Registro.br expõe dados do titular (impacto de privacidade para D-52/D-53), e que revendedores variam o preço.
+- **M5. Cenário de custo ausente para R-01.** Se o Pages não servir (R-01), o fallback é só local; não há cenário com outra hospedagem estática (nem "não estimado, por quê"). O cenário de aparelhos e o de advogado ficam "não estimado" corretamente; ok.
+- **M6. Qualidade de riscos.** Probabilidade/impacto como faixas ("Baixa a Média", "Baixa a Média (uso pessoal), Alta se virar produto") fora da escala declarada; R-02 e R-03 dependem de D-57 (aparelho da pessoa, desconhecido). Gatilhos não observáveis: R-05 ("pessoa esperar alarme"), R-17 ("pessoa reclama"), R-12 (o gatilho é decisão futura, sem sinal). Donos "engineering" e "qa-testing" existem como agentes; ok, mas faltam donos para R-05, R-12, R-17 além de "business-product" sem ação concreta.
+- **M7. Outros riscos de menor peso sem linha:** contraste e WCAG AA só estimados (reverificar na construção); dependência das ferramentas da Factory (agentes sem shell, prints dos mockups não gerados); múltiplas abas e armazenamento cheio (parte em R-15); dados fictícios vs reais no deploy de ensaio (D-62); exposição do e-mail/IP no repositório público.
+- **M8. Redundâncias no roadmap.** RF-22/onboarding aparece em F5 e F8; RF-24 em F4 e F7 ("integrado"); "V-roteiro" não tem referência definida (TEST_STRATEGY V1-V9); F6 (Should) vem antes de F7 (RF-27 e RF-29 Must) sem justificativa de valor além de D-60.
+- **M9. Sem prioridade MoSCoW por fase nem ligação com as métricas do PRD.** O roadmap não mostra quais fases são Must, nem como H2, H3 e D-08 serão medidas por fase. "M3 = todos os RF Must/Should" omite RF-23 (Could), que o próprio roadmap entrega em F8.
+- **M10. Cabeçalhos.** RISK_ANALYSIS e PRODUCT_ROADMAP não têm "Atualizado em" nem "Status: proposta" (COST_ESTIMATION tem). Mesclar: o critério de F9 diz "`deploy.json` só então `configured: true`" (D-55), correto, mas depende do script de build criado em F0.
+
+## Pontos conferidos sem problema
+- Custos: limites do Pages e a regra de uso comercial conferem com a documentação oficial consultada hoje; total R$ 0 coerente com D-02, D-58 e D-59; sem receita, tributos e ponto de equilíbrio explicados.
+- Roadmap: sem datas; estimativas P/M/G marcadas como hipótese; futuro (duração/cronômetro, sync, push, ICS, IA, apps nativos, domínio) fora do MVP e alinhado ao "Fora do escopo" do PRD e a D-38/D-37; RF-01..29 todos alocados; exportar e apagar antes do PWA.
+- D-38: lembrete a cada 30 min, sem duração, degradado aceito em RF-29: consistente.
+- IDs: D-58..D-63 sem duplicidade; R-01..R-18 únicos; `R#` da arquitetura só como origem.
+
+## Tabela final dos graves
+
+| ID | Status | Resumo |
+|---|---|---|
+| G1 | Resolvido | Roadmap: F9 dividida em F9a (deploy de ensaio, D-62, com rollback D-55/D-63 e V1-V3, V8, V9) e F9b (valendo); verificações em aparelho de F6/F7 movidas para F9a. R-15 com D-63, gatilho `schemaVersion` e "corrigir para a frente"; R-23 novo (ensaio) |
+| G2 | Resolvido | Repositório já existe (D-24): R-09 varre o histórico atual e cada push; R-16 exige proteção da `main` e secret scanning já em F0 (cada um com "sim" na hora); D-30 vale desde F0; se o Pages falhar em F0-V, volta a "tudo local" |
+| G3 | Resolvido | Marco F0-V no roadmap: teste de viabilidade do Pages (página mínima, sem dados, "sim" na hora); R-01 atualizado; nota de que F9a pode ser antecipada para depois de F5 (proposta, depende da pessoa) |
+| G4 | Resolvido | Novos R-19 (perda de dados fora do iPhone, armazenamento cheio/expulsão) e R-20 (exportação em texto claro e canais de saída, SEC-35) |
+| G5 | Resolvido | Legenda revista; R-05, R-07, R-12, R-14, R-17 viram "Proposto para aceite (D-61 pendente)"; R-02 e R-04 viram "Aberto"; "Mitigado" só após verificação |
+| G6 | Resolvido | Novo R-21 (escopo, esforço, abandono) com corte por MoSCoW, M2 como ponto seguro e gatilho observável; seção de corte no roadmap |
+| G7 | Resolvido | RF-29 movido para F7 com RF-27; RF-26 por voz em F6 (depende de F3); F3 antes de F6/F7 e F3 em paralelo com F4 com critério de exportação fechado em F4; RF-23 dividida em F1 (contadores e marcador) e F2 (tela) |
+
+Menores (resumo): M1 listas atualizadas para D-48..D-63 (R-18, roadmap, COST); M2 seção "Fatos / Hipóteses / Desconhecido" nos três documentos; M3 rótulos fato/hipótese/desconhecido padronizados no custo; M4 R$ 40/ano agora hipótese, com ressalva de CPF/CNPJ e exposição do titular; M5 linha de outra hospedagem como "não estimado"; M6 probabilidades em valor único, gatilhos e donos de R-05, R-12, R-17 reescritos; M7 R-22 e R-23 acrescentados (R-09 cobre e-mail/IP); M8 RF-22 e RF-24 sem duplicação, "V-roteiro" definido como V1-V9, justificativa de F6 antes de F7; M9 coluna de prioridade MoSCoW, tabela de métricas e M3 inclui RF-23; M10 cabeçalhos com "Atualizado em" e "Status: proposta". Não verificado: não reconsultei fontes externas nesta rodada.

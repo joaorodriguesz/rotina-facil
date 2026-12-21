@@ -1,0 +1,59 @@
+<mxfile host="app.diagrams.net" version="24.0.0">
+  <diagram id="rf-er" name="ER RotinaFacil (IndexedDB)">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="RotinaFácil — modelo de dados no IndexedDB (banco rf-rotinafacil, versão 1). Sem backend. Setas = referência por id; linha tracejada = embutido no registro." style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1080" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="types" value="&lt;b&gt;types&lt;/b&gt; (chave: id)&lt;br&gt;name (1..30, único sem caixa, NFC), colorId, iconId,&lt;br&gt;isDefault, windows[0..4], createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 10; exatamente 1 isDefault = 'Outros' (não removível)&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="440" y="60" width="280" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="fixed" value="&lt;b&gt;fixed&lt;/b&gt; (chave: id; índice typeId)&lt;br&gt;title, typeId, days[], start, end,&lt;br&gt;pairId?, createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 60&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="270" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="activities" value="&lt;b&gt;activities&lt;/b&gt; (chave: id; índice typeId)&lt;br&gt;title, typeId, sessions, sessionMinutes,&lt;br&gt;priority, window?, windowStrict,&lt;br&gt;createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 40&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="850" y="60" width="270" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="weeks" value="&lt;b&gt;weeks&lt;/b&gt; (chave: weekStart, segunda AAAA-MM-DD)&lt;br&gt;seed, accepted, adjustments,&lt;br&gt;adjustmentsAtAcceptance, createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 156 semanas materializadas&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="440" y="260" width="280" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="fixedCopy" value="&lt;b&gt;weeks[].fixedCopy[]&lt;/b&gt; (embutido)&lt;br&gt;id (único na semana), title, typeId, days[], start, end, pairId?&lt;br&gt;&lt;i&gt;cópia dos fixos; máx. 60/semana; typeId é referência real (reatribuído ao remover tipo, D-49)&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="270" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="suppressed" value="&lt;b&gt;weeks[].suppressed[]&lt;/b&gt; (embutido)&lt;br&gt;fixedId, day&lt;br&gt;&lt;i&gt;'só esta ocorrência' (RN-60/65)&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="510" width="270" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="sessions" value="&lt;b&gt;weeks[].sessions[]&lt;/b&gt; (embutido)&lt;br&gt;id (único entre semanas), activityId, day,&lt;br&gt;start, minutes, locked, manual,&lt;br&gt;needsReadjust, reason (código fechado)&lt;br&gt;&lt;i&gt;máx. 100/semana; sobreposição é aviso, não erro (RN-62/05/11)&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="440" y="420" width="280" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="tasks" value="&lt;b&gt;tasks&lt;/b&gt; (chave: id; índice date)&lt;br&gt;title (1..80), date, typeId?, start?, minutes?,&lt;br&gt;position, done, doneAt?, createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 1000 ativas; concluídas somem em 90 dias&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="850" y="260" width="270" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="subitems" value="&lt;b&gt;subroutine_items&lt;/b&gt; (chave: id; índice typeId)&lt;br&gt;typeId, text (1..80), position (1..30),&lt;br&gt;done, createdAt, updatedAt&lt;br&gt;&lt;i&gt;máx. 30 por tipo&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="850" y="420" width="270" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="kvs" value="&lt;b&gt;kv/settings&lt;/b&gt; — activeStart&amp;lt;activeEnd, minGap, exportReminderDays (1..365), noticeText, reminders[]{typeId, enabled, intervalMin}&lt;br&gt;&lt;b&gt;kv/usage&lt;/b&gt; — exatamente phrasesTotal e phrasesUnderstood (Meu uso)&lt;br&gt;&lt;b&gt;kv/meta&lt;/b&gt; — counters{type, fixed, activity, session, task, subroutineItem}" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="620" width="680" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="device" value="&lt;b&gt;kv/device&lt;/b&gt; (FORA da exportação)&lt;br&gt;lastExportAt, reminderState, voiceConsent, persistResult" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="760" y="620" width="360" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="backup" value="&lt;b&gt;Banco rf-rotinafacil-backup&lt;/b&gt; (fora da exportação; TEMPORÁRIO, D-50)&lt;br&gt;um registro { fromVersion, targetVersion, takenAt, status, data }; apagado ao concluir migração/importação com sucesso; fica só após falha (Descartar cópia)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="740" width="680" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" value="typeId" style="endArrow=ERmany;startArrow=ERone;html=1;" edge="1" parent="1" source="types" target="fixed"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="typeId" style="endArrow=ERmany;startArrow=ERone;html=1;" edge="1" parent="1" source="types" target="activities"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="typeId (opcional)" style="endArrow=ERmany;startArrow=ERzeroToOne;html=1;" edge="1" parent="1" source="types" target="tasks"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="typeId" style="endArrow=ERmany;startArrow=ERone;html=1;" edge="1" parent="1" source="types" target="subitems"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="fixedCopy/suppressed" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="weeks" target="fixedCopy"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="weeks" target="suppressed"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="sessions" style="endArrow=none;dashed=1;html=1;" edge="1" parent="1" source="weeks" target="sessions"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="activityId" style="endArrow=ERmany;startArrow=ERone;html=1;" edge="1" parent="1" source="activities" target="sessions"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="fixedId (cópia; pode apontar fixo já removido)" style="endArrow=ERmany;startArrow=ERzeroToOne;html=1;dashed=1;" edge="1" parent="1" source="fixed" target="suppressed"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="typeId (cópia congelada, reatribuída ao remover tipo)" style="endArrow=ERmany;startArrow=ERone;html=1;" edge="1" parent="1" source="types" target="fixedCopy"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
