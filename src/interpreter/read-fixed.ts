@@ -9,6 +9,7 @@ import type { Field, FixedField, InterpretInput, MinuteOfDay, ParsedItem, Questi
 import { HOUR_WORDS } from './vocab/pt-BR/numbers';
 import { MIDDAY_PHRASE, MIDNIGHT_PHRASE, PERIOD_MARKERS } from './vocab/pt-BR/periods';
 import { ACTIVITY_SIGNALS, TITLE_FILLERS, TYPE_KEYWORDS } from './vocab/pt-BR/types';
+import { UNSUPPORTED_TIME_RE } from './vocab/pt-BR/unsupported-time';
 
 /** Duplica `LIMITS.itemTitleMax` do domain (a camada só importa tipos de lá); um teste garante a igualdade. */
 export const TITLE_MAX = 80;
@@ -123,6 +124,10 @@ export function interpretFixedSegment(segment: string, shift: number, itemIndex:
   };
 
   if (ACTIVITY_SIGNALS.some((re) => re.test(t))) return unparsed('not-a-fixed-commitment');
+
+  // palavra temporal que não entendemos (hoje, amanhã, alternados, mês, "15/03"...) não vira título (D-22, D-72)
+  const timeWord = UNSUPPORTED_TIME_RE.exec(t);
+  if (timeWord) return unparsed('unsupported-time-word', full(timeWord.index, timeWord.index + timeWord[0].length));
 
   // dias (RF-03; D-69..D-71 ficam em find-days)
   const dayReadings = findDays(t);
