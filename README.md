@@ -3,18 +3,21 @@
 > SaaS criado pela Micro-SaaS Engineering Factory v0.4.1 em 2026-12-20.
 
 **Estado:** desenvolvimento iniciado (T-001). Existe só o **esqueleto**: Vite, Preact e TypeScript
-compilando, com as pastas das camadas em `src/`. Não há tela, regra de negócio nem testes ainda
-(o Vitest chega na T-005; até lá as verificações estáticas usam `node` puro).
+compilando, com as pastas das camadas em `src/`. Não há tela nem regra de negócio ainda.
+Testes: Vitest 5.1.2 (T-005) para o núcleo; os testes anteriores seguem em `node --test`.
 
 ## Como rodar
-Requisitos: Node 22 ou superior e npm 10 ou superior.
+Requisitos: Node 22.18 ou superior e npm 10 ou superior.
 
 ```
 npm ci --ignore-scripts   # instala as dependências exatas do package-lock.json
 npm run dev               # servidor local de desenvolvimento
 npm run build             # verificação de tipos e build em dist/
 npm run typecheck         # só a verificação de tipos
-npm run check:static      # check-layers + check-sinks (T-002)
+npm run test:unit         # Vitest (tests/unit/**/*.test.ts)
+npm run test:unit-node    # node --test (tests/unit/**/*.test.mjs)
+npm run check:trace       # rastreabilidade RN -> teste (G6, D-56)
+npm run check:static      # check-layers + check-sinks + check-icons + check-trace
 npm run check:static:selftest   # roda as fixtures de violação e as limpas das verificações
 ```
 
@@ -46,7 +49,15 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 ## Ícones e cores dos tipos (T-004)
 - **Atribuição (CC BY 4.0):** os ícones são do Font Awesome Free 6.7.2 (estilo solid), https://fontawesome.com, copyright 2024 Fonticons, Inc., licença Creative Commons Attribution 4.0 International. Texto completo e origem em `src/ui/icons/ATTRIBUTION`; lista aprovada em `src/ui/icons/approved-icons.json`. Foram embutidos como dados (`viewBox` e caminho) em `src/ui/icons/fa-solid.ts`, com o cabeçalho de licença de cada arquivo oficial preservado; nada é carregado de CDN. O app deve mostrar "Ícones: Font Awesome Free, CC BY 4.0" em Mais (20) e nas Boas-vindas (01) (T-084).
 - **Catálogo de tipos:** `src/domain/model/type-catalog.ts` (ids `colorId`/`iconId`, cinco tipos iniciais, validadores) e `src/ui/styles/type-palette.ts` (cores). Contrastes calculados em `docs/ux/TYPE_PALETTE_CONTRAST.md`.
-- **Testes sem dependência:** `npm run test:unit-node` (`node --test`, precisa de Node com remoção de tipos nativa, 22.18 ou mais novo). O Vitest entra em T-005.
+- **Testes sem dependência:** `npm run test:unit-node` (`node --test`, precisa de Node com remoção de tipos nativa, 22.18 ou mais novo). Os dois testes existentes (`*.test.mjs`) continuam em `node:test`; testes novos do núcleo usam Vitest.
+
+## Testes e rastreabilidade (T-005)
+- **Vitest 5.1.2** (MIT), versão exata, `vitest.config.ts`: ambiente `node` (domain, interpreter, persistence), sem jsdom por enquanto, só `tests/unit/**/*.test.ts`. `npm run test:unit` roda `vitest run`. Cobertura é a T-006 (sem provedor instalado).
+- **Formato de citação de RN (G6):** o ID `RN-NN` vai no **título** de `it`/`test`/`describe`, na mesma linha da chamada, ex.: `it('RN-02: arredonda 09:07 para 09:00', ...)`. Vários IDs no mesmo título valem (`RN-10 e RN-14`); faixa (`RN-01..RN-05`) não vale. ID em comentário ou no corpo não conta. Exemplo: `tests/unit/trace-citation.test.ts` (testa o leitor e não cita RN no título).
+- **`npm run check:trace`** (`scripts/check-trace.mjs`, também chamado por `check:static`): fonte das RN = tabela de `docs/requirements/BUSINESS_RULES.md`; é **confirmada** a RN cujo status começa por "Confirmada" (inclui "Confirmada (conceito); limite = hipótese"; "Proposta", "Hipótese" e "Meta: Confirmada ...; contagem: Proposta" não bloqueiam até serem confirmadas). Falha quando uma RN confirmada não tem teste que cita o ID e não está na lista a cobrir. Procura em `tests/` (exceto `fixtures/`) arquivos `*.test.{ts,tsx,js,mjs,mts}`.
+- **Lista "a cobrir":** `docs/quality/trace-pending.json` (dono: `qa-testing`). O script aceita a RN listada, mas imprime a contagem (hoje 49 de 49 confirmadas). Falha também se a lista tiver RN que já tem teste, que não é confirmada ou que não existe (a lista só encolhe de forma honesta). **A T-088 (fechamento) falha se a lista não estiver vazia.**
+- **Self-test:** fixtures em `tests/fixtures/static/trace/<regra>/{violation,clean}/` (regras `uncovered-confirmed-rn` e `stale-pending`), rodadas por `npm run check:static:selftest`.
+- `docs/quality/test-commands.json` lista só comandos que existem e rodam: typecheck, build, static, static-selftest, ux, unit, unit-node e trace.
 
 ## Dependências (versões exatas, conferidas no registro npm em 2026-12-20)
 | Pacote | Versão | Licença | Uso |
