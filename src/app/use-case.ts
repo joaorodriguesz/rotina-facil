@@ -15,7 +15,7 @@ export interface UseCase<S> {
   run(state: S): S | Promise<S>;
   /**
    * Caso de uso que restaura o estado `before` (o de antes de `run`), com `adjustDelta` oposto.
-   * É chamado pela store antes de `run`, com o estado anterior.
+   * É chamado pela store antes de `run`, com o estado anterior; se lançar, `execute` rejeita sem mudar nada.
    */
   inverse(before: S): UseCase<S>;
 }

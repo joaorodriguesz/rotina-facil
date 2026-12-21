@@ -11,18 +11,38 @@ export interface Store<S> {
   setEditing(editing: boolean): void;
   /** Assina mudanças de estado e da marca; devolve a função que cancela. Não chama o ouvinte na assinatura. */
   subscribe(listener: Listener<S>): () => void;
-  /** Executa um caso de uso (um passo). Se `run` lançar, o estado não muda e nenhum ouvinte é avisado. */
+  /**
+   * Executa um caso de uso (um passo). As execuções são serializadas: cada uma só começa quando a anterior termina,
+   * e o `before` (e o `inverse`) é o estado no início da vez. Se `inverse` ou `run` lançarem (ou rejeitarem), o estado
+   * não muda, nenhum ouvinte é avisado e a fila segue. Ouvinte que lança não faz `execute` rejeitar.
+   */
   execute(useCase: UseCase<S>): Promise<Executed<S>>;
 }
 
-export function createStore<S>(initial: S): Store<S> {
+export interface StoreOptions {
+  /** Chamado com o erro de um ouvinte que lançou. Receba só o erro; não registre estado (pode ter dado pessoal). */
+  onListenerError?(error: unknown): void;
+}
+
+export function createStore<S>(initial: S, options: StoreOptions = {}): Store<S> {
   let state = initial;
   let editing = false;
+  let queue: Promise<unknown> = Promise.resolve();
   const listeners = new Set<Listener<S>>();
 
+  // Cada ouvinte é isolado: um erro não impede os seguintes. Sempre entrega o estado mais recente (reentrância).
   const notify = (): void => {
     for (const listener of [...listeners]) {
-      if (listeners.has(listener)) listener(state, editing);
+      if (!listeners.has(listener)) continue;
+      try {
+        listener(state, editing);
+      } catch (error) {
+        try {
+          options.onListenerError?.(error);
+        } catch {
+          // o gancho de diagnóstico também não pode quebrar a store
+        }
+      }
     }
   };
 
@@ -40,13 +60,17 @@ export function createStore<S>(initial: S): Store<S> {
         listeners.delete(listener);
       };
     },
-    async execute(useCase) {
-      const before = state;
-      const inverse = useCase.inverse(before);
-      const after = await useCase.run(before);
-      state = after;
-      notify();
-      return { inverse, adjustDelta: useCase.adjustDelta };
+    execute(useCase) {
+      const task = queue.then(async () => {
+        const before = state; // lido só quando chega a vez
+        const inverse = useCase.inverse(before);
+        const after = await useCase.run(before);
+        state = after;
+        notify();
+        return { inverse, adjustDelta: useCase.adjustDelta };
+      });
+      queue = task.catch(() => undefined); // falha não trava a fila
+      return task;
     },
   };
 }
