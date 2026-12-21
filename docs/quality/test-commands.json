@@ -29,7 +29,7 @@
       "required": true,
       "timeoutSec": 300
     },
-    "staticSelftest": {
+    "static-selftest": {
       "cmd": [
         "npm",
         "run",
