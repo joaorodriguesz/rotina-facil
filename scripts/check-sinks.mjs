@@ -13,7 +13,7 @@
 //   inline-handler      atributo JSX `onclick="..."` (string) e `setAttribute('on...', ...)`; handlers são funções (`onClick={fn}`)
 //   script-element      createElement('script')
 // Limites conhecidos (não cobertos): objetos `{ href: x }` repassados a createElement/h, acesso por nome dinâmico
-// (`el[nome] = x`), `<script>` e atributos inline do index.html, literais de regex com aspas. Esses casos dependem de
+// (`el[nome] = x`; colchetes com nome literal são cobertos), Object.assign/spread de href/src, `<script>` e atributos inline do index.html, literais de regex com aspas. Esses casos dependem de
 // revisão e do E2E com a CSP (T-007).
 import { resolve } from 'node:path';
 import { dirname } from 'node:path';
@@ -30,7 +30,7 @@ export const RULES = [
   'script-element',
 ];
 
-const HTML_NAMES = 'innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|srcdoc|createContextualFragment';
+const HTML_NAMES = 'innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|createContextualFragment';
 const URL_NAMES = 'href|src|srcset|srcSet|action|formAction|formaction|poster|xlinkHref|xlink:href';
 
 // Valor aceito: string simples sem interpolação e sem operador depois.
@@ -54,8 +54,18 @@ export function scanSource(source) {
   // html-injection
   each(new RegExp(`\\b(${HTML_NAMES})\\b`, 'g'), code, (m) =>
     add(m.index, 'html-injection', `\`${m[1]}\` transforma dado em HTML (SEC-01); use nós de texto/\`textContent\``));
-  each(new RegExp(`\\[\\s*(['"\`])(${HTML_NAMES})\\1\\s*\\]`, 'g'), text, (m) =>
+  each(/\bsrcdoc\b/gi, code, (m) =>
+    add(m.index, 'html-injection', `\`${m[0]}\` (srcdoc/srcDoc) transforma dado em HTML (SEC-01)`));
+  each(new RegExp(`\\[\\s*(['"\`])(${HTML_NAMES}|srcdoc)\\1\\s*\\]`, 'gi'), text, (m) =>
     add(m.index, 'html-injection', `acesso por colchetes a \`${m[2]}\` (SEC-01)`));
+  // colchetes em atributos de URL, estilo e handler: el['href'] = x
+  each(new RegExp(`\\[\\s*(['"\`])(${URL_NAMES}|style|cssText|on[a-zA-Z]+)\\1\\s*\\]\\s*=(?![=>])`, 'g'), text, (m) => {
+    const name = m[2];
+    if (name === 'style' || name === 'cssText') add(m.index, 'inline-style', `acesso por colchetes a \`${name}\` (SEC-03)`);
+    else if (name.startsWith('on')) add(m.index, 'inline-handler', `acesso por colchetes a \`${name}\` cria handler inline (SEC-01)`);
+    else if (!isLiteralAt(text, m.index + m[0].length))
+      add(m.index, 'dynamic-url-attr', `atribuição a \`['${name}']\` só aceita string literal simples (SEC-01)`);
+  });
   each(/\bdocument\s*\.\s*write(?:ln)?\b/g, code, (m) =>
     add(m.index, 'html-injection', '`document.write` é proibido (SEC-01)'));
 
@@ -66,8 +76,14 @@ export function scanSource(source) {
   each(/\b(setTimeout|setInterval|setImmediate)\s*\(\s*['"`]/g, text, (m) =>
     add(m.index, 'dynamic-code', `\`${m[1]}\` com string equivale a eval (SEC-01); passe uma função`));
 
-  // dynamic-url-attr: atributo JSX (href="..." sem espaço antes do =) e atribuição de propriedade
-  each(new RegExp(`(?<![.\\w$:-])(${URL_NAMES})=(?![=>])`, 'g'), code, (m) => {
+  // dynamic-url-attr: atributo JSX (href="...", também com espaços ao redor do =) e atribuição de propriedade
+  each(new RegExp(`(?<![.\\w$:-])(${URL_NAMES})(\\s*)=(?![=>])`, 'g'), code, (m) => {
+    if (m[2] !== '') {
+      // `href = {x}`: só conta como atributo JSX se o valor começa com { ou aspas e não é declaração (const src = ...)
+      const after = text.slice(m.index + m[0].length).trimStart()[0] ?? '';
+      const before = text.slice(Math.max(0, m.index - 12), m.index);
+      if (!/^[{"']/.test(after) || /\b(?:const|let|var)\s+$/.test(before)) return;
+    }
     if (!isLiteralAt(text, m.index + m[0].length))
       add(m.index, 'dynamic-url-attr', `atributo \`${m[1]}\` só aceita string literal simples (SEC-01)`);
   });

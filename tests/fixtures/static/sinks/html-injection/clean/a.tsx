@@ -7,3 +7,4 @@ export function a(el: HTMLElement, name: string) {
 }
 export const b = (name: string) => <p>{name}</p>;
 export { aviso };
+export const c = () => <iframe title="sem srcdoc" />;
