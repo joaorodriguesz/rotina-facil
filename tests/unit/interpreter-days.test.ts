@@ -29,6 +29,7 @@ describe('RN-30a e RF-03: leitura de dias da semana', () => {
   const OK: ReadonlyArray<readonly [string, readonly number[]]> = [
     ['segunda', [0]], ['terça', [1]], ['terca', [1]], ['quarta', [2]], ['quinta', [3]], ['sexta', [4]], ['sábado', [5]], ['sabado', [5]], ['domingo', [6]],
     ['seg', [0]], ['ter', [1]], ['qua', [2]], ['qui', [3]], ['sex', [4]], ['sab', [5]], ['dom', [6]],
+    ['terças e quintas', [1, 3]], ['sábados', [5]], ['domingos', [6]], ['todas as terças', [1]], ['segundas, quartas e sextas', [0, 2, 4]], ['terças-feiras', [1]], ['sábados e domingos', [5, 6]],
     ['ter.', [1]], ['SEG.', [0]], ['Sáb', [5]],
     ['segunda-feira', [0]], ['terça-feira', [1]], ['quarta feira', [2]], ['sexta feira', [4]],
     ['de segunda a sexta', SEG_SEX], ['segunda a sexta', SEG_SEX], ['seg a sex', SEG_SEX], ['seg-sex', SEG_SEX], ['seg - sex', SEG_SEX],
@@ -49,7 +50,6 @@ describe('RN-30a e RF-03: leitura de dias da semana', () => {
     ['   ', 'empty'],
     ['sexta a segunda', 'range-backwards'],
     ['segunda a segunda', 'range-same-day'],
-    ['terças e quintas', 'not-days'],
     ['segundona', 'not-days'],
     ['feriado', 'not-days'],
     ['todo mês', 'not-days'],
@@ -106,5 +106,31 @@ describe('RF-03 e RN-31a: achar dias dentro da frase', () => {
   });
   it('RN-30a: duas expressões separadas são achadas em ordem', () => {
     expect(findDays('segunda das 9h às 10h e sábado 10h')).toMatchObject([{ days: [0] }, { days: [5] }]);
+  });
+});
+
+describe('RN-31a: "ter" verbo, "seg" de segundos e plural (G2, M2, D-69, D-71)', () => {
+  it('RN-31a: "ter" como verbo nunca vira terça (na dúvida, nada)', () => {
+    for (const text of ['quero ter a sexta livre', 'preciso ter a quarta', 'vou ter e sex', 'academia ter e qui', 'ter a sexta', 'vou ter a segunda', 'tenho que ter, qua e sex']) {
+      expect(findDays(text), text).toEqual([]);
+    }
+  });
+  it('RN-31a: "ter" seguro continua valendo', () => {
+    expect(findDays('ter e qui')).toMatchObject([{ days: [1, 3] }]);
+    expect(findDays('academia seg e ter')).toMatchObject([{ days: [0, 1] }]);
+    expect(findDays('seg a ter')).toMatchObject([{ days: [0, 1] }]);
+    expect(findDays('seg, ter e qua')).toMatchObject([{ days: [0, 1, 2] }]);
+    expect(findDays('quero ter. 10h')).toMatchObject([{ days: [1] }]);
+    expect(findDays('quero ter-feira')).toMatchObject([{ days: [1] }]);
+    expect(findDays('quero terça livre')).toMatchObject([{ days: [1] }]);
+  });
+  it('RN-31a: "30 seg" é duração, não segunda; "seg" com dia continua', () => {
+    expect(findDays('30 seg de pausa')).toEqual([]);
+    expect(findDays('pausa de 30 seg na seg')).toMatchObject([{ days: [0] }]);
+    expect(findDays('seg 30 min')).toMatchObject([{ days: [0] }]);
+  });
+  it('RN-31a: plural no meio da frase', () => {
+    expect(findDays('academia terças e quintas às 7h')).toMatchObject([{ days: [1, 3] }]);
+    expect(findDays('feira aos sábados')).toMatchObject([{ days: [5] }]);
   });
 });

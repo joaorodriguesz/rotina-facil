@@ -36,8 +36,8 @@ function readName(t: readonly Token[], i: number): [DayOfWeek, number] | null {
   const day = NAMES.get(t[i]?.text ?? '');
   if (day === undefined) return null;
   let j = i + 1;
-  if (t[j]?.text === 'feira') j += 1;
-  else if (t[j]?.text === '-' && t[j + 1]?.text === 'feira') j += 2;
+  if (t[j]?.text === 'feira' || t[j]?.text === 'feiras') j += 1;
+  else if (t[j]?.text === '-' && (t[j + 1]?.text === 'feira' || t[j + 1]?.text === 'feiras')) j += 2;
   return [day, j];
 }
 
@@ -115,7 +115,8 @@ export function readDays(text: string): DaysReading {
 
 /**
  * Acha as expressões de dias dentro de uma frase, da esquerda para a direita, sem sobrepor.
- * "ter" sozinho, sem ponto, não conta (é o verbo; só vale em lista, intervalo ou com "-feira"/"feira").
+ * "ter" é também o verbo (D-71): sem ponto e sem "-feira" só vale como terça em formas seguras (ver `isUnsafe`);
+ * na dúvida a expressão inteira é ignorada, nunca chutada. "30 seg" (segundos) não é segunda.
  */
 export function findDays(text: string): DaysReading[] {
   if (exceedsInputLimit(text)) return [{ kind: 'unparsed', reason: 'text-too-long', span: tooLongSpan() }];
@@ -125,15 +126,37 @@ export function findDays(text: string): DaysReading[] {
   let i = 0;
   while (i < t.length) {
     const p = readFrom(t, i);
-    if (p && !isBareVerbTer(n, t, i, p)) {
-      found.push(toReading(n, t, i, p));
+    if (!p) i += 1;
+    else {
+      if (!isUnsafe(n, t, i, p)) found.push(toReading(n, t, i, p));
       i = Math.max(p.end, i + 1);
-    } else i += 1;
+    }
   }
   return found;
 }
 
-function isBareVerbTer(n: Normalized, t: readonly Token[], i: number, p: Parsed): boolean {
-  if (p.kind !== 'days' || p.end - i !== 1 || t[i]?.text !== 'ter') return false;
-  return n.text[t[i]?.to ?? 0] !== '.';
+const LIST_TOKENS = new Set([',', 'e', '/', '&', '+']);
+const SEP_TOKENS = new Set([...LIST_TOKENS, 'a', 'ate', '-', '–', '—']);
+
+/** "ter" sem ponto e sem "feira" ao lado: pode ser o verbo. */
+function isBareTer(n: Normalized, t: readonly Token[], k: number): boolean {
+  if (t[k]?.text !== 'ter' || n.text[t[k]?.to ?? 0] === '.') return false;
+  const next = t[k + 1]?.text;
+  return !(next === 'feira' || next === 'feiras' || (next === '-' && (t[k + 2]?.text === 'feira' || t[k + 2]?.text === 'feiras')));
+}
+
+/**
+ * Expressão que não pode ser dada como dia (D-71, RN-31): "ter" nu só vale (a) depois de outro dia nomeado na lista
+ * ou no intervalo ("seg e ter", "seg a ter"), ou (b) como primeiro item de uma lista que começa o texto ou segue vírgula
+ * ("ter e qui"). "quero ter a sexta" e "vou ter e sex" são o verbo. Também: número antes de "seg" = segundos (M2).
+ */
+function isUnsafe(n: Normalized, t: readonly Token[], i: number, p: Parsed): boolean {
+  if (t[i]?.text === 'seg' && /^\d+$/.test(t[i - 1]?.text ?? '')) return true;
+  for (let k = i; k < p.end; k += 1) {
+    if (!isBareTer(n, t, k)) continue;
+    const afterSeparator = k > i && SEP_TOKENS.has(t[k - 1]?.text ?? '');
+    const listStart = k === i && (i === 0 || t[i - 1]?.text === ',') && p.end > k + 1 && LIST_TOKENS.has(t[k + 1]?.text ?? '');
+    if (!afterSeparator && !listStart) return true;
+  }
+  return false;
 }

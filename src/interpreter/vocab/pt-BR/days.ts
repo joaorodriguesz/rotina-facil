@@ -1,7 +1,7 @@
 // Dias da semana em pt-BR (RF-03, RN-30). 0 = segunda ... 6 = domingo (domain/time/calendar). Já normalizado (sem acento).
 import type { DayOfWeek } from '../../../domain/time/calendar';
 
-/** Nome completo e abreviado. Variações "-feira"/" feira" são tratadas pelo leitor. Plural NÃO é aceito (fora do vocabulário). */
+/** Nome completo, abreviado e plural ("terças", D-69). Variações "-feira"/" feira" são tratadas pelo leitor. "ter" nu é o verbo: ver read-days (D-71). */
 export const DAY_NAMES: ReadonlyArray<readonly [string, DayOfWeek]> = [
   ['segunda', 0], ['seg', 0],
   ['terca', 1], ['ter', 1],
@@ -10,6 +10,7 @@ export const DAY_NAMES: ReadonlyArray<readonly [string, DayOfWeek]> = [
   ['sexta', 4], ['sex', 4],
   ['sabado', 5], ['sab', 5],
   ['domingo', 6], ['dom', 6],
+  ['segundas', 0], ['tercas', 1], ['quartas', 2], ['quintas', 3], ['sextas', 4], ['sabados', 5], ['domingos', 6],
 ];
 
 const ALL: readonly DayOfWeek[] = [0, 1, 2, 3, 4, 5, 6];
