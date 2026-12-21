@@ -10,6 +10,24 @@ export interface Normalized {
 }
 
 const MARKS = /\p{M}/gu;
+const MAX_TRAILING_MARKS = 8;
+
+/** Limite de texto de entrada (RN-73). Duplica `LIMITS.inputTextMax` do domain (a camada só importa tipos de lá); um teste garante a igualdade. */
+export const INPUT_TEXT_MAX = 2000;
+
+/** Recusa barata, sem processar: mais de 2000 pontos de código (RN-73). Texto gigante nem é percorrido por inteiro. */
+export function exceedsInputLimit(text: string): boolean {
+  if (text.length <= INPUT_TEXT_MAX) return false;
+  if (text.length > INPUT_TEXT_MAX * 2) return true;
+  let count = 0;
+  for (const _ of text) count += 1;
+  return count > INPUT_TEXT_MAX;
+}
+
+/** Trecho vazio das leituras recusadas por "texto longo demais" (nada foi processado). */
+export function tooLongSpan(): Span {
+  return [0, 0];
+}
 
 export function normalize(source: string): Normalized {
   const chars: string[] = [];
@@ -47,5 +65,12 @@ export function spanOf(n: Normalized, from: number, to: number): Span {
   const lastAt = n.map[last] ?? start;
   // o último caractere original pode ter 2 unidades UTF-16 (par substituto)
   const code = n.source.codePointAt(lastAt) ?? 0;
-  return [start, lastAt + (code > 0xffff ? 2 : 1)];
+  let end = lastAt + (code > 0xffff ? 2 : 1);
+  // marcas combinantes depois do último caractere (texto decomposto) fazem parte dele; teto contra entrada hostil
+  for (let k = 0; k < MAX_TRAILING_MARKS; k += 1) {
+    const next = String.fromCodePoint(n.source.codePointAt(end) ?? 32);
+    if (!/^\p{M}$/u.test(next)) break;
+    end += next.length;
+  }
+  return [start, end];
 }

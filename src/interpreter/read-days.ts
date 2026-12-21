@@ -1,7 +1,7 @@
 // Leitura de dias da semana (RF-03, RN-30): nomes completos e abreviados, "de X a Y", listas, "todo dia",
 // "dias úteis", "fins de semana". Função pura. Fora do vocabulário: "Não entendi", nunca chute.
 import type { DayOfWeek } from '../domain/time/calendar';
-import { normalize, spanOf, type Normalized } from './normalize';
+import { exceedsInputLimit, normalize, spanOf, tooLongSpan, type Normalized } from './normalize';
 import type { Span } from './types';
 import { DAY_GROUPS, DAY_NAMES, DAY_PREFIXES, LIST_WORDS, RANGE_WORDS } from './vocab/pt-BR/days';
 
@@ -102,6 +102,7 @@ function toReading(n: Normalized, t: readonly Token[], i: number, p: Parsed): Da
 
 /** O texto inteiro deve ser a expressão de dias ("seg, qua e sex", "de segunda a sexta", "todo dia"). */
 export function readDays(text: string): DaysReading {
+  if (exceedsInputLimit(text)) return { kind: 'unparsed', reason: 'text-too-long', span: tooLongSpan() };
   const n = normalize(text);
   const t = tokenize(n);
   const whole = spanOf(n, 0, Math.max(n.text.length, 1));
@@ -117,6 +118,7 @@ export function readDays(text: string): DaysReading {
  * "ter" sozinho, sem ponto, não conta (é o verbo; só vale em lista, intervalo ou com "-feira"/"feira").
  */
 export function findDays(text: string): DaysReading[] {
+  if (exceedsInputLimit(text)) return [{ kind: 'unparsed', reason: 'text-too-long', span: tooLongSpan() }];
   const n = normalize(text);
   const t = tokenize(n);
   const found: DaysReading[] = [];

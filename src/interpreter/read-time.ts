@@ -1,7 +1,7 @@
 // Leitura de horas pela tabela de RN-34 (T-020). Função pura. Nunca chuta (D-22, D-26):
 // horário só é aceito se inequívoco; 1..12 sem marcador PERGUNTA o período; o resto é "Não entendi".
 // Não arredonda à grade (RN-02, T-021) e não decide duração nem dia.
-import { normalize, spanOf, type Normalized } from './normalize';
+import { exceedsInputLimit, normalize, spanOf, tooLongSpan, type Normalized } from './normalize';
 import type { MinuteOfDay, NoteCode, Span } from './types';
 import { FRACTION_WORDS, HOUR_WORDS } from './vocab/pt-BR/numbers';
 import { MIDDAY_PHRASE, MIDNIGHT_PHRASE, PERIOD_MARKERS, type PeriodMarker } from './vocab/pt-BR/periods';
@@ -48,6 +48,9 @@ function candidatesFor(hour: number, extra: number, role: TimeRole): readonly nu
   return [hour * 60 + extra, (hour + 12) * 60 + extra];
 }
 
+/** A maior hora por extenso tem ~45 caracteres; acima disso nunca é uma hora. Mantém a leitura linear (G1). */
+const MAX_TIME_PIECE = 64;
+
 function readSingle(n: Normalized, from: number, to: number, role: TimeRole): Single {
   let a = from;
   let b = to;
@@ -56,6 +59,7 @@ function readSingle(n: Normalized, from: number, to: number, role: TimeRole): Si
   const whole = (): Span => spanOf(n, from, Math.max(to, from + 1));
   const fail = (reason: string, span: Span = whole()): Single => ({ reading: { kind: 'unparsed', reason, span }, marker: null, hour: 0, extra: 0 });
   if (a >= b) return fail('empty');
+  if (b - a > MAX_TIME_PIECE) return fail('too-long-for-time', spanOf(n, a, a + 1));
   // hífen vira espaço só aqui ("meio-dia"); as posições não mudam
   let piece = n.text.slice(a, b).replace(/-/g, ' ');
   const pre = PREFIX_RE.exec(piece);
@@ -102,6 +106,7 @@ function readSingle(n: Normalized, from: number, to: number, role: TimeRole): Si
 
 /** Lê UMA hora ("18h30", "meio-dia", "às 6", "10 da noite", "nove e meia"). O texto inteiro deve ser a hora. */
 export function readTime(text: string, role: TimeRole = 'start'): TimeReading {
+  if (exceedsInputLimit(text)) return { kind: 'unparsed', reason: 'text-too-long', span: tooLongSpan() };
   const n = normalize(text);
   return readSingle(n, 0, n.text.length, role).reading;
 }
@@ -110,6 +115,7 @@ const SEP_RE = /(?:^| )(?:as|a|ate)(?= )| ?[-–—] ?/g;
 
 /** Lê "das 7 às 9 da noite", "9h às 18h", "22h à meia-noite": marcador final vale para as duas pontas; dedução única (RN-34). */
 export function readTimeRange(text: string): TimeRangeReading {
+  if (exceedsInputLimit(text)) return { kind: 'unparsed', reason: 'text-too-long', span: tooLongSpan() };
   const n = normalize(text);
   const total = spanOf(n, 0, Math.max(n.text.length, 1));
   for (const sep of n.text.matchAll(SEP_RE)) {

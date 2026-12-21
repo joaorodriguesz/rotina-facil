@@ -99,7 +99,7 @@ export interface TypeRef {
 }
 
 export interface InterpretInput {
-  /** 1..2000 caracteres (RN-73); a validação do limite é de quem chama (tela 03). */
+  /** 1..2000 caracteres (RN-73). Acima disso o interpretador devolve "Não entendi" (reason text-too-long) sem processar. */
   readonly text: string;
   readonly context: {
     readonly today: string;
