@@ -5,3 +5,6 @@ export * from './time/calendar';
 export * from './time/grid';
 export * from './time/week';
 export * from './limits';
+export * from './rules/intervals';
+export * from './rules/fixed-overlap';
+export * from './rules/overnight';
