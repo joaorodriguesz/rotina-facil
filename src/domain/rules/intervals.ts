@@ -1,6 +1,7 @@
 // Intervalos do dia: união de fixos, lacunas livres e checagem de sessão (T-015; RN-03, RN-04, RN-05, RN-09, RF-07).
 // Tudo em minutos do dia, grade de 15 (T-014). Intervalos são meio abertos [start, end): encostar não é sobrepor.
 // Funções puras e determinísticas; dado inválido volta como `Result` com erro, nunca lança.
+import type { Result } from '../result';
 import { checkGridTime, MINUTES_PER_DAY } from '../time/grid';
 
 export interface Interval {
@@ -10,8 +11,6 @@ export interface Interval {
 
 export type IntervalError = 'INVALID_INTERVAL';
 export type SessionPlacementError = IntervalError | 'SESSION_OVER_FIXED';
-
-export type Result<T, E extends string> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 /** Intervalo válido: início 0..1425, fim 15..1440, ambos na grade, início < fim (RN-01). */
 export function isValidInterval(i: Interval): boolean {

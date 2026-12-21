@@ -8,3 +8,7 @@ export * from './limits';
 export * from './rules/intervals';
 export * from './rules/fixed-overlap';
 export * from './rules/overnight';
+export * from './result';
+export * from './text';
+export * from './model/stored-ranges';
+export * from './model/data-error';
