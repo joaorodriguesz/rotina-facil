@@ -1,13 +1,14 @@
 // Interpretador por regras, pt-BR. Local, sem rede, sem relógio, sem aleatório (RN-30).
-// T-021: compromissos FIXOS recorrentes (RF-03). Atividades a encaixar são de T-022: até lá essas frases (e qualquer
-// outra fora do vocabulário) devolvem "Não entendi" com o trecho (nunca um chute, RN-31, D-22, D-26).
+// T-021: compromissos FIXOS recorrentes (RF-03). T-022: ATIVIDADES a encaixar (RF-04); `isActivityPhrase` decide qual
+// leitor recebe a frase. Fora do vocabulário devolve "Não entendi" com o trecho (nunca um chute, RN-31, D-22, D-26).
 import { exceedsInputLimit, INPUT_TEXT_MAX, normalize, spanOf } from './normalize';
+import { interpretActivitySegment, isActivityPhrase } from './read-activity';
 import { interpretFixedSegment } from './read-fixed';
 import type { InterpretInput, InterpretResult, Interpreter, ParsedItem, Question, Unparsed } from './types';
 
 export const RULES_INTERPRETER_ID = 'rules-pt-BR';
 /** Muda quando o vocabulário muda (ARCHITECTURE seção 6). */
-export const RULES_INTERPRETER_VERSION = '0.2.0';
+export const RULES_INTERPRETER_VERSION = '0.3.0';
 /** Itens por interpretação (RN-73). Duplica `LIMITS.itemsPerInterpretation` do domain; um teste garante a igualdade. */
 export const ITEMS_MAX = 50;
 
@@ -33,7 +34,8 @@ function interpretText(input: InterpretInput): InterpretResult {
       if (items.length >= ITEMS_MAX) {
         push(0, 0, 'too-many-items', [from + own[0], from + own[1]]);
       } else {
-        const out = interpretFixedSegment(segment, from, items.length, input.context);
+        const read = isActivityPhrase(n.text) ? interpretActivitySegment : interpretFixedSegment;
+        const out = read(segment, from, items.length, input.context);
         if (out?.kind === 'item') {
           items.push(out.item);
           questions.push(...out.questions);

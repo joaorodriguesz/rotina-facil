@@ -16,7 +16,14 @@ export type PeriodId = 'manha' | 'tarde' | 'noite' | 'madrugada';
 export type FieldOrigin = 'explicit' | 'deduced' | 'rounded';
 
 /** Aviso por campo, mostrado na revisão (RF-05). */
-export type NoteCode = 'marker-shared-by-range' | 'range-deduced' | 'end-from-duration';
+export type NoteCode =
+  | 'marker-shared-by-range'
+  | 'range-deduced'
+  | 'end-from-duration'
+  /** Total semanal dividido em sessões (RN-14, D-23: "estudar 2h por semana" = 2 x 60 min). */
+  | 'total-split'
+  /** Sem palavra de prioridade: média por RN-15 (é a regra, não um chute). */
+  | 'default-priority';
 
 /** Valor lido de UM campo, com a origem e o trecho de onde veio (tela de revisão 06). */
 export interface Field<T> {
@@ -61,11 +68,19 @@ export type ParsedItem =
     }
   | {
       readonly kind: 'activity';
+      /** Campo não lido fica AUSENTE (nunca um valor chutado), consta em `missing` e tem pergunta em `questions`. */
       readonly fields: {
-        readonly title: Field<string>;
+        readonly title?: Field<string>;
         readonly typeId?: Field<number>;
-        readonly sessions: Field<number>;
-        readonly minutes: Field<number>;
+        /** Sessões por semana (1..7, RN-11). */
+        readonly sessions?: Field<number>;
+        /** Minutos por sessão (múltiplo de 15, 15..480, RN-10). Na divisão de total (RN-14) é a maior sessão. */
+        readonly minutes?: Field<number>;
+        /**
+         * Só quando veio de total semanal (RN-14): minutos de cada sessão, na ordem ("105 min" = 60 + 45).
+         * Se o total foi arredondado, `origin` é 'rounded' e `adjustedFrom` é o TOTAL lido.
+         */
+        readonly split?: Field<readonly number[]>;
         readonly priority?: Field<Priority>;
         readonly window?: Field<WindowPreference>;
       };
@@ -81,7 +96,14 @@ export type ParsedItem =
       readonly missing: readonly TaskField[];
     };
 
-export type QuestionReason = 'time-no-period' | 'time-marker-out-of-range' | 'field-missing';
+export type QuestionReason =
+  | 'time-no-period'
+  | 'time-marker-out-of-range'
+  | 'field-missing'
+  /** Valor fora do limite (duração acima de 8 h, RN-10; fora de 1 a 7 sessões, RN-11). */
+  | 'out-of-range'
+  /** Total semanal que exigiria mais de 7 sessões (RN-14): pergunta frequência e duração. */
+  | 'total-too-large';
 
 /** Pergunta de campo faltante ou ambíguo (RN-31, RN-34). `candidates` = valores sugeridos (minutos do dia). */
 export interface Question {
