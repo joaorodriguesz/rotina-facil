@@ -3,7 +3,7 @@
 //
 // DESAMBIGUAÇÃO fixo x atividade (`isActivityPhrase`), nesta ordem:
 //  1. sinal de atividade na frase (vez/vezes, "Nx", "por semana", prioridade, "só/apenas", janela "de manhã"...) = atividade;
-//  2. sem sinal: se tem duração ("2h", "30 minutos"), nenhum indício de horário do dia ("às 7", "9 às 18", "meio-dia",
+//  2. sem sinal: se tem duração ("2h", "30 minutos"; "Nh" solto de 5 a 24 é horário, não duração), nenhum indício de horário do dia ("às 7", "9 às 18", "meio-dia",
 //     "10 da noite") e nenhum dia da semana NOMEADO = atividade ("estudar 2h");
 //  3. o resto = fixo ("seg 9 às 18", "academia terça 7h", "almoço todo dia ao meio-dia por 1 hora").
 // Dia nomeado junto de sinal de atividade ("academia terça, 3 vezes") não é atividade nem fixo: "Não entendi" (o contrato
@@ -50,7 +50,10 @@ const GROUP_PREFIX = String.raw`(?:(?:no|nos|aos|em|nas|durante)\s+)?`;
 const GROUP_RE = new RegExp(`(?<![a-z])${GROUP_PREFIX}(?<g>${alt(DAY_GROUPS.map(([p]) => p))})(?![a-z])`, 'g');
 const DURATION_SRC = String.raw`(?<![a-z0-9])(?:(?:por|durante)\s+)?(?:(?<half>meia)\s+hora(?![a-z])|(?<h>\d{1,2}|${HOUR_ALT})\s*(?:hs|horas?|h)(?![a-z])(?:\s*e\s*(?<f>meia|quinze|quarenta e cinco)(?![a-z])|\s*e\s*(?<m2>\d{1,2})\s*min(?:utos?)?(?![a-z])|\s*(?<m>\d{2})(?!\d|\s*x|\s*vez)(?:\s*min(?:utos?)?(?![a-z]))?)?|(?<mm>\d{1,3})\s*(?:minutos?|min)(?![a-z])|(?<mw>${MINUTE_ALT})\s+minutos?(?![a-z]))`;
 const DURATION_RE = new RegExp(DURATION_SRC, 'g');
-const DURATION_ANY_RE = new RegExp(DURATION_SRC);
+const BARE_HOUR_RE = new RegExp(String.raw`^(?<h>\d{1,2}|${HOUR_ALT})\s*hs?$`);
+/** Hora inteira solta de 5 a 24 é horário; de 1 a 4 h segue sendo duração ("estudar 2h"). */
+const CLOCK_HOUR_MIN = 5;
+const CLOCK_HOUR_MAX = 24;
 const WEEK_RE = /(?<![a-z])por semana(?![a-z])/g;
 const PRIORITY_RE = new RegExp(`(?<![a-z])(?<p>${PRIORITY_ALT})(?![a-z])`, 'g');
 const WINDOW_RE = new RegExp(
@@ -84,7 +87,19 @@ function hasNamedDay(t: string): boolean {
 /** Decide se a frase (já normalizada) é atividade a encaixar; se não, segue para a leitura de fixos. Ver regra no topo. */
 export function isActivityPhrase(t: string): boolean {
   if (ACTIVITY_SIGNALS.some((re) => re.test(t))) return true;
-  return DURATION_ANY_RE.test(t) && !CLOCK_CUE_RE.test(t) && !hasNamedDay(t);
+  const durations = [...t.matchAll(DURATION_RE)];
+  if (durations.length === 0 || CLOCK_CUE_RE.test(t) || hasNamedDay(t)) return false;
+  // "Nh" solto de 5 a 24 (sem "por", sem minutos, sem unidade por extenso) é hora do relógio, não duração (G1; D-74)
+  return durations.some((m) => !isBareClockHour(m[0]));
+}
+
+/** "7h", "dez h", "14hs" sem "por/durante", sem minutos e com valor de 5 a 24: parece horário do dia. */
+export function isBareClockHour(matched: string): boolean {
+  const m = BARE_HOUR_RE.exec(matched);
+  if (!m) return false;
+  const text = m.groups?.['h'] ?? '';
+  const h = /^\d/.test(text) ? Number(text) : (HOUR_VALUE.get(text) ?? 0);
+  return h >= CLOCK_HOUR_MIN && h <= CLOCK_HOUR_MAX;
 }
 
 function parseDuration(g: Record<string, string | undefined>): number {

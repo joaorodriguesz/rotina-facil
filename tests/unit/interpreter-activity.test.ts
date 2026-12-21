@@ -408,3 +408,54 @@ describe('RN-73a: limites e desempenho', () => {
     expect(performance.now() - t0).toBeLessThan(3000);
   });
 });
+
+describe('T-022 correção: hora do relógio x duração (G1, D-74)', () => {
+  it.each(['1h', '2h', '3h', '4h'])('fronteira: "estudar %s" é duração de atividade (1 a 4 h)', async (d) => {
+    const r = await run(`estudar ${d}`);
+    expect(r.items[0]?.kind).toBe('activity');
+    const item = r.items[0];
+    expect(item?.kind === 'activity' ? item.fields.minutes?.value : 0).toBe(Number(d.slice(0, 1)) * 60);
+  });
+  it.each(['5h', '6h', '7h', '8h', '10h', '12h', '14h', '23h', '24h'])('fronteira: "academia %s" solta é horário (vai para fixos; sem dia, "Não entendi"; nunca atividade)', async (d) => {
+    expect(isActivityPhrase(normalize(`academia ${d}`).text)).toBe(false);
+    const r = await run(`academia ${d}`);
+    expect(r.items.some((i) => i.kind === 'activity')).toBe(false);
+    expect(r.unparsed.length + r.questions.length).toBeGreaterThan(0);
+  });
+  it.each(['trabalho 8h', 'inglês 10h', 'reunião 14h', 'almoço 12h', 'aula 8h'])('"%s" não vira duração (RN-31)', async (text) => {
+    expect(isActivityPhrase(normalize(text).text)).toBe(false);
+    expect((await run(text)).items.some((i) => i.kind === 'activity')).toBe(false);
+  });
+  it('com dia nomeado, o leitor de fixos pergunta o período e a duração', async () => {
+    const r = await run('inglês sábado 10h');
+    expect(r.items[0]?.kind).toBe('fixed');
+    expect(r.questions.length).toBeGreaterThan(0);
+  });
+  it.each(['estudar 5h por semana', 'estudar por 7h', 'academia 7 horas', 'academia 7h, 3 vezes por semana', 'estudar 6h30 minutos'])(
+    'com "por", unidade por extenso ou sinal de atividade, "%s" segue como atividade', (text) => {
+      expect(isActivityPhrase(normalize(text).text)).toBe(true);
+    });
+  it('"estudar 2h por semana" e "academia 1h, 3 vezes por semana" continuam atividade', async () => {
+    expect((await one('estudar 2h por semana')).item.fields.sessions?.value).toBe(2);
+    expect((await one('academia 1h, 3 vezes por semana')).item.fields.minutes?.value).toBe(60);
+  });
+});
+
+describe('T-022 correção: frequência fora do vocabulário (G2) e duração embutida (M2)', () => {
+  it.each(['estudar 1h todo dia útil', 'estudar 1h dia útil', 'estudar 1h toda semana', 'estudar 1h cada dia', 'estudar 1h todo dia útil, 3 vezes'])(
+    '"%s" é "Não entendi" com motivo de frequência, nunca 7 sessões', async (text) => {
+      const r = await run(text);
+      expect(r.items).toEqual([]);
+      expect(r.unparsed.map((u) => u.reason).every((x) => x === 'frequency-not-understood' || x === 'multiple-frequencies')).toBe(true);
+      expect(r.unparsed).toHaveLength(1);
+    });
+  it('"estudar 1h dias úteis" e "estudar 1h todo dia" continuam valendo', async () => {
+    expect((await one('estudar 1h dias úteis')).item.fields.sessions?.value).toBe(5);
+    expect((await one('estudar 1h todo dia')).item.fields.sessions?.value).toBe(7);
+  });
+  it('M2: "correr 30 min às 6" não vira fixo com título "correr 30 min"', async () => {
+    const r = await run('correr 30 min às 6');
+    expect(r.items.some((i) => i.kind === 'fixed' && /min/.test(i.fields.title?.value ?? ''))).toBe(false);
+    expect(r.unparsed.map((u) => u.reason)).toEqual(['duration-not-understood']);
+  });
+});

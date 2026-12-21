@@ -28,6 +28,8 @@ export const MINUTE_WORDS: ReadonlyArray<readonly [string, number]> = [
 /** Fora do vocabulário (RN-15): se sobrar no texto depois de lido o resto, a frase vira "Não entendi" com este motivo. */
 export const OUT_OF_VOCABULARY: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![a-z])(?:na semana|semanal|semanais|por dia|ao dia|por mes|mensal|mensais|mensalmente|diari[oa]s?)(?![a-z])/, 'frequency-not-understood'],
+  // "todo dia útil", "dia útil", "toda/cada ...": fora da lista fechada de RN-15 (só "dias úteis"); nunca vira 7 sessões
+  [/(?<![a-z])(?:uteis|util|todo|toda|todos|todas|cada)(?![a-z])/, 'frequency-not-understood'],
   [/(?<![a-z])vez(?:es)?(?![a-z])|(?<![a-z0-9])\d+\s*x(?![a-z0-9])/, 'frequency-not-understood'],
   [/(?<![a-z])(?:minutos?|min|horas?)(?![a-z0-9])/, 'duration-not-understood'],
   [/(?<![a-z])(?:so|somente|apenas|exclusivamente)(?![a-z])/, 'restriction-not-understood'],
