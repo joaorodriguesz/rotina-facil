@@ -1,0 +1,57 @@
+// Self-test dos verificadores estáticos (T-002): roda as fixtures de tests/fixtures/static/.
+// Contrato: para cada regra declarada em RULES existe `<checker>/<regra>/violation/` e `<checker>/<regra>/clean/`.
+// - cada arquivo de violation deve ser reprovado POR AQUELA regra;
+// - toda a pasta clean deve passar sem nenhuma violação (de qualquer regra) e ter ao menos um arquivo.
+// Uso: node scripts/check-static-selftest.mjs   (npm run check:static:selftest)
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkLayers, RULES as LAYER_RULES } from './check-layers.mjs';
+import { checkSinks, RULES as SINK_RULES } from './check-sinks.mjs';
+import { walkSources } from './lib/static-common.mjs';
+
+const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures', 'static');
+const suites = [
+  { name: 'layers', rules: LAYER_RULES, run: (dir) => checkLayers(dir) },
+  { name: 'sinks', rules: SINK_RULES, run: (dir) => checkSinks([dir]) },
+];
+
+const failures = [];
+let passed = 0;
+const fail = (msg) => failures.push(msg);
+
+for (const { name, rules, run } of suites) {
+  for (const rule of rules) {
+    const label = `${name}/${rule}`;
+    const violationDir = resolve(base, name, rule, 'violation');
+    const cleanDir = resolve(base, name, rule, 'clean');
+    if (!existsSync(violationDir) || !existsSync(cleanDir)) {
+      fail(`${label}: faltam as pastas violation/ e clean/`);
+      continue;
+    }
+    const violationFiles = walkSources(violationDir);
+    const cleanFiles = walkSources(cleanDir);
+    if (violationFiles.length === 0) fail(`${label}: violation/ está vazia`);
+    if (cleanFiles.length === 0) fail(`${label}: clean/ está vazia`);
+
+    // cada arquivo de violação isoladamente: copiado em análise por pasta única seria pesado; agrupa por arquivo
+    const { violations } = run(violationDir);
+    for (const file of violationFiles) {
+      const relPath = file.slice(violationDir.length + 1).split('\\').join('/');
+      const hit = violations.some((v) => v.rule === rule && v.file.endsWith(relPath));
+      if (hit) passed += 1;
+      else fail(`${label}: violation/${relPath} NÃO foi reprovado pela regra "${rule}"`);
+    }
+
+    const clean = run(cleanDir);
+    if (clean.violations.length === 0) passed += 1;
+    else for (const v of clean.violations) fail(`${label}: clean/ foi reprovado: ${v.file}:${v.line} [${v.rule}]`);
+  }
+}
+
+if (failures.length) {
+  for (const f of failures) console.error(`FALHA  ${f}`);
+  console.error(`check-static-selftest: FALHOU (${failures.length} falha(s), ${passed} verificação(ões) ok)`);
+  process.exit(1);
+}
+console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length} regras)`);
