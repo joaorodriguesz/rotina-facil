@@ -12,8 +12,10 @@ export const MAX_RESEED_ATTEMPTS = 10;
 export const MAX_SEED = 2147483647;
 
 export type ReproposeOutcome =
-  | { readonly kind: 'changed'; readonly seed: number; readonly proposal: Proposal }
-  | { readonly kind: 'onlyArrangement' };
+  | { readonly kind: 'changed'; readonly seed: number; readonly proposal: Proposal; readonly skippedWorse: boolean }
+  | { readonly kind: 'onlyArrangement'; readonly skippedWorse: boolean };
+// `skippedWorse`: true se alguma candidata foi pulada por deixar MAIS atividades sem lugar do que hoje. A UI pode usá-lo para
+// o aviso honesto ("única disposição possível sem deixar atividades de fora"); não muda o comportamento.
 
 /** Chave de uma sessão para comparar disposições: atividade, dia e horário (o índice não conta; "diferente" = outro dia ou horário). */
 function key(s: ProposedSession): string {
@@ -64,13 +66,17 @@ export function reproposeWeek(
   const base = propose(input, seed);
   if (!base.ok) return base;
   const baseline = base.value.unplaced.length;
+  let skippedWorse = false;
   for (let k = 1; k <= MAX_RESEED_ATTEMPTS; k += 1) {
     const next = seed + k;
     if (next > MAX_SEED) break;
     const r = propose(input, next);
     if (!r.ok) return r;
-    if (r.value.unplaced.length > baseline) continue;
-    if (!sameArrangement(r.value.sessions, current)) return { ok: true, value: { kind: 'changed', seed: next, proposal: r.value } };
+    if (r.value.unplaced.length > baseline) {
+      skippedWorse = true;
+      continue;
+    }
+    if (!sameArrangement(r.value.sessions, current)) return { ok: true, value: { kind: 'changed', seed: next, proposal: r.value, skippedWorse } };
   }
-  return { ok: true, value: { kind: 'onlyArrangement' } };
+  return { ok: true, value: { kind: 'onlyArrangement', skippedWorse } };
 }

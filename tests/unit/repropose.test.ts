@@ -190,14 +190,14 @@ describe('RN-27a: propor de novo por semente (até 10 tentativas, "única dispos
     const input = base([act(1, { windows: [{ start: h(18), end: h(19) }], strict: true })]);
     const before = JSON.stringify(input);
     const cur = current(input, 0);
-    expect(reproposeWeek(input, cur, 0)).toEqual({ ok: true, value: { kind: 'onlyArrangement' } });
+    expect(reproposeWeek(input, cur, 0)).toEqual({ ok: true, value: { kind: 'onlyArrangement', skippedWorse: false } });
     expect(JSON.stringify(input)).toBe(before);
   });
 
   it('RN-27a: tudo travado = onlyArrangement; travadas ficam e só o resto se mexe', () => {
     const all = current(base([act(1, { sessions: 2 })]), 0);
     const lockAll: LockedSession[] = all.map((s) => ({ activityId: s.activityId, day: s.day, start: s.start, end: s.end }));
-    expect(reproposeWeek(base([act(1, { sessions: 2 })], lockAll), all, 0)).toEqual({ ok: true, value: { kind: 'onlyArrangement' } });
+    expect(reproposeWeek(base([act(1, { sessions: 2 })], lockAll), all, 0)).toEqual({ ok: true, value: { kind: 'onlyArrangement', skippedWorse: false } });
 
     const input = base([act(1), act(2)], [{ activityId: 1, day: 0, start: h(19), end: h(20) }]);
     const cur = current(input, 0);
@@ -209,7 +209,7 @@ describe('RN-27a: propor de novo por semente (até 10 tentativas, "única dispos
 
   it('RN-27a: no limite da semente (2.147.483.647) não passa do máximo gravável', () => {
     const input = base([act(1)]);
-    expect(reproposeWeek(input, current(input, MAX_SEED), MAX_SEED)).toEqual({ ok: true, value: { kind: 'onlyArrangement' } });
+    expect(reproposeWeek(input, current(input, MAX_SEED), MAX_SEED)).toEqual({ ok: true, value: { kind: 'onlyArrangement', skippedWorse: false } });
   });
 
   it('RN-27a: nunca troca por uma disposição que deixa mais atividades sem lugar', () => {
