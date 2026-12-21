@@ -1,0 +1,23 @@
+# Dependabot (T-009; ADR-0003, SEC-18..23). Só o arquivo: nada foi ligado no GitHub.
+# HIPÓTESE (não verificada): Dependabot version updates é gratuito em repositório público.
+# Confirmar na documentação do GitHub antes de contar com isto; se houver custo, remover o arquivo.
+# Dependência nova ou major continua exigindo "sim" da pessoa (D-42): PRs de major não são agrupados.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
