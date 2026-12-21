@@ -2,7 +2,41 @@
   "schema_version": 1,
   "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Em T-001 só existem typecheck e build; a suíte unit (Vitest) entra na T-005 e as demais conforme TEST_STRATEGY seção 11.",
   "suites": {
-    "typecheck": { "cmd": ["npm", "run", "typecheck"], "required": true, "timeoutSec": 300 },
-    "build": { "cmd": ["npm", "run", "build"], "required": true, "timeoutSec": 300 }
+    "typecheck": {
+      "cmd": [
+        "npm",
+        "run",
+        "typecheck"
+      ],
+      "required": true,
+      "timeoutSec": 300
+    },
+    "build": {
+      "cmd": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "required": true,
+      "timeoutSec": 300
+    },
+    "static": {
+      "cmd": [
+        "npm",
+        "run",
+        "check:static"
+      ],
+      "required": true,
+      "timeoutSec": 300
+    },
+    "staticSelftest": {
+      "cmd": [
+        "npm",
+        "run",
+        "check:static:selftest"
+      ],
+      "required": true,
+      "timeoutSec": 300
+    }
   }
 }
