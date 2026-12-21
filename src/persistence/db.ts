@@ -1,0 +1,319 @@
+// Banco IndexedDB `rf-rotinafacil` (T-017; ARCHITECTURE seção 8, DATA_MODEL "Convenções" e I-01, I-09, I-11; SEC-07).
+// - Stores do DATA_MODEL: 6 de objetos + `kv` (chaves `settings`, `usage`, `meta`, `device`; só `meta` é criado aqui).
+// - Uma transação readwrite por caso de uso (`runTransaction`): erro, exceção ou `Result` de falha = `abort`, nada muda.
+// - IDs inteiros crescentes: o contador de cada entidade vive em `kv/meta` e é gravado na MESMA transação da criação.
+// - Toda leitura passa por decodificador; registro que não decodifica vira `INCONSISTENT_RECORD` e fica como está (nada
+//   é apagado nem "consertado" em silêncio). Toda gravação passa pelo mesmo decodificador.
+// - Relógio: a persistência não lê hora; o carimbo vem pronto do caso de uso (`platform/clock.ts`).
+// Dentro de `runTransaction`, só aguarde métodos de `Tx`: aguardar outra coisa (timer, fetch) deixa a transação
+// confirmar sozinha e quebra a atomicidade. Migração do esquema (T-059) e cópia (T-053) não estão aqui.
+import { err, ok } from '../domain/result';
+import type { Result } from '../domain/result';
+import { MAX_ID } from '../domain/model/stored-ranges';
+import type { DataError, FieldIssue } from '../domain/model/data-error';
+import type { Activity, ChecklistItem, Counters, FixedItem, Id, RoutineType, Task, Week } from '../domain/model/types';
+import {
+  checkPairs,
+  decodeActivity,
+  decodeChecklistItem,
+  decodeFixedItem,
+  decodeMeta,
+  decodeRoutineType,
+  decodeTask,
+  decodeWeek,
+} from './decoders';
+import type { Decoded } from './decoders';
+import { DB_VERSION, KV_KEY, STORAGE_KEYS, STORE } from './storage-keys';
+import type { EntityStoreName } from './storage-keys';
+
+export interface StoreRecords {
+  types: RoutineType;
+  fixed: FixedItem;
+  activities: Activity;
+  weeks: Week;
+  tasks: Task;
+  subroutine_items: ChecklistItem;
+}
+
+/** Stores cujo registro tem `id` do contador de `kv/meta`. */
+const COUNTER_OF = {
+  types: 'type',
+  fixed: 'fixed',
+  activities: 'activity',
+  tasks: 'task',
+  subroutine_items: 'subroutineItem',
+} as const;
+export type CountedStore = keyof typeof COUNTER_OF;
+
+const DECODERS: { [S in EntityStoreName]: (raw: unknown) => Decoded<StoreRecords[S]> } = {
+  types: decodeRoutineType,
+  fixed: decodeFixedItem,
+  activities: decodeActivity,
+  weeks: decodeWeek,
+  tasks: decodeTask,
+  subroutine_items: decodeChecklistItem,
+};
+
+const MAX_ISSUES = 20;
+
+export const EMPTY_COUNTERS: Counters = { type: 0, fixed: 0, activity: 0, session: 0, task: 0, subroutineItem: 0 };
+
+export interface DataDb {
+  readonly idb: IDBDatabase;
+  close(): void;
+}
+
+function errorName(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'name' in error) return String((error as { name: unknown }).name);
+  return '';
+}
+
+/** Mapeia a falha do navegador para código tipado, sem a mensagem (pode ter dado). */
+export function mapIdbError(error: unknown): DataError {
+  const name = errorName(error);
+  if (name === 'QuotaExceededError') return { code: 'STORAGE_FULL' };
+  if (name === 'VersionError') return { code: 'NEWER_SCHEMA' };
+  return { code: 'TRANSACTION_FAILED', details: { name: name === '' ? 'Error' : name } };
+}
+
+function createSchema(db: IDBDatabase, tx: IDBTransaction): void {
+  db.createObjectStore(STORE.types, { keyPath: 'id' });
+  const fixed = db.createObjectStore(STORE.fixed, { keyPath: 'id' });
+  fixed.createIndex('typeId', 'typeId');
+  const activities = db.createObjectStore(STORE.activities, { keyPath: 'id' });
+  activities.createIndex('typeId', 'typeId');
+  db.createObjectStore(STORE.weeks, { keyPath: 'weekStart' });
+  const tasks = db.createObjectStore(STORE.tasks, { keyPath: 'id' });
+  tasks.createIndex('date', 'date');
+  const items = db.createObjectStore(STORE.subroutineItems, { keyPath: 'id' });
+  items.createIndex('typeId', 'typeId');
+  db.createObjectStore(STORE.kv);
+  tx.objectStore(STORE.kv).put({ counters: { ...EMPTY_COUNTERS } }, KV_KEY.meta);
+}
+
+/** Abre (e cria, se não existir) o banco principal na versão do esquema. Versão maior no disco = `NEWER_SCHEMA`. */
+export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB): Promise<Result<DataDb, DataError>> {
+  return new Promise((resolve) => {
+    if (factory === undefined) {
+      resolve(err({ code: 'DB_UNAVAILABLE' }));
+      return;
+    }
+    let request: IDBOpenDBRequest;
+    try {
+      request = factory.open(STORAGE_KEYS.dbName, DB_VERSION);
+    } catch (e) {
+      resolve(err(errorName(e) === 'VersionError' ? { code: 'NEWER_SCHEMA' } : { code: 'DB_UNAVAILABLE' }));
+      return;
+    }
+    request.onupgradeneeded = () => {
+      const tx = request.transaction;
+      if (tx !== null && request.result.objectStoreNames.length === 0) createSchema(request.result, tx);
+    };
+    request.onsuccess = () => {
+      const idb = request.result;
+      idb.onversionchange = () => idb.close(); // outra aba atualizando ou apagando: fecha a conexão (ARCHITECTURE seção 8)
+      resolve(ok({ idb, close: () => idb.close() }));
+    };
+    request.onerror = () => resolve(err(errorName(request.error) === 'VersionError' ? { code: 'NEWER_SCHEMA' } : mapIdbError(request.error)));
+  });
+}
+
+function wrap<T>(request: IDBRequest<T>): Promise<T> {
+  const promise = new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  promise.catch(() => undefined); // evita rejeição não tratada quando a transação aborta; quem aguarda ainda recebe o erro
+  return promise;
+}
+
+function keyOf(store: EntityStoreName, record: StoreRecords[EntityStoreName]): number | string {
+  return store === STORE.weeks ? (record as Week).weekStart : (record as { id: number }).id;
+}
+
+function inconsistent(store: string, key: number | string | undefined, issues: readonly FieldIssue[], count = 1): DataError {
+  const error: DataError = { code: 'INCONSISTENT_RECORD', store, issues: issues.slice(0, MAX_ISSUES), details: { count } };
+  return key === undefined ? error : { ...error, key };
+}
+
+/** I-09: todo ID gravado <= contador da sua entidade. */
+function counterIssues(store: EntityStoreName, record: StoreRecords[EntityStoreName], counters: Counters): FieldIssue[] {
+  const out: FieldIssue[] = [];
+  if (store === STORE.weeks) {
+    const week = record as Week;
+    week.sessions.forEach((s, i) => {
+      if (s.id > counters.session) out.push({ code: 'COUNTER_BEHIND', path: `sessions[${i}].id` });
+    });
+    week.fixedCopy.forEach((c, i) => {
+      if (c.id > counters.fixed) out.push({ code: 'COUNTER_BEHIND', path: `fixedCopy[${i}].id` });
+    });
+  } else if (store in COUNTER_OF) {
+    const id = (record as { id: number }).id;
+    if (id > counters[COUNTER_OF[store as CountedStore]]) out.push({ code: 'COUNTER_BEHIND', path: 'id' });
+  }
+  return out;
+}
+
+export interface Tx {
+  /** Registro decodificado ou `null` se não existir. Registro corrompido = `INCONSISTENT_RECORD` (nada é apagado). */
+  get<S extends EntityStoreName>(store: S, key: number | string): Promise<Result<StoreRecords[S] | null, DataError>>;
+  /** Todos os registros, decodificados. Se algum não decodifica, devolve `INCONSISTENT_RECORD` (o primeiro, com `details.count`). */
+  getAll<S extends EntityStoreName>(store: S): Promise<Result<readonly StoreRecords[S][], DataError>>;
+  count(store: EntityStoreName): Promise<Result<number, DataError>>;
+  /** Grava (cria ou substitui) depois de decodificar o registro (mesmo código da leitura) e de checar I-09. */
+  put<S extends EntityStoreName>(store: S, record: StoreRecords[S]): Promise<Result<StoreRecords[S], DataError>>;
+  delete(store: EntityStoreName, key: number | string): Promise<Result<void, DataError>>;
+  /** Próximo ID da entidade; o contador é gravado nesta transação e nunca é reutilizado. */
+  nextId(counter: keyof Counters): Promise<Result<Id, DataError>>;
+  /** `nextId` + `build(id)` + `put`: cria um registro com ID novo. */
+  create<S extends CountedStore>(store: S, build: (id: Id) => StoreRecords[S]): Promise<Result<StoreRecords[S], DataError>>;
+  counters(): Promise<Result<Counters, DataError>>;
+}
+
+function makeTx(tx: IDBTransaction): Tx {
+  const guard = async <T>(run: () => Promise<Result<T, DataError>>): Promise<Result<T, DataError>> => {
+    try {
+      return await run();
+    } catch (e) {
+      return err(mapIdbError(e));
+    }
+  };
+
+  const readCounters = async (): Promise<Result<Counters, DataError>> => {
+    const raw: unknown = await wrap(tx.objectStore(STORE.kv).get(KV_KEY.meta));
+    const meta = decodeMeta(raw);
+    return meta.ok ? ok(meta.value.counters) : err(inconsistent(STORE.kv, KV_KEY.meta, meta.error));
+  };
+
+  const api: Tx = {
+    counters: () => guard(readCounters),
+
+    get: (store, key) =>
+      guard(async () => {
+        const raw: unknown = await wrap(tx.objectStore(store).get(key));
+        if (raw === undefined) return ok(null);
+        const decoded = DECODERS[store](raw);
+        if (!decoded.ok) return err(inconsistent(store, key, decoded.error));
+        const counters = await readCounters();
+        if (!counters.ok) return counters;
+        const issues = counterIssues(store, decoded.value, counters.value);
+        return issues.length > 0 ? err(inconsistent(store, key, issues)) : ok(decoded.value);
+      }),
+
+    getAll: (store) =>
+      guard(async () => {
+        const raws = (await wrap(tx.objectStore(store).getAll())) as unknown[];
+        const counters = await readCounters();
+        if (!counters.ok) return counters;
+        const records: StoreRecords[typeof store][] = [];
+        let first: DataError | undefined;
+        let broken = 0;
+        const sessionIds = new Set<number>();
+        for (const raw of raws) {
+          const decoded = DECODERS[store](raw);
+          const rawKey = (raw as { id?: number; weekStart?: string } | null)?.id ?? (raw as { weekStart?: string } | null)?.weekStart;
+          const issues: FieldIssue[] = decoded.ok ? counterIssues(store, decoded.value, counters.value) : [...decoded.error];
+          if (decoded.ok && store === STORE.weeks) {
+            (decoded.value as Week).sessions.forEach((s, i) => {
+              if (sessionIds.has(s.id)) issues.push({ code: 'DUPLICATE_ID', path: `sessions[${i}].id` }); // sessões: globais entre semanas
+              sessionIds.add(s.id);
+            });
+          }
+          if (issues.length > 0) {
+            broken += 1;
+            first ??= inconsistent(store, typeof rawKey === 'number' || typeof rawKey === 'string' ? rawKey : undefined, issues);
+          } else if (decoded.ok) {
+            records.push(decoded.value);
+          }
+        }
+        if (store === STORE.fixed) {
+          const pairs = checkPairs(records as readonly FixedItem[], 'pairId');
+          if (pairs.length > 0) {
+            broken += pairs.length;
+            first ??= inconsistent(store, undefined, pairs, broken);
+          }
+        }
+        if (first !== undefined) return err({ ...first, details: { count: broken } });
+        return ok(records);
+      }),
+
+    count: (store) => guard(async () => ok(await wrap(tx.objectStore(store).count()))),
+
+    put: (store, record) =>
+      guard(async () => {
+        const decoded = DECODERS[store](record);
+        const key = keyOf(store, record);
+        if (!decoded.ok) return err({ code: 'INVALID_RECORD', store, key, issues: decoded.error.slice(0, MAX_ISSUES) });
+        const counters = await readCounters();
+        if (!counters.ok) return counters;
+        const issues = counterIssues(store, decoded.value, counters.value);
+        if (issues.length > 0) return err({ code: 'INVALID_RECORD', store, key, issues });
+        await wrap(tx.objectStore(store).put(decoded.value));
+        return ok(decoded.value);
+      }),
+
+    delete: (store, key) =>
+      guard(async () => {
+        await wrap(tx.objectStore(store).delete(key));
+        return ok(undefined);
+      }),
+
+    nextId: (counter) =>
+      guard(async () => {
+        const counters = await readCounters();
+        if (!counters.ok) return counters;
+        const next = counters.value[counter] + 1;
+        if (next > MAX_ID) return err({ code: 'LIMIT_REACHED', store: STORE.kv, details: { counter, max: MAX_ID } });
+        await wrap(tx.objectStore(STORE.kv).put({ counters: { ...counters.value, [counter]: next } }, KV_KEY.meta));
+        return ok(next);
+      }),
+
+    create: (store, build) =>
+      guard(async () => {
+        const id = await api.nextId(COUNTER_OF[store]);
+        if (!id.ok) return id;
+        return api.put(store, build(id.value));
+      }),
+  };
+  return api;
+}
+
+/**
+ * Uma transação por caso de uso (I-01, RN-75). `fn` devolve `ok` = confirma; devolve `err` ou lança = `abort` e nada muda.
+ * O store `kv` entra sempre (contadores). `mode` 'readonly' não grava.
+ */
+export async function runTransaction<T>(
+  db: DataDb,
+  stores: readonly EntityStoreName[],
+  mode: IDBTransactionMode,
+  fn: (tx: Tx) => Promise<Result<T, DataError>>,
+): Promise<Result<T, DataError>> {
+  let tx: IDBTransaction;
+  try {
+    tx = db.idb.transaction([...new Set<string>([...stores, STORE.kv])], mode);
+  } catch (e) {
+    return err(errorName(e) === 'InvalidStateError' ? { code: 'DB_UNAVAILABLE' } : mapIdbError(e));
+  }
+  const finished = new Promise<'complete' | 'abort'>((resolve) => {
+    tx.oncomplete = () => resolve('complete');
+    tx.onabort = () => resolve('abort');
+  });
+  let outcome: Result<T, DataError>;
+  try {
+    outcome = await fn(makeTx(tx));
+  } catch (e) {
+    outcome = err(mapIdbError(e));
+  }
+  if (!outcome.ok) {
+    try {
+      tx.abort();
+    } catch {
+      // já encerrada
+    }
+    await finished;
+    return outcome;
+  }
+  if ((await finished) === 'abort') return err(mapIdbError(tx.error));
+  return outcome;
+}
+
