@@ -12,7 +12,7 @@
   ],
   "payments": false,
   "mockups": "all",
-  "stage": "planning",
+  "stage": "development",
   "stageHistory": [
     {
       "stage": "discovery",
@@ -25,6 +25,10 @@
     {
       "stage": "planning",
       "at": "2026-12-21T01:41:28Z"
+    },
+    {
+      "stage": "development",
+      "at": "2026-12-21T02:45:25Z"
     }
   ],
   "gate": {
@@ -33,8 +37,9 @@
     "evaluated": "2026-12-21T01:41:28Z"
   },
   "plan": {
-    "status": "draft",
-    "created": "2026-12-21T01:41:54Z"
+    "status": "approved",
+    "created": "2026-12-21T01:41:54Z",
+    "approved": "2026-12-21T02:45:25Z"
   },
   "approvals": [
     {
@@ -43,8 +48,15 @@
       "date": "2026-12-21T01:41:28Z",
       "scope": "produto e arquitetura",
       "score": 100
+    },
+    {
+      "type": "execution-plan",
+      "by": "João",
+      "date": "2026-12-21T02:45:25Z",
+      "scope": "plano de execução completo",
+      "tasks": 92
     }
   ],
   "note": "Estado oficial do produto. Desenvolvimento funcional só no estágio development, com as aprovações readiness-gate e execution-plan.",
-  "updated": "2026-12-21T01:41:54Z"
+  "updated": "2026-12-21T02:45:25Z"
 }
