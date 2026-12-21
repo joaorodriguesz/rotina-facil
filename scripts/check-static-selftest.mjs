@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { checkLayers, RULES as LAYER_RULES } from './check-layers.mjs';
 import { checkSinks, RULES as SINK_RULES } from './check-sinks.mjs';
 import { checkIcons, RULES as ICON_RULES } from './check-icons.mjs';
+import { checkTrace, RULES as TRACE_RULES } from './lib/trace.mjs';
 import { walkSources } from './lib/static-common.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures', 'static');
@@ -17,6 +18,9 @@ const suites = [
   { name: 'sinks', rules: SINK_RULES, run: (dir) => checkSinks([dir]) },
   { name: 'icons', rules: ICON_RULES, run: (dir) => checkIcons({ iconsDir: dir, scan: [dir] }) },
 ];
+
+// Rastreabilidade (T-005): cada pasta violation/ e clean/ é um mini-projeto com business-rules.md, tests/ e trace-pending.json.
+const runTrace = (dir) => checkTrace({ rulesFile: resolve(dir, 'business-rules.md'), testsDir: resolve(dir, 'tests'), pendingFile: resolve(dir, 'trace-pending.json') });
 
 const failures = [];
 let passed = 0;
@@ -51,9 +55,25 @@ for (const { name, rules, run } of suites) {
   }
 }
 
+for (const rule of TRACE_RULES) {
+  const label = `trace/${rule}`;
+  const violationDir = resolve(base, 'trace', rule, 'violation');
+  const cleanDir = resolve(base, 'trace', rule, 'clean');
+  if (!existsSync(violationDir) || !existsSync(cleanDir)) {
+    fail(`${label}: faltam as pastas violation/ e clean/`);
+    continue;
+  }
+  if (runTrace(violationDir).errors.some((e) => e.rule === rule)) passed += 1;
+  else fail(`${label}: violation/ NÃO foi reprovada pela regra "${rule}"`);
+  const clean = runTrace(cleanDir);
+  if (clean.errors.length === 0 && clean.covered > 0) passed += 1;
+  else if (clean.errors.length === 0) fail(`${label}: clean/ não tem nenhuma RN coberta (fixture vazia)`);
+  else for (const e of clean.errors) fail(`${label}: clean/ foi reprovado [${e.rule}] ${e.message}`);
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`FALHA  ${f}`);
   console.error(`check-static-selftest: FALHOU (${failures.length} falha(s), ${passed} verificação(ões) ok)`);
   process.exit(1);
 }
-console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length + ICON_RULES.length} regras)`);
+console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length + ICON_RULES.length + TRACE_RULES.length} regras)`);
