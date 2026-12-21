@@ -1,2 +1,7 @@
-// Camada domain: esqueleto (T-001), sem implementação.
-export {};
+// Camada domain (puro: sem DOM, relógio, aleatório nem armazenamento). Exporta o que as outras camadas usam.
+export * from './model/type-catalog';
+export type * from './model/types';
+export * from './time/calendar';
+export * from './time/grid';
+export * from './time/week';
+export * from './limits';
