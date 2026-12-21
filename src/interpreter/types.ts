@@ -16,7 +16,7 @@ export type PeriodId = 'manha' | 'tarde' | 'noite' | 'madrugada';
 export type FieldOrigin = 'explicit' | 'deduced' | 'rounded';
 
 /** Aviso por campo, mostrado na revisão (RF-05). */
-export type NoteCode = 'marker-shared-by-range' | 'range-deduced';
+export type NoteCode = 'marker-shared-by-range' | 'range-deduced' | 'end-from-duration';
 
 /** Valor lido de UM campo, com a origem e o trecho de onde veio (tela de revisão 06). */
 export interface Field<T> {
@@ -24,6 +24,8 @@ export interface Field<T> {
   readonly origin: FieldOrigin;
   readonly span: Span;
   readonly note?: NoteCode;
+  /** Valor lido antes do arredondamento à grade (RN-02), só quando `origin` é 'rounded' ("ajustei de 9h07 para 09:00"). */
+  readonly adjustedFrom?: MinuteOfDay;
 }
 
 export interface WindowPreference {
@@ -43,14 +45,19 @@ export type TaskField = 'title';
 export type ParsedItem =
   | {
       readonly kind: 'fixed';
+      /** Campo não lido fica AUSENTE (nunca um valor chutado), consta em `missing` e tem pergunta em `questions`. */
       readonly fields: {
-        readonly title: Field<string>;
+        readonly title?: Field<string>;
         readonly typeId?: Field<number>;
-        readonly days: Field<readonly DayOfWeek[]>;
-        readonly start: Field<MinuteOfDay>;
-        readonly end: Field<MinuteOfDay>;
+        readonly days?: Field<readonly DayOfWeek[]>;
+        readonly start?: Field<MinuteOfDay>;
+        readonly end?: Field<MinuteOfDay>;
+        /** Duração dita ("por 1 hora"), em minutos: guardada para calcular o fim quando o início for respondido. */
+        readonly duration?: Field<number>;
       };
       readonly missing: readonly FixedField[];
+      /** Atravessa a meia-noite (RN-66): o interpretador só marca; a divisão em par de blocos é do domínio. */
+      readonly crossesMidnight?: true;
     }
   | {
       readonly kind: 'activity';
