@@ -9,6 +9,11 @@ const lista = JSON.parse(readFileSync(resolve(raiz, 'docs/ux/frases-obrigatorias
 const cache = new Map();
 const falhas = [];
 
+if (!Array.isArray(lista) || lista.length === 0) {
+  console.error('check:ux FALHOU: a lista de frases obrigatórias está vazia.');
+  process.exit(1);
+}
+
 for (const { arquivo, frase, origem } of lista) {
   if (!cache.has(arquivo)) {
     try {
