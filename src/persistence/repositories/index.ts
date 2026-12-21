@@ -2,3 +2,9 @@ export { clearReminder, getSettings, saveSettings, setReminder, updateSettings }
 export { getUsage, recordPhrase } from './usage-repository';
 export { createType, loadTypesState, removeType, restoreTypesState, seedInitialTypes, updateType } from './types-repository';
 export type { TypesState } from './types-repository';
+export { createFixed, getFixed, listFixed, removeFixed, updateFixed } from './fixed-repository';
+export type { FixedPatch, NewFixedInput } from './fixed-repository';
+export { createActivity, getActivity, listActivities, removeActivity, updateActivity } from './activities-repository';
+export type { ActivityPatch, NewActivityInput } from './activities-repository';
+export { confirmItems, loadItemsState, restoreItemsState } from './review-repository';
+export type { ItemsState, NewItem } from './review-repository';
