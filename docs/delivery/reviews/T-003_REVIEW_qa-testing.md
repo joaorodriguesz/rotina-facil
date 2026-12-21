@@ -1,6 +1,6 @@
 # Revisão T-003 — qa-testing
 
-Veredito: reprovado
+Veredito: aprovado
 
 Revisor: `qa-testing` (não é o dono; dono: `ux-ui-design`). Branch `task/t-003-alinhar-textos-e-mockups-de-ux-pendentes`, `git diff main...HEAD` (10 arquivos: 5 mockups/spec, `frases-obrigatorias.json`, `check-ux-phrases.mjs`, `package.json`, `test-commands.json`, backlog).
 
@@ -24,19 +24,19 @@ Revisor: `qa-testing` (não é o dono; dono: `ux-ui-design`). Branch `task/t-003
 ## Achados
 | ID | Achado | Resolução |
 |---|---|---|
-| G1 | grave: SEC-29 exige que a tela 24 declare também que o app não apaga "o que o GitHub registrou de acesso". Esse texto não existe em `24-apagar-dados.html` (0 ocorrências de "GitHub" na tela 24 e na 18), nem na spec da tela 24, e portanto não está na lista de frases. O critério de T-003 manda a lista cobrir SEC-29; ela cobre quatro dos cinco "não faz" e deixa passar o quinto. Sem a frase, T-058, T-061 e o E2E de SEC-29 herdam a lacuna. | Pendente: adicionar a declaração na tela 24 (e na linha 24 da spec), incluir a frase em `frases-obrigatorias.json` e rodar `npm run check:ux` |
-| M1 | menor: o rótulo cauteloso aparece com duas redações. A tela usa "Tentando reconhecer no aparelho; pode usar o serviço do navegador" (a frase fixada), a anotação do mockup diz "Tentando no aparelho; pode usar o serviço do navegador" (texto literal de SEC-16). Escolher uma redação e usar nas três. | — |
-| M2 | menor: `check-ux-phrases.mjs` passa com lista vazia ("0 frases") e procura no arquivo inteiro, então uma frase que só sobra na anotação do mockup (fora da tela) também passa. Sugerido: falhar com lista vazia e, quando possível, restringir a busca ao conteúdo da tela. | — |
+| G1 | grave: SEC-29 exige que a tela 24 declare também que o app não apaga "o que o GitHub registrou de acesso". Esse texto não existe em `24-apagar-dados.html` (0 ocorrências de "GitHub" na tela 24 e na 18), nem na spec da tela 24, e portanto não está na lista de frases. O critério de T-003 manda a lista cobrir SEC-29; ela cobre quatro dos cinco "não faz" e deixa passar o quinto. Sem a frase, T-058, T-061 e o E2E de SEC-29 herdam a lacuna. | Resolvido: frase de SEC-29 sobre o GitHub adicionada às telas 24 e 18, à spec e à lista (agora 24 frases); reconferido por mim, `check:ux` ok e falha se a frase da tela 24 for removida (cópia temporária) |
+| M1 | menor: o rótulo cauteloso aparece com duas redações. A tela usa "Tentando reconhecer no aparelho; pode usar o serviço do navegador" (a frase fixada), a anotação do mockup diz "Tentando no aparelho; pode usar o serviço do navegador" (texto literal de SEC-16). Escolher uma redação e usar nas três. | Resolvido: a tela 04 usa a mesma redação nos dois lugares (reconferido) |
+| M2 | menor: `check-ux-phrases.mjs` passa com lista vazia ("0 frases") e procura no arquivo inteiro, então uma frase que só sobra na anotação do mockup (fora da tela) também passa. Sugerido: falhar com lista vazia e, quando possível, restringir a busca ao conteúdo da tela. | Parcial: lista vazia agora falha (exit 1, testado em cópia temporária); a busca continua no arquivo inteiro, aceito como menor |
 | M3 | menor: SEC-16 também exige "revogar o aceite" em Configurações; isso só consta na anotação da tela 04, e a tela 15 não tem a linha nem frase fixa. Pode ser coberto em T-075 ou T-080, mas vale registrar. | — |
 | M4 | menor: não há frase fixa para o texto de recuperação como tela própria ("Não foi possível iniciar o app"). O título da variação só aparece como anotação na tela 18. Aceitável nesta fase, mas T-067 deve ter a sua própria verificação. | — |
 
 ## Tabela de resolução
 | ID | Tipo | Situação | Quem resolve |
 |---|---|---|---|
-| G1 | grave | Pendente (bloqueia a entrega) | `ux-ui-design` |
-| M1 | menor | Aberto | `ux-ui-design` |
-| M2 | menor | Aberto | `ux-ui-design` / `qa-testing` |
+| G1 | grave | Resolvido | `ux-ui-design` |
+| M1 | menor | Resolvido | `ux-ui-design` |
+| M2 | menor | Parcial | `ux-ui-design` / `qa-testing` |
 | M3 | menor | Aberto | T-075 ou T-080 |
 | M4 | menor | Aberto | T-067 |
 
-Veredito: reprovado, apenas por G1. Os critérios de aceite restantes estão cumpridos com evidência, e as quatro verificações (`check:ux`, `check:static`, `typecheck`, `build`) passam. Após resolver G1 e repetir `npm run check:ux`, o veredito pode virar aprovado.
+Reavaliação (commit 8ec0c4f): G1 resolvido; `npm run check:ux` (24 frases), `check:static`, `typecheck` e `build` passam; M3 e M4 seguem para T-075/T-080 e T-067. Veredito: aprovado.
