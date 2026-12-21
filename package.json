@@ -15,6 +15,7 @@
     "check:layers": "node scripts/check-layers.mjs",
     "check:sinks": "node scripts/check-sinks.mjs",
     "check:static": "npm run check:layers && npm run check:sinks",
+    "check:ux": "node scripts/check-ux-phrases.mjs",
     "check:static:selftest": "node scripts/check-static-selftest.mjs"
   },
   "dependencies": {

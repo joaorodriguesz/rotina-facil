@@ -37,6 +37,15 @@
       ],
       "required": true,
       "timeoutSec": 300
+    },
+    "ux": {
+      "cmd": [
+        "npm",
+        "run",
+        "check:ux"
+      ],
+      "required": true,
+      "timeoutSec": 120
     }
   }
 }
