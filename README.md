@@ -41,6 +41,13 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 
 **Fixtures:** `tests/fixtures/static/<verificador>/<regra>/{violation,clean}/` (fora de `src/`, nunca varridas no código real). O self-test exige, para cada regra, que cada arquivo de `violation/` seja reprovado por aquela regra e que `clean/` passe sem violações.
 
+**`check-icons`** (T-004; D-40, SEC-19, SEC-23; varre `src/ui/icons/` e procura hosts/CDN em `src`, `public` e `index.html`). Regras: `icon-not-approved` (ícone fora de `approved-icons.json`), `icon-no-license` (sem cabeçalho Font Awesome Free / CC BY 4.0, entrada aprovada sem origem/licença/estilo ou `ATTRIBUTION` ausente), `icon-external-source` (URL em arquivo de ícone; CDN como fontawesome, cdnjs, jsdelivr, unpkg, googleapis em qualquer arquivo verificado) e `icon-unsafe-content` (caminho SVG com caracteres fora da lista de comandos; `<script>`, `<style>`, `<foreignObject>`, `<use>`, `on*` e `href` em `.svg`). Não confere se o desenho é idêntico ao original (a origem é registrada, não recalculada).
+
+## Ícones e cores dos tipos (T-004)
+- **Atribuição (CC BY 4.0):** os ícones são do Font Awesome Free 6.7.2 (estilo solid), https://fontawesome.com, copyright 2024 Fonticons, Inc., licença Creative Commons Attribution 4.0 International. Texto completo e origem em `src/ui/icons/ATTRIBUTION`; lista aprovada em `src/ui/icons/approved-icons.json`. Foram embutidos como dados (`viewBox` e caminho) em `src/ui/icons/fa-solid.ts`, com o cabeçalho de licença de cada arquivo oficial preservado; nada é carregado de CDN. O app deve mostrar "Ícones: Font Awesome Free, CC BY 4.0" em Mais (20) e nas Boas-vindas (01) (T-084).
+- **Catálogo de tipos:** `src/domain/model/type-catalog.ts` (ids `colorId`/`iconId`, cinco tipos iniciais, validadores) e `src/ui/styles/type-palette.ts` (cores). Contrastes calculados em `docs/ux/TYPE_PALETTE_CONTRAST.md`.
+- **Testes sem dependência:** `npm run test:unit-node` (`node --test`, precisa de Node com remoção de tipos nativa, 22.18 ou mais novo). O Vitest entra em T-005.
+
 ## Dependências (versões exatas, conferidas no registro npm em 2026-12-20)
 | Pacote | Versão | Licença | Uso |
 |---|---|---|---|
