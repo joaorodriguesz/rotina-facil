@@ -72,3 +72,39 @@ export interface Proposal {
 }
 
 export type ProposalError = 'INVALID_INPUT';
+
+// "Não coube" e motivos (T-026; RF-09, RN-22, RN-23, RN-24). Dados estruturados: o texto sai de `describe*` em `explain.ts`.
+
+/**
+ * Motivo de uma sessão colocada (RN-24). `window_met`: dentro da janela preferida (traz a janela que a contém);
+ * `outside_window`: fora da preferência por falta de espaço na janela (RN-13); `free_choice`: sem janela, melhor horário livre.
+ */
+export type PlacementReason =
+  | { readonly code: 'window_met'; readonly windowStart: number; readonly windowEnd: number }
+  | { readonly code: 'outside_window' }
+  | { readonly code: 'free_choice' };
+
+export interface ExplainedSession extends ProposedSession {
+  readonly reason: PlacementReason;
+}
+
+/** Sugestão de saída (RN-22c). Só existe se, ao refazer `propose` com a alteração, a atividade passa a caber inteira. */
+export type Suggestion =
+  | { readonly kind: 'reduce_minutes'; readonly minutes: number }
+  | { readonly kind: 'widen_window'; readonly start: number; readonly end: number }
+  | { readonly kind: 'reduce_sessions'; readonly sessions: number };
+
+/** Atividade que não coube inteira: `placed` de `requested` sessões ("2 de 3 couberam"), motivo e até 3 sugestões. */
+export interface NotFitItem {
+  readonly activityId: number;
+  readonly requested: number;
+  readonly placed: number;
+  /** Motivo da primeira sessão não colocada. */
+  readonly reason: UnplacedReason;
+  readonly suggestions: readonly Suggestion[];
+}
+
+export interface Explanation {
+  readonly sessions: readonly ExplainedSession[];
+  readonly notFit: readonly NotFitItem[];
+}
