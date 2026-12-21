@@ -380,7 +380,7 @@ describe('RF-08: entrada inválida é recusada sem lançar', () => {
     ['fixo invertido', { ...base, fixed: [{ id: 1, days: [0], start: h(10), end: h(9) }] }, 0],
     ['ID de atividade repetido', { ...base, activities: [act(1), act(1)] }, 0],
     ['prioridade desconhecida', { ...base, activities: [act(1, { priority: 'x' as Priority })] }, 0],
-    ['sessions = 0 (sem sessão fantasma, RN-11)', { ...base, activities: [act(1, { sessions: 0 })] }, 0],
+    ['sessions = 0 (sem sessão fantasma, RN-11a)', { ...base, activities: [act(1, { sessions: 0 })] }, 0],
     ['sessions negativo', { ...base, activities: [act(1, { sessions: -1 })] }, 0],
     ['sessions NaN', { ...base, activities: [act(1, { sessions: NaN })] }, 0],
     ['sessions fracionário', { ...base, activities: [act(1, { sessions: 2.5 })] }, 0],
@@ -449,7 +449,7 @@ describe('RF-08: entrada inválida é recusada sem lançar', () => {
     expect(() => propose(bad(input), seed as number)).not.toThrow();
     expect(propose(bad(input), seed as number)).toEqual({ ok: false, error: 'INVALID_INPUT' });
   });
-  it('RF-08 (G1): minutes NaN, fracionário ou Infinity não lança e vai a limite (RN-10)', () => {
+  it('RF-08 (G1): minutes NaN, fracionário ou Infinity não lança e vai a limite (RN-10a)', () => {
     for (const m of [NaN, 7.5, Infinity, -Infinity]) {
       const r = propose({ week: WEEK, fixed: [], activities: [act(1, { minutes: m })] }, 0);
       expect(r).toEqual({ ok: true, value: { sessions: [], unplaced: [{ activityId: 1, index: 1, reason: 'limit' }] } });
