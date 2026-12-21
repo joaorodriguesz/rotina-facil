@@ -4,6 +4,7 @@
   "note": "RN confirmadas ainda sem teste que cite o ID (nome de it/test/describe). Remova o ID ao cobrir; check:trace falha se uma RN listada aqui ja tiver teste, nao for confirmada ou nao existir. A T-088 (fechamento) falha se esta lista nao estiver vazia (G6, D-56).",
   "source": "docs/requirements/BUSINESS_RULES.md",
   "pending": [
+    "RN-05",
     "RN-06",
     "RN-07",
     "RN-10",
@@ -35,6 +36,7 @@
     "RN-62",
     "RN-63",
     "RN-64",
+    "RN-66",
     "RN-70",
     "RN-71",
     "RN-74",
