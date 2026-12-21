@@ -2,7 +2,7 @@
 // Ex.: domingo 22:00-06:00 = domingo 22:00-24:00 + segunda 00:00-06:00.
 import { addDays, type DateStr, type DayOfWeek, isDayOfWeek } from '../time/calendar';
 import { checkGridTime, MINUTES_PER_DAY } from '../time/grid';
-import type { Result } from './intervals';
+import type { Result } from '../result';
 
 export interface DayBlock {
   readonly days: readonly DayOfWeek[];

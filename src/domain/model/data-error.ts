@@ -1,0 +1,59 @@
+// Erros tipados da camada de dados (T-017; DATA_MODEL "Regras de integridade" e "Erros e avisos tipados").
+// Só códigos e caminhos de campo: NUNCA o valor do registro (pode ser dado pessoal). A frase em pt-BR sai de tabela por código na UI.
+
+/** Problema de um campo ao decodificar (mesma lista de códigos de `ImportError` do DATA_MODEL). */
+export const FIELD_ISSUE_CODES = [
+  'WRONG_TYPE',
+  'UNKNOWN_KEY',
+  'MISSING_KEY',
+  'OUT_OF_RANGE',
+  'NOT_IN_GRID',
+  'INVALID_DATE',
+  'WEEK_START_MISMATCH',
+  'INVALID_ENUM',
+  'CONTROL_CHARS',
+  'TEXT_NOT_NORMALIZED',
+  'DUPLICATE_ID',
+  'DANGLING_REF',
+  'COUNTER_BEHIND',
+  'BAD_POSITION',
+  'BAD_WINDOWS',
+  'BAD_PAIR',
+  'INCONSISTENT_FIELDS',
+] as const;
+export type FieldIssueCode = (typeof FIELD_ISSUE_CODES)[number];
+
+export interface FieldIssue {
+  readonly code: FieldIssueCode;
+  /** Caminho do campo, ex.: `sessions[2].start`. Sem valores. */
+  readonly path: string;
+}
+
+export const DATA_ERROR_CODES = [
+  /** Registro lido que não decodifica (I-11): não é exibido nem apagado. */
+  'INCONSISTENT_RECORD',
+  /** Gravação recusada porque o registro não decodifica (mesmo código de campo da leitura). */
+  'INVALID_RECORD',
+  /** Limite de quantidade ao gravar (I-07; RN-73). */
+  'LIMIT_REACHED',
+  'NOT_FOUND',
+  /** Banco com versão maior que a do código (ARCHITECTURE seção 8). */
+  'NEWER_SCHEMA',
+  /** Falta de espaço ao gravar (tela 19). */
+  'STORAGE_FULL',
+  'DB_UNAVAILABLE',
+  /** A transação abortou; nada mudou (I-01). */
+  'TRANSACTION_FAILED',
+] as const;
+export type DataErrorCode = (typeof DATA_ERROR_CODES)[number];
+
+export interface DataError {
+  readonly code: DataErrorCode;
+  readonly store?: string;
+  /** Chave do registro (`id` ou `weekStart`); nunca conteúdo. */
+  readonly key?: number | string;
+  /** No máximo 20 (ARCHITECTURE: M15). */
+  readonly issues?: readonly FieldIssue[];
+  /** Só números e códigos curtos (ex.: destino, atual, máximo). */
+  readonly details?: Readonly<Record<string, number | string>>;
+}
