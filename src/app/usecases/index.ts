@@ -12,3 +12,15 @@ export {
 export type { TypesDeps } from './types-use-cases';
 export { confirmReview, restoreItems, ReviewUseCaseError } from './review-use-cases';
 export type { ItemsState, ReviewDeps, ReviewedItem } from './review-use-cases';
+export {
+  addSessionUseCase,
+  changeDurationUseCase,
+  emptyWeekPlan,
+  moveSessionUseCase,
+  removeSessionUseCase,
+  reproposeUseCase,
+  restoreWeek,
+  setSessionLocked,
+  WeekUseCaseError,
+} from './week-use-cases';
+export type { WeekDeps, WeekErrorCode, WeekPlan } from './week-use-cases';

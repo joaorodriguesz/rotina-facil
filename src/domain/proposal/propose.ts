@@ -96,6 +96,13 @@ function validate(raw: unknown, seed: unknown): boolean {
     if (typeof a.strict !== 'boolean' || !Array.isArray(a.windows) || !a.windows.every(hasInterval)) return false;
     if (a.strict && a.windows.length === 0) return false;
   }
+  if (raw.locked !== undefined) {
+    // Travadas (RN-25): só de atividade conhecida e com intervalo válido; a lista inteira cabe no limite da semana (RN-73).
+    if (!Array.isArray(raw.locked) || raw.locked.length > LIMITS.sessionsPerWeekMax) return false;
+    for (const l of raw.locked as unknown[]) {
+      if (!isRec(l) || !isInt(l.activityId) || !ids.has(l.activityId) || !isDay(l.day) || !hasInterval(l)) return false;
+    }
+  }
   return true;
 }
 
@@ -151,19 +158,69 @@ export function propose(input: ProposalInput, seed: number): Result<Proposal, Pr
   const unplaced: UnplacedSession[] = [];
   const ordered = [...input.activities].sort(compareActivities);
 
+  // Travadas (RN-25): entram antes de tudo como bloqueio imóvel (união com fixos para lacunas, RN-09) e ocupam um índice
+  // da atividade (o livre de dia-alvo mais próximo; excedentes manuais ganham índices acima). Nunca são movidas nem descartadas.
+  const lockedStarts = new Map<number, Map<number, number>>(); // atividade -> índice -> início
+  const usedByLocked = new Map<number, Set<number>>(); // atividade -> posições de dia já ocupadas
+  const lockedAll = [...(input.locked ?? [])].sort(
+    (a, b) => posOf(a.day) - posOf(b.day) || a.start - b.start || a.end - b.end || a.activityId - b.activityId,
+  );
+  for (const l of lockedAll) {
+    const act = input.activities.find((x) => x.id === l.activityId)!;
+    const pos = posOf(l.day);
+    const toPlace = Math.min(act.sessions, MAX_PER_ACTIVITY);
+    const taken = lockedStarts.get(act.id) ?? new Map<number, number>();
+    lockedStarts.set(act.id, taken);
+    let index = -1;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (let i = 1; i <= toPlace; i += 1) {
+      if (taken.has(i)) continue;
+      const dist = Math.abs(TARGETS[toPlace]![i - 1]! - pos);
+      if (dist < bestDist) {
+        bestDist = dist;
+        index = i;
+      }
+    }
+    if (index < 0) {
+      index = Math.max(toPlace, taken.size) + 1;
+      while (taken.has(index)) index += 1;
+    }
+    taken.set(index, l.start);
+    const used = usedByLocked.get(act.id) ?? new Set<number>();
+    used.add(pos);
+    usedByLocked.set(act.id, used);
+    sessionsByPos[pos]!.push({ start: l.start, end: l.end });
+    sessionLoad[pos]! += l.end - l.start;
+    placed.push({
+      activityId: act.id,
+      index,
+      day: l.day,
+      start: l.start,
+      end: l.end,
+      outsideWindow: act.windows.length > 0 && !act.windows.some((w) => l.start >= w.start && l.end <= w.end),
+    });
+  }
+
   for (const act of ordered) {
+    const lockedAt = lockedStarts.get(act.id);
     const durationOk = act.minutes >= MIN_SESSION && act.minutes <= MAX_SESSION && isOnGrid(act.minutes);
     if (!durationOk) {
       // Teto: no máximo 7 itens + 1 item que representa "as sessões acima de 7" (nunca 1 por sessão pedida).
-      for (let i = 1; i <= Math.min(act.sessions, MAX_PER_ACTIVITY); i += 1) unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
+      for (let i = 1; i <= Math.min(act.sessions, MAX_PER_ACTIVITY); i += 1) {
+        if (!lockedAt?.has(i)) unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
+      }
       if (act.sessions > MAX_PER_ACTIVITY) unplaced.push({ activityId: act.id, index: MAX_PER_ACTIVITY + 1, reason: 'limit' });
       continue;
     }
-    const usedPos = new Set<number>();
+    const usedPos = new Set<number>(usedByLocked.get(act.id) ?? []);
     let firstStart: number | null = null;
     const toPlace = Math.min(act.sessions, MAX_PER_ACTIVITY);
     if (act.sessions > MAX_PER_ACTIVITY) unplaced.push({ activityId: act.id, index: MAX_PER_ACTIVITY + 1, reason: 'limit' });
     for (let i = 1; i <= toPlace; i += 1) {
+      if (lockedAt?.has(i)) {
+        firstStart ??= lockedAt.get(i)!; // a sessão travada vale como a primeira para o hábito (RN-21 c)
+        continue;
+      }
       if (placed.length >= LIMITS.sessionsPerWeekMax) {
         unplaced.push({ activityId: act.id, index: i, reason: 'limit' });
         continue;
