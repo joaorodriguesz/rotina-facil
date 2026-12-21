@@ -1,7 +1,7 @@
 // Decodificadores dos registros do banco (T-017; DATA_MODEL "Entidades", I-02..I-13, SEC-07).
 // Leitura defensiva: `unknown` entra, objeto NOVO e tipado sai, ou a lista de problemas (códigos e caminhos, sem valores).
 // Sobreposição NÃO é inconsistência (I-05c): sessão sobre fixo, fixo sobre fixo etc. decodificam normalmente.
-// `settings`, `usage` e `device` são de T-018; aqui só entidades e `meta` (contadores).
+// `settings` e `usage` (T-018) estão em `settings.ts`; `device` é de outra tarefa. Aqui só entidades e `meta` (contadores).
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { COLOR_IDS, TYPE_ICON_IDS } from '../../domain/model/type-catalog';

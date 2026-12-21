@@ -1,5 +1,5 @@
 // Banco IndexedDB `rf-rotinafacil` (T-017; ARCHITECTURE seção 8, DATA_MODEL "Convenções" e I-01, I-09, I-11; SEC-07).
-// - Stores do DATA_MODEL: 6 de objetos + `kv` (chaves `settings`, `usage`, `meta`, `device`; só `meta` é criado aqui).
+// - Stores do DATA_MODEL: 6 de objetos + `kv` (chaves `settings`, `usage`, `meta`, `device`; só `meta` é criado aqui; `settings` e `usage` (T-018) nascem ao gravar e, ausentes, valem os padrões).
 // - Uma transação readwrite por caso de uso (`runTransaction`): erro, exceção ou `Result` de falha = `abort`, nada muda.
 // - IDs inteiros crescentes: o contador de cada entidade vive em `kv/meta` e é gravado na MESMA transação da criação.
 // - Toda leitura passa por decodificador; registro que não decodifica vira `INCONSISTENT_RECORD` e fica como está (nada
@@ -12,6 +12,8 @@ import type { Result } from '../domain/result';
 import { isStoredDate, MAX_ID } from '../domain/model/stored-ranges';
 import type { DataError, FieldIssue } from '../domain/model/data-error';
 import type { Activity, ChecklistItem, Counters, FixedItem, Id, RoutineType, Task, Week } from '../domain/model/types';
+import { DEFAULT_SETTINGS, DEFAULT_USAGE } from '../domain/model/settings';
+import type { Settings, Usage } from '../domain/model/types';
 import {
   checkPairs,
   decodeActivity,
@@ -19,7 +21,9 @@ import {
   decodeFixedItem,
   decodeMeta,
   decodeRoutineType,
+  decodeSettings,
   decodeTask,
+  decodeUsage,
   decodeWeek,
 } from './decoders';
 import type { Decoded } from './decoders';
@@ -176,6 +180,14 @@ export interface Tx {
   /** `nextId` + `build(id)` + `put`: cria um registro com ID novo. */
   create<S extends CountedStore>(store: S, build: (id: Id) => StoreRecords[S]): Promise<Result<StoreRecords[S], DataError>>;
   counters(): Promise<Result<Counters, DataError>>;
+  /** `kv/settings` decodificado (T-018). Ausente = padrões (DEFAULT_SETTINGS); presente e inválido = `INCONSISTENT_RECORD`. */
+  settings(): Promise<Result<Settings, DataError>>;
+  /** Grava `kv/settings` depois de decodificar; `reminders[].typeId` precisa existir em `types` (I-02; inclua `types` nos stores da transação). */
+  putSettings(settings: Settings): Promise<Result<Settings, DataError>>;
+  /** `kv/usage` decodificado (T-018). Ausente = zeros; presente e inválido = `INCONSISTENT_RECORD`. */
+  usage(): Promise<Result<Usage, DataError>>;
+  /** Grava `kv/usage` depois de decodificar (I-13). */
+  putUsage(usage: Usage): Promise<Result<Usage, DataError>>;
 }
 
 function makeTx(tx: IDBTransaction): Tx {
@@ -193,8 +205,41 @@ function makeTx(tx: IDBTransaction): Tx {
     return meta.ok ? ok(meta.value.counters) : err(inconsistent(STORE.kv, KV_KEY.meta, meta.error));
   };
 
+  const readKv = async <T>(key: 'settings' | 'usage', decode: (raw: unknown) => Decoded<T>, fallback: T): Promise<Result<T, DataError>> => {
+    const raw: unknown = await wrap(tx.objectStore(STORE.kv).get(KV_KEY[key]));
+    if (raw === undefined) return ok(fallback);
+    const decoded = decode(raw);
+    return decoded.ok ? ok(decoded.value) : err(inconsistent(STORE.kv, KV_KEY[key], decoded.error));
+  };
+
+  const writeKv = async <T>(key: 'settings' | 'usage', decoded: Decoded<T>, extra: readonly FieldIssue[] = []): Promise<Result<T, DataError>> => {
+    if (!decoded.ok) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: decoded.error.slice(0, MAX_ISSUES) });
+    if (extra.length > 0) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: extra.slice(0, MAX_ISSUES) });
+    await wrap(tx.objectStore(STORE.kv).put(decoded.value, KV_KEY[key]));
+    return ok(decoded.value);
+  };
+
   const api: Tx = {
     counters: () => guard(readCounters),
+
+    settings: () => guard(() => readKv('settings', decodeSettings, DEFAULT_SETTINGS)),
+
+    putSettings: (settings) =>
+      guard(async () => {
+        const decoded = decodeSettings(settings);
+        const dangling: FieldIssue[] = [];
+        if (decoded.ok) {
+          for (const [i, r] of decoded.value.reminders.entries()) {
+            const found: unknown = await wrap(tx.objectStore(STORE.types).getKey(r.typeId));
+            if (found === undefined) dangling.push({ code: 'DANGLING_REF', path: `reminders[${i}].typeId` });
+          }
+        }
+        return writeKv('settings', decoded, dangling);
+      }),
+
+    usage: () => guard(() => readKv('usage', decodeUsage, DEFAULT_USAGE)),
+
+    putUsage: (usage) => guard(() => writeKv('usage', decodeUsage(usage))),
 
     get: (store, key) =>
       guard(async () => {
