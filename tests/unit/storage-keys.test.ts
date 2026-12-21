@@ -7,9 +7,9 @@ import { DB_VERSION, KV_KEY, STORAGE_KEYS, STORE, cacheNameFor } from '../../src
 const SRC = resolve(__dirname, '..', '..', 'src');
 const HOME = resolve(SRC, 'persistence', 'storage-keys.ts');
 
-// Nome de armazenamento escrito como texto fora de storage-keys.ts: prefixo `rf-`/`rf.` em qualquer string
+// Nome de armazenamento escrito como texto fora de storage-keys.ts: prefixo `rf-` em qualquer string
 // ou nome de banco, cache, canal e lock passados como literal às APIs do navegador.
-const LITERAL_PREFIX = /(['"`])rf[-.][^'"`\n]*\1/;
+const LITERAL_PREFIX = /(['"`])rf-[^'"`\n]*\1/;
 const LITERAL_API = /\b(?:indexedDB\s*\.\s*open|BroadcastChannel|caches\s*\.\s*(?:open|delete)|locks\s*\.\s*request|localStorage\s*\.\s*\w+|sessionStorage\s*\.\s*\w+)\s*\(\s*(['"`])/;
 
 export function offendingLines(source: string): string[] {
@@ -25,6 +25,7 @@ describe('SEC-07: storage-keys.ts é a única fonte de nomes (prefixo rf-)', () 
     expect(STORAGE_KEYS.dbName).toBe('rf-rotinafacil');
     expect(STORAGE_KEYS.backupDbName).toBe('rf-rotinafacil-backup');
     expect(cacheNameFor('abc123')).toBe('rf-abc123');
+    expect(STORAGE_KEYS.webStorageKeyPrefix).toBe('rf-'); // D-67: um prefixo só, também no Web Storage
     expect(DB_VERSION).toBe(1);
   });
 
@@ -50,7 +51,7 @@ describe('SEC-07: storage-keys.ts é a única fonte de nomes (prefixo rf-)', () 
     expect(offendingLines('indexedDB.open("outro", 1);')).toHaveLength(1);
     expect(offendingLines("new BroadcastChannel('x');")).toHaveLength(1);
     expect(offendingLines("navigator.locks.request('x', fn);")).toHaveLength(1);
-    expect(offendingLines("localStorage.getItem('rf.algo');")).not.toHaveLength(0);
+    expect(offendingLines("localStorage.getItem('rf-algo');")).not.toHaveLength(0);
     expect(offendingLines('indexedDB.open(STORAGE_KEYS.dbName, 1);')).toHaveLength(0);
     expect(offendingLines("// 'rf-rotinafacil' só em comentário\nconst a = 1;")).toHaveLength(0);
   });

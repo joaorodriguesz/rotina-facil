@@ -1,14 +1,10 @@
 // Única fonte de nomes de banco, cache, canal, lock e chaves (T-017; ARCHITECTURE seção 8; SEC-07, R13).
-// Tudo começa com o prefixo `rf-` (chaves de localStorage/sessionStorage: `rf.`, ver nota). O prefixo evita colisão
-// acidental na origem compartilhada; NÃO impede acesso malicioso. Nenhum outro arquivo de `src/` pode ter estes nomes
-// como texto literal: um teste varre o código (tests/unit/storage-keys.test.ts).
-//
-// Nota: ARCHITECTURE seção 8 e DATA_MODEL ("limpa chaves `rf.*`") usam `rf.` para chaves de Web Storage, enquanto o
-// backlog (T-017) diz `rf-` para todos. O app não guarda dado da pessoa em Web Storage; até a pessoa decidir, nenhuma chave
-// existe e só o prefixo está registrado.
+// Tudo começa com o prefixo `rf-`, inclusive chaves de localStorage/sessionStorage (decisão do revisor, D-67): o "apagar tudo"
+// limpa `rf-*`. O prefixo evita colisão acidental na origem compartilhada; NÃO impede acesso malicioso. Nenhum outro arquivo
+// de `src/` pode ter estes nomes como texto literal: um teste varre o código (tests/unit/storage-keys.test.ts).
 
 export const NAME_PREFIX = 'rf-';
-export const WEB_STORAGE_KEY_PREFIX = 'rf.';
+export const WEB_STORAGE_KEY_PREFIX = NAME_PREFIX;
 
 export const STORAGE_KEYS = {
   /** Banco principal; a versão do banco é a versão do esquema (ver `DB_VERSION`). */
