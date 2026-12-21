@@ -46,9 +46,14 @@
     },
     {
       "id": "architecture",
-      "status": "not-started",
-      "evidence": [],
-      "notes": "",
+      "status": "validated",
+      "evidence": [
+        "docs/architecture/ARCHITECTURE.md",
+        "docs/architecture/adr/ADR-0001-architecture-style.md",
+        "docs/architecture/reviews/AREA4_REVIEW_engineering.md",
+        "docs/architecture/reviews/AREA4_REVIEW_security-privacy.md"
+      ],
+      "notes": "Dono: software-architecture. Revisada por engineering e security-privacy (graves resolvidos; origem compartilhada aceita pela pessoa em D-46). Nada testado em aparelho: verificações V1-V9 pendentes para a construção.",
       "blockers": []
     },
     {

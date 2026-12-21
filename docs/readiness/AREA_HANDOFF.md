@@ -50,3 +50,15 @@
 - Segurança: CSP, sem CDN/terceiros, importação validada, sem `innerHTML` com texto da pessoa; Pages não configura cabeçalhos (a verificar).
 - D-31 (versões de navegador, orçamento de tamanho) e D-32 (WCAG 2.2 AA e "apagar todos os dados", tela 24) estão **confirmadas**. Bloqueio de medição: modelo do aparelho de referência desconhecido.
 - Para arquitetura: núcleo (interpretador, proposta) puro com relógio/semente injetáveis; avaliar Web Worker se NFR-01/02 falharem.
+
+## Área 4 — Arquitetura (software-architecture, 2026-12-20)
+- Revisada após engenharia e segurança (G1-G6, M1-M14 / G1-G6, M1-M10 resolvidos). Docs: `docs/architecture/ARCHITECTURE.md`, ADR-0001 a 0004 (estilo, Preact, hospedagem/CI, atualização e migração), diagramas `context`, `data-flow`, `update-migration`. Status: proposta (gate e pessoa aprovam). D-41, D-42, D-43 confirmadas.
+- Estilo: monólito modular só front-end, um artefato estático; camadas domain/interpreter/persistence/platform/app/ui/pwa; `ui` só `import type` do domínio. Stack: TS + Vite (`base: './'`) + Preact; IndexedDB e SW próprios; custo do código próprio ~1.200-1.800 linhas mais testes.
+- Proposta (§7) alinhada ao texto de RN-21/27; consequência (carga e dia nunca desempatam; "propor de novo" só muda o horário no mesmo dia): D-44 pendente. Custo até ~1,25 milhão de candidatos, hipótese.
+- Dados: bancos `rf-rotinafacil` e `rf-rotinafacil-backup`; migração = abrir sem versão, copiar, fechar, reabrir com versão nova (`blocked` tratado); teste v1→v2 sintética em Chromium real é pré-requisito. Exportação canônica com contadores de ID, sem `lastExportAt` (D-45 pendente); validador por lista de permissão e fixtures hostis; limite 25 MB (hipótese).
+- SW: `sw.js` fixo, `updateViaCache: 'none'`, `controllerchange` seguro em várias abas, `recover.ts` para build que não inicia. CSP completa por `<meta>` (sem `style` inline); Pages sem cabeçalhos (hipótese). "Apagar tudo" com `blocked` e verificação.
+- CI: `pages.yml` com job `build` (todos os testes e E2E) antes do `deploy`; `contents: read`, `pages/id-token: write` só no deploy; ações por SHA; `npm ci --ignore-scripts`; audit, Dependabot; proteção da `main` e secret scanning são ações restritas (exigem "sim"). Reversão por revert.
+- Origem compartilhada github.io (R13): mitigada, aceite pendente (D-46). Voz local primeiro, aviso prévio por toque (D-43); aviso do sistema genérico: D-47 pendente.
+- iPhone PWA instalado: armazenamento separado = hipótese; verificações V1-V9 em aparelho pendentes (§19), nada afirmado. Fatos conferidos em 2026-12-20 (GitHub Docs, MDN, WebKit, npm, Planalto).
+- Para a Área 3 (UX, alinhar texto): tela 02 "instale antes de cadastrar; exporte antes de instalar"; tela 24 diz que não revoga permissões nem apaga arquivos baixados; "Reparar o app" em Meu uso; opção de texto dos avisos em 15.
+- Para engenharia: criar workflows só após o "sim" de D-24/D-30; conferir versões, licenças e SHAs na hora; D-44 a D-47 pendentes.
