@@ -36,10 +36,23 @@ export interface ProposalActivity {
   readonly strict: boolean;
 }
 
+/**
+ * Sessão travada (T-027; RN-25): fica onde está, vira bloqueio imóvel e conta como uma das sessões da atividade.
+ * Só ocupa lugar: não passa pelo filtro de dia ativo, janela nem fixo (uma sessão manual pode estar em qualquer intervalo válido).
+ */
+export interface LockedSession {
+  readonly activityId: number;
+  readonly day: DayOfWeek;
+  readonly start: number;
+  readonly end: number;
+}
+
 export interface ProposalInput {
   readonly week: ProposalWeek;
   readonly fixed: readonly ProposalFixed[];
   readonly activities: readonly ProposalActivity[];
+  /** Sessões travadas (RN-25): nunca movidas nem removidas pela proposta; opcional (padrão nenhuma). */
+  readonly locked?: readonly LockedSession[];
 }
 
 export interface ProposedSession {
