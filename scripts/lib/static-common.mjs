@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-export const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
+export const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']);
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', '.git']);
 
 /** Lista, recursivamente, os arquivos de código de `dir` (ordem estável). */
@@ -131,6 +131,10 @@ export function rel(from, to) {
 
 /** Imprime as violações e devolve o código de saída (0 = verde, 1 = violações). */
 export function report(name, violations, scanned) {
+  if (scanned === 0) {
+    console.error(`${name}: FALHOU (nenhum arquivo verificado; a pasta raiz existe e tem código?)`);
+    return 1;
+  }
   if (violations.length === 0) {
     console.log(`${name}: OK (${scanned} arquivo(s) verificado(s), 0 violações)`);
     return 0;
