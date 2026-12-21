@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { interpretFixedSegment } from '../../src/interpreter';
 import { createRulesInterpreter, DURATION_SUGGESTIONS, ITEMS_MAX, roundToGrid, TITLE_MAX } from '../../src/interpreter';
 import type { InterpretInput, InterpretResult, ParsedItem } from '../../src/interpreter';
 import { LIMITS } from '../../src/domain/limits';
@@ -209,15 +210,10 @@ describe('RN-31a e RN-30a: nunca chuta, só o que está no vocabulário', () => 
   const cases: ReadonlyArray<readonly [string, string]> = [
     ['Preciso ver mais a minha mãe', 'no-rule-matched'],
     ['almoço depois do trabalho', 'no-rule-matched'],
-    ['academia 1h, 3 vezes por semana, de manhã', 'not-a-fixed-commitment'],
-    ['estudar 2h por semana', 'not-a-fixed-commitment'],
-    ['ler 30 minutos todo dia à noite', 'not-a-fixed-commitment'],
-    ['treino só à noite', 'not-a-fixed-commitment'],
-    ['estudar 2h', 'no-rule-matched'],
     ['inglês sex a seg das 8h às 9h', 'range-backwards'],
     ['reunião segunda 9h e quarta 10h', 'multiple-day-expressions'],
     ['reunião segunda das 9h às 10h e das 14h às 15h', 'multiple-times'],
-    ['reunião segunda por semana das 9h às 10h', 'not-a-fixed-commitment'],
+    ['reunião segunda por semana das 9h às 10h', 'activity-with-named-days'],
     ['reunião segunda por muito tempo às 9h', 'duration-not-understood'],
     ['reunião segunda das 9h às 10h por 1 hora', 'duration-and-end'],
     ['reunião segunda das 10 da noite às 9 da noite', 'end-not-after-start'],
@@ -229,6 +225,12 @@ describe('RN-31a e RN-30a: nunca chuta, só o que está no vocabulário', () => 
     expect(r.questions).toEqual([]);
     expect(r.unparsed.map((u) => u.reason)).toEqual([reason]);
     expect(r.unparsed[0]?.text).toBe(text.trim());
+  });
+  it('RN-31a: o leitor de fixos, chamado direto, recusa frase de atividade (a decisão fixo x atividade é de `isActivityPhrase`, T-022)', () => {
+    for (const text of ['academia 1h, 3 vezes por semana, de manhã', 'estudar 2h por semana', 'treino só à noite']) {
+      const out = interpretFixedSegment(text, 0, 0, CTX);
+      expect(out).toMatchObject({ kind: 'unparsed', reason: 'not-a-fixed-commitment' });
+    }
   });
   it('RN-31a: "quero ter a sexta às 9h" não vira terça (D-71)', async () => {
     const { item } = await one('almoço sexta às 9h por 1 hora');
