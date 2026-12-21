@@ -58,7 +58,7 @@ As 8 perguntas da política de simplicidade estão nos ADRs 0001 a 0004.
 ```
 rotina-facil/
   src/
-    domain/        model/ time/(calendar.ts) rules/ proposal/ reminders/ exchange/   (puro)
+    domain/        model/ time/(calendar.ts) rules/ proposal/ reminders/   (puro; o validador de importação fica em persistence/exchange, D-68)
     interpreter/   Interpreter.ts  rule-based/  vocab/pt-BR/
     persistence/   db.ts  repositories/  decoders/  migrations/  backup.ts  exchange/  delete-all.ts
     platform/      clock.ts speech.ts notifications.ts badge.ts storage-persist.ts install.ts single-writer.ts file-io.ts
