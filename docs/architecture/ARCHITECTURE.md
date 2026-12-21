@@ -78,7 +78,7 @@ rotina-facil/
 
 | Módulo | Responsabilidade | Dados que possui | Depende de |
 |---|---|---|---|
-| Calendário (M8) | Aritmética de `AAAA-MM-DD` própria: data real (bissexto), dia da semana, soma de dias, segunda-feira da semana, comparação. Nada de `Date` no domínio | nada (funções) | — |
+| Calendário (M8) | Aritmética de `AAAA-MM-DD` própria: data real (bissexto), dia da semana, soma de dias, primeiro dia da semana (segundo `weekStartDay`, 0=segunda..6=domingo, padrão 0), comparação. Aceita anos 1970..2100; os decodificadores de dados gravados (T-017) restringem a 2000..2100. Nada de `Date` no domínio | nada (funções) | — |
 | Tipos e subrotina | Tipos (cor, ícone, janelas), itens de checklist, ordem, limite 30 (RN-40..42, 77..78, 84) | `types`, `subroutine_items` | domain |
 | Agenda | Fixos, atividades, sessões, semanas materializadas, travas, supressões (RN-01..14, 60..66) | `fixed`, `activities`, `weeks` | Calendário |
 | Proposta | `propose()` puro (RN-20..27) | nada (função) | Agenda (tipos) |
@@ -154,10 +154,10 @@ Determinismo garantido por: só inteiros; ordenações com desempate total (ID);
 | `types` | `id` | `name`, `colorId`, `iconId` (enumerações do catálogo D-34/D-40), `isDefault` (exatamente um: o tipo protegido "Outros"), `windows[]` (início/fim em minutos), carimbos |
 | `fixed` | `id` | `title`, `typeId`, `days[]` (0 a 6, crescente, sem repetição), `start`, `end`, `pairId` ou nulo (RN-66), carimbos |
 | `activities` | `id` | `title`, `typeId`, `sessions` (1 a 7), `sessionMinutes`, `priority` (`alta`/`media`/`baixa`), `window` ou nulo, `windowStrict` (RN-12/13), carimbos |
-| `weeks` | `weekStart` (segunda, `AAAA-MM-DD`) | `seed`, `accepted`, `adjustments` (RN-28), `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos com `typeId` e `pairId`, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`, `needsReadjust` (RN-62), `reason` (RN-24, código de lista fechada); ordenada por `id`), carimbos |
+| `weeks` | `weekStart` (primeiro dia da semana segundo `weekStartDay`, `AAAA-MM-DD`) | `weekStartDay` (0..6, o início com que a semana foi gravada; `Settings.weekStartDay`, padrão 0, só vale para semanas ainda não gravadas, D-66 pendente), `seed`, `accepted`, `adjustments` (RN-28), `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos com `typeId` e `pairId`, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`, `needsReadjust` (RN-62), `reason` (RN-24, código de lista fechada); ordenada por `id`), carimbos |
 | `tasks` | `id` | `title` (até 80), `date`, `typeId` ou nulo, `start`/`minutes` ou nulos, `position` (RN-52), `done`, `doneAt` ou nulo, carimbos |
 | `subroutine_items` | `id` (índice por `typeId`) | `typeId`, `text`, `position` (1 a 30, define a ordem, RN-84), `done`, carimbos |
-| `kv/settings` | — | dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
+| `kv/settings` | — | `weekStartDay` (0..6, padrão 0), dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
 | `kv/usage` | — | contadores de "Meu uso" (RF-23): conjunto fechado de chaves inteiras >= 0 |
 | `kv/meta` | — | **`counters`**: último ID por entidade (`type`, `fixed`, `activity`, `session`, `task`, `subroutineItem`) |
 | `kv/device` | — | **estado deste aparelho, fora da exportação**: `lastExportAt`, `reminderState`, aceite do aviso de voz, resultado de `persist()` |
