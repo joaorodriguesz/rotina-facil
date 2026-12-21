@@ -77,9 +77,10 @@ export const setTypeAppearance = (deps: TypesDeps, id: Id, colorId: ColorId, ico
   updateTypeUseCase(deps, id, { colorId, iconId });
 
 /**
- * Remove um tipo (RN-42): "Outros" é protegido; em uso exige `destinationId` e reatribui fixos e atividades; tira o lembrete do
- * tipo removido. Fica de fora: cópias congeladas das semanas (T-029, D-49) e limite de 30 itens do destino (T-050); enquanto
- * não existem, referências nesses dados recusam a remoção (`TYPE_REFERENCED`).
+ * Remove um tipo (RN-42): "Outros" é protegido; em uso exige `destinationId` e reatribui fixos, atividades e tarefas (T-046 não precisa tratar remoção
+ * de tipo); tira o lembrete do tipo removido. Fica de fora: cópias congeladas das semanas (T-029, D-49) e limite de 30 itens do
+ * destino (T-050); enquanto não existem, referências nesses dados recusam a remoção (`TYPE_REFERENCED`).
+ * Premissa do inverso (RF-17): o desfazer vale em ordem inversa (pilha); fora de ordem, `restoreTypes` poderia apagar tipo ainda usado.
  */
 export function removeTypeUseCase(deps: TypesDeps, id: Id, destinationId?: Id): UseCase<TypesState> {
   return {

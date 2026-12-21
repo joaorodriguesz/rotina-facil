@@ -6,18 +6,19 @@
 import { buildInitialTypes, checkTypeRemoval, createRoutineType, INITIAL_TYPE_COUNT, reassignType, updateRoutineType } from '../../domain/rules/routine-types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { DataError } from '../../domain/model/data-error';
-import type { Activity, FixedItem, Id, ReminderSetting, RoutineType, Timestamp } from '../../domain/model/types';
+import type { Activity, FixedItem, Id, ReminderSetting, RoutineType, Task, Timestamp } from '../../domain/model/types';
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { runTransaction } from '../db';
 import type { DataDb, Tx } from '../db';
 import { STORE } from '../storage-keys';
 
-/** Fatia dos dados que os casos de uso de tipos enxergam: tipos, fixos, atividades e lembretes por tipo (`kv/settings`). */
+/** Fatia dos dados que os casos de uso de tipos enxergam: tipos, fixos, atividades, tarefas e lembretes por tipo (`kv/settings`). */
 export interface TypesState {
   readonly types: readonly RoutineType[];
   readonly fixed: readonly FixedItem[];
   readonly activities: readonly Activity[];
+  readonly tasks: readonly Task[];
   readonly reminders: readonly ReminderSetting[];
 }
 
@@ -46,9 +47,17 @@ async function readState(tx: Tx): Promise<Result<TypesState, DataError>> {
   if (!fixed.ok) return fixed;
   const activities = await tx.getAll(STORE.activities);
   if (!activities.ok) return activities;
+  const tasks = await tx.getAll(STORE.tasks);
+  if (!tasks.ok) return tasks;
   const settings = await tx.settings();
   if (!settings.ok) return settings;
-  return ok({ types: types.value, fixed: byId(fixed.value), activities: byId(activities.value), reminders: settings.value.reminders });
+  return ok({
+    types: types.value,
+    fixed: byId(fixed.value),
+    activities: byId(activities.value),
+    tasks: byId(tasks.value),
+    reminders: settings.value.reminders,
+  });
 }
 
 /** Estado atual dos tipos e do que os usa (leitura). */
@@ -106,11 +115,8 @@ export function updateType(db: DataDb, id: Id, patch: TypePatch, now: Timestamp)
   });
 }
 
-/** Algum registro dos stores que a remoção ainda não sabe reatribuir aponta para o tipo? (extensão: T-029, T-050). */
+/** Algum registro dos stores que a remoção ainda não sabe reatribuir aponta para o tipo? (extensão: T-029, T-050; tarefas já são reatribuídas). */
 async function unhandledReference(tx: Tx, typeId: Id): Promise<Result<string | null, DataError>> {
-  const tasks = await tx.getAll(STORE.tasks);
-  if (!tasks.ok) return tasks;
-  if (tasks.value.some((t) => t.typeId === typeId)) return ok(STORE.tasks);
   const items = await tx.getAll(STORE.subroutineItems);
   if (!items.ok) return items;
   if (items.value.some((i) => i.typeId === typeId)) return ok(STORE.subroutineItems);
@@ -122,14 +128,14 @@ async function unhandledReference(tx: Tx, typeId: Id): Promise<Result<string | n
 
 /**
  * Remove um tipo (RN-42, DATA_MODEL "Remover tipo"), tudo numa transação: "Outros" é protegido; em uso exige destino;
- * reatribui fixos e atividades; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
+ * reatribui fixos, atividades e tarefas; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
  */
 export function removeType(db: DataDb, id: Id, destinationId: Id | undefined, now: Timestamp): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
     const state = await readState(tx);
     if (!state.ok) return state;
-    const { types, fixed, activities } = state.value;
-    const inUse = fixed.some((f) => f.typeId === id) || activities.some((a) => a.typeId === id);
+    const { types, fixed, activities, tasks } = state.value;
+    const inUse = fixed.some((f) => f.typeId === id) || activities.some((a) => a.typeId === id) || tasks.some((t) => t.typeId === id);
     const plan = checkTypeRemoval(types, id, destinationId, inUse);
     if (!plan.ok) return plan;
     const other = await unhandledReference(tx, id);
@@ -143,6 +149,10 @@ export function removeType(db: DataDb, id: Id, destinationId: Id | undefined, no
       }
       for (const item of reassignType(activities, id, to, now).filter((a, i) => a !== activities[i])) {
         const saved = await tx.put(STORE.activities, item);
+        if (!saved.ok) return saved;
+      }
+      for (const item of reassignType(tasks, id, to, now).filter((t, i) => t !== tasks[i])) {
+        const saved = await tx.put(STORE.tasks, item);
         if (!saved.ok) return saved;
       }
     }
@@ -163,7 +173,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 /**
  * Desfazer: leva os tipos, o `typeId` de fixos e atividades e os lembretes de volta ao `snapshot` (estado anterior ao passo),
  * registro a registro, com os mesmos carimbos. Não apaga fixo nem atividade e não devolve ID (contador só cresce, I-09).
- * Ordem: tipos do snapshot, fixos e atividades, lembretes e, por fim, os tipos que não existiam no snapshot.
+ * Ordem: tipos do snapshot, fixos, atividades e tarefas, lembretes e, por fim, os tipos que não existiam no snapshot.
  */
 export function restoreTypesState(db: DataDb, snapshot: TypesState): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
@@ -185,6 +195,12 @@ export function restoreTypesState(db: DataDb, snapshot: TypesState): Promise<Res
       const live = now.activities.find((a) => a.id === item.id);
       if (live === undefined || same(item, live)) continue;
       const saved = await tx.put(STORE.activities, item);
+      if (!saved.ok) return saved;
+    }
+    for (const item of snapshot.tasks) {
+      const live = now.tasks.find((t) => t.id === item.id);
+      if (live === undefined || same(item, live)) continue;
+      const saved = await tx.put(STORE.tasks, item);
       if (!saved.ok) return saved;
     }
     if (!same(snapshot.reminders, now.reminders)) {

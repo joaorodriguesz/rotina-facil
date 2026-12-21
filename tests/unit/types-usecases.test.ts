@@ -204,6 +204,52 @@ describe('remover tipo (RN-42a, D-49)', () => {
     expect(store.getState()).toEqual(before);
   });
 
+  it('RN-42a: tarefas do tipo removido também vão ao destino (tarefa sem tipo fica como está) e o inverso as restaura com os carimbos', async () => {
+    await must(
+      runTransaction(db, ['tasks'], 'readwrite', async (tx) => {
+        const a = await tx.create('tasks', (id) => aTask({ id, typeId: 3 }));
+        if (!a.ok) return a;
+        const b = await tx.create('tasks', (id) => aTask({ id, typeId: null }));
+        if (!b.ok) return b;
+        return tx.create('tasks', (id) => aTask({ id, typeId: 1 }));
+      }),
+    );
+    store = createStore(await must(loadTypesState(db)));
+    const before = store.getState();
+    clock.advance(30);
+
+    const done = await store.execute(removeTypeUseCase(deps, 3, 5)); // só tarefa usa o tipo: já conta como uso
+    const after = store.getState();
+    expect(after.tasks.map((t) => [t.id, t.typeId])).toEqual([[1, 5], [2, null], [3, 1]]);
+    expect(after.tasks[0]!.updatedAt).toBe(T0 + 30);
+    expect(after.tasks[1]).toEqual(before.tasks[1]);
+    expect(after.tasks[2]).toEqual(before.tasks[2]);
+    expect(after).toEqual(await must(loadTypesState(db)));
+
+    await store.execute(done.inverse);
+    expect(store.getState()).toEqual(before);
+    expect(await must(loadTypesState(db))).toEqual(before);
+
+    const failure = await store.execute(removeTypeUseCase(deps, 3)).catch((e: unknown) => e);
+    expect((failure as TypeUseCaseError).error.code).toBe('DESTINATION_REQUIRED');
+  });
+
+  it('RN-42a: com o relógio atrás do carimbo do item, a remoção não falha e o updatedAt não diminui (I-13)', async () => {
+    await must(
+      runTransaction(db, ['fixed', 'tasks'], 'readwrite', async (tx) => {
+        const f = await tx.create('fixed', (id) => aFixed({ id, typeId: 3, createdAt: T0 + 500, updatedAt: T0 + 500 }));
+        if (!f.ok) return f;
+        return tx.create('tasks', (id) => aTask({ id, typeId: 3, createdAt: T0 + 600, updatedAt: T0 + 600 }));
+      }),
+    );
+    store = createStore(await must(loadTypesState(db)));
+    const result = await removeType(db, 3, 5, T0 + 10); // agora (T0 + 10) < carimbos dos itens
+    expect(result.ok).toBe(true);
+    const state = await must(loadTypesState(db));
+    expect(state.fixed[0]).toMatchObject({ typeId: 5, updatedAt: T0 + 500 });
+    expect(state.tasks[0]).toMatchObject({ typeId: 5, updatedAt: T0 + 600 });
+  });
+
   it('RN-42a: remover tipo em uso sem destino dá DESTINATION_REQUIRED e nada muda', async () => {
     await addItems(3);
     store = createStore(await must(loadTypesState(db)));
@@ -236,12 +282,8 @@ describe('remover tipo (RN-42a, D-49)', () => {
     expect(await must(loadTypesState(db))).toEqual(before);
   });
 
-  it('RN-42a: referência em tarefa, subrotina ou cópia de semana (T-029, T-050) recusa a remoção e nada muda (I-02)', async () => {
+  it('RN-42a: referência em subrotina ou cópia de semana (T-029, T-050) recusa a remoção e nada muda (I-02)', async () => {
     const before = await must(loadTypesState(db));
-    await must(runTransaction(db, ['tasks'], 'readwrite', (tx) => tx.create('tasks', (id) => aTask({ id, typeId: 3 }))));
-    expect(await removeType(db, 3, 5, T0 + 1)).toMatchObject({ ok: false, error: { code: 'TYPE_REFERENCED', store: 'tasks' } });
-    await must(runTransaction(db, ['tasks'], 'readwrite', (tx) => tx.delete('tasks', 1)));
-
     await must(runTransaction(db, ['subroutine_items'], 'readwrite', (tx) => tx.create('subroutine_items', (id) => anItem({ id, typeId: 3 }))));
     expect(await removeType(db, 3, 5, T0 + 1)).toMatchObject({ ok: false, error: { code: 'TYPE_REFERENCED', store: 'subroutine_items' } });
     await must(runTransaction(db, ['subroutine_items'], 'readwrite', (tx) => tx.delete('subroutine_items', 1)));
