@@ -46,6 +46,15 @@
       ],
       "required": true,
       "timeoutSec": 120
+    },
+    "unit-node": {
+      "cmd": [
+        "npm",
+        "run",
+        "test:unit-node"
+      ],
+      "required": true,
+      "timeoutSec": 300
     }
   }
 }
