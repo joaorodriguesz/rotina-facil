@@ -1,0 +1,23 @@
+{
+  "name": "rotina-facil",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RotinaFácil: esqueleto do projeto (sem funcionalidade).",
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

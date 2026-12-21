@@ -22,3 +22,9 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# RotinaFácil (ARCHITECTURE seção 4)
+rotinafacil-*.json
+!tests/fixtures/**
+test-results/
+playwright-report/
