@@ -4,3 +4,4 @@ export type { CountedStore, DataDb, StoreRecords, Tx } from './db';
 export * from './decoders';
 export * from './storage-keys';
 export * from './channel';
+export * from './repositories';

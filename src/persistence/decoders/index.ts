@@ -10,3 +10,4 @@ export {
   decodeTask,
   decodeWeek,
 } from './entities';
+export { decodeSettings, decodeUsage } from './settings';
