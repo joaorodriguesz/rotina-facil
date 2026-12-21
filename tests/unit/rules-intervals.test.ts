@@ -83,7 +83,7 @@ describe('RN-09: lacunas livres sobre a união dos fixos, em 24 h', () => {
   });
 });
 
-describe('RN-05: sessão sobre fixo é proibida (RN-03, RN-04)', () => {
+describe('RN-05a: sessão sobre fixo é proibida (RN-03, RN-04)', () => {
   const fixed = [iv(h(9), h(18))];
   const CASES: ReadonlyArray<readonly [string, Interval, boolean]> = [
     ['dentro do fixo', iv(h(10), h(11)), false],
@@ -95,13 +95,13 @@ describe('RN-05: sessão sobre fixo é proibida (RN-03, RN-04)', () => {
     ['encosta depois (começa às 18:00)', iv(h(18), h(19)), true],
     ['longe do fixo', iv(h(20), h(21)), true],
   ];
-  it.each(CASES)('RN-05: %s', (_n, session, allowed) => {
+  it.each(CASES)('RN-05a: %s', (_n, session, allowed) => {
     const r = checkSessionPlacement(session, fixed);
     expect(r.ok).toBe(allowed);
     if (!r.ok) expect(r.error).toBe('SESSION_OVER_FIXED');
   });
 
-  it('RN-05: sem fixos qualquer sessão válida cabe; inválida volta INVALID_INTERVAL', () => {
+  it('RN-05a: sem fixos qualquer sessão válida cabe; inválida volta INVALID_INTERVAL', () => {
     expect(checkSessionPlacement(iv(0, 1440), [])).toEqual({ ok: true, value: iv(0, 1440) });
     expect(checkSessionPlacement(iv(10, 20), [])).toEqual({ ok: false, error: 'INVALID_INTERVAL' });
     expect(checkSessionPlacement(iv(h(9), h(10)), [iv(5, 5)])).toEqual({ ok: false, error: 'INVALID_INTERVAL' });

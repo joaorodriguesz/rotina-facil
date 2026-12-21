@@ -19,7 +19,8 @@ export type OvernightError = 'NO_DAYS' | 'INVALID_DAY' | 'INVALID_TIME' | 'ZERO_
 /**
  * Divide um fixo informado como início/fim. `end` menor que `start` cruza a meia-noite e vira par (a segunda metade
  * cai no dia seguinte; domingo vira segunda). `end` 0 ("à meia-noite") é 24:00 do mesmo dia: bloco único, sem par (RN-01).
- * Início = fim não é aceito (nem 0 h nem 24 h). Os dias saem ordenados e sem repetição.
+ * Início = fim não é aceito (nem 0 h nem 24 h). Os dias de `first` saem ordenados e sem repetição; `second.days[i]` é sempre `(first.days[i] + 1) % 7` (pareamento
+ * posicional, sem reordenar; domingo 6 -> segunda 0).
  */
 export function splitOvernight(days: readonly number[], start: number, end: number): Result<OvernightSplit, OvernightError> {
   if (days.length === 0) return { ok: false, error: 'NO_DAYS' };
@@ -30,7 +31,7 @@ export function splitOvernight(days: readonly number[], start: number, end: numb
   if (rawEnd === start) return { ok: false, error: 'ZERO_LENGTH' };
   const sorted = [...new Set(days as readonly DayOfWeek[])].sort((a, b) => a - b);
   if (rawEnd > start) return { ok: true, value: { kind: 'single', block: { days: sorted, start, end: rawEnd } } };
-  const next = sorted.map((d) => ((d + 1) % 7) as DayOfWeek).sort((a, b) => a - b);
+  const next = sorted.map((d) => ((d + 1) % 7) as DayOfWeek);
   return {
     ok: true,
     value: {
