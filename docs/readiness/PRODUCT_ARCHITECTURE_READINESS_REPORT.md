@@ -1,8 +1,8 @@
 # Product & Architecture Readiness Report — RotinaFácil
 
-> Gerado por `readiness-gate.mjs` em 2026-12-21T01:37:16Z. Não edite à mão: rode a avaliação de novo.
+> Gerado por `readiness-gate.mjs` em 2026-12-21T01:41:29Z. Não edite à mão: rode a avaliação de novo.
 
-**Resultado:** APROVADO TECNICAMENTE — aguardando aprovação humana · **Score:** 100% (mínimo 90%) · **Estágio:** readiness
+**Resultado:** APROVADO (técnica e humana) · **Score:** 100% (mínimo 90%) · **Estágio:** planning
 
 **Plataformas:** web
 
@@ -28,7 +28,7 @@
 | Todas as áreas ao menos "Definido" (regras, MVP, arquitetura, banco, APIs, segurança, infraestrutura) | OK | ok |
 | Nenhuma área bloqueada | OK | ok |
 | Nenhum bloqueador crítico (score alto não supera risco grave) | OK | ok |
-| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 63 decisão(ões), 16 pendente(s) de confirmação |
+| Decisões tomadas sem a pessoa listadas para a aprovação (USER_DECISIONS.md) | OK | 63 decisão(ões), 0 pendente(s) de confirmação |
 
 ## Evidências
 
@@ -93,8 +93,8 @@ Nenhuma.
 
 ## Aprovação humana
 
-Ainda não aprovado por uma pessoa.
+Aprovado por **João** em 2026-12-21T01:41:28Z (escopo: produto e arquitetura; score na aprovação: 100%).
 
 ## Recomendação
 
-O gate passou tecnicamente. Apresente este relatório e peça a aprovação explícita de produto e arquitetura.
+Gate aprovado. Próximo passo: `/saas-plan` para o planejamento de execução.
