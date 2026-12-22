@@ -89,7 +89,8 @@ test('E-03: cadastrar por texto, montar, ver a grade, o motivo e "Não coube"', 
 
   // reproduzível: montar de novo grava as mesmas sessões; recarregar mantém grade e selo
   const first = await savedWeeks(page);
-  await button(page, 'Montar semana').click();
+  await button(page, 'Opções da semana').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Montar semana', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Semana montada.' })).toBeVisible();
   expect(await savedWeeks(page)).toEqual(first);
   expect(first).toMatchObject([{ weekStart: '2026-12-21', seed: 0, adjustments: 0, fixedCopy: expect.any(Array) }]);
@@ -138,6 +139,8 @@ test('tudo coube, semana seguinte monta, semana passada não; "Não coube" sem m
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('14–20 dezembro');
   await expect(button(page, 'Montar semana')).toHaveCount(0);
   await button(page, 'Próxima semana').click();
+  // a vizinha sai da semana mostrada: esperar a troca antes do toque seguinte
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('21–27 dezembro');
   await button(page, 'Próxima semana').click();
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('28 dezembro 2026 – 3 janeiro 2027');
   await button(page, 'Montar semana').click();
@@ -165,7 +168,9 @@ for (const width of [360, 320]) {
     expect(await bottom('.week-build')).toBeLessThanOrEqual((await top('.nav')) + 0.5);
     await build.click();
     await expect(sessions(page)).toHaveCount(3);
-    await expect(build).toBeInViewport({ ratio: 1 });
+    // montada, a ação principal da barra passa a ser aceitar; as demais ficam em "Opções"
+    await expect(button(page, 'Aceitar semana')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Opções da semana')).toBeInViewport({ ratio: 1 });
     expect(await noHorizontalScroll(page)).toBe(true);
     await page.screenshot({ path: `test-results/shots/t039-07-fixo-${width}.png` });
 

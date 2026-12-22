@@ -962,6 +962,38 @@ html:has(.week-build) {
   margin: 0;
 }
 
+.week-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.week-actions > .primary,
+.week-actions > .btn:only-child {
+  flex: 1;
+}
+
+.week-accepted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.sheet-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-options .btn {
+  width: 100%;
+  margin: 0;
+}
+
 .not-fit {
   display: flex;
   flex-direction: column;

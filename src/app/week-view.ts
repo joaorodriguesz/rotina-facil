@@ -2,7 +2,7 @@
 // (fixos da semana, menos as supressões, e as sessões da semana gravada); a geometria é da UI.
 import type { DataError } from '../domain/model/data-error';
 import { describeReason } from '../domain/proposal/explain';
-import type { Activity, FixedCopy, Id, RoutineType, Session, Suppression } from '../domain/model/types';
+import type { Activity, FixedCopy, Id, RoutineType, Session, Suppression, Week } from '../domain/model/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { addDays, diffDays, type DateStr, type DayOfWeek } from '../domain/time/calendar';
@@ -60,6 +60,8 @@ export interface WeekView {
   readonly types: readonly RoutineType[];
   /** Semana passada: só leitura (RN-65). */
   readonly frozen: boolean;
+  /** Semana aceita (RN-26): o valor congelado e os ajustes feitos depois (informativo, RN-28). `null` = não aceita. */
+  readonly acceptance: { readonly adjustments: number; readonly after: number } | null;
   /** Semana não passada e com atividades cadastradas. */
   readonly canBuild: boolean;
   /** Atividades que não couberam (selo "N não couberam"). */
@@ -163,6 +165,12 @@ export function freeMinutes(
   });
 }
 
+function acceptanceOf(record: Week | null): WeekView['acceptance'] {
+  if (record === null || record.adjustmentsAtAcceptance === null) return null;
+  const adjustments = record.adjustmentsAtAcceptance;
+  return { adjustments, after: Math.max(0, record.adjustments - adjustments) };
+}
+
 /** A semana que contém `date` (`null` = hoje). Semana gravada mantém o início dela (D-66). */
 export async function loadWeekView(
   date: DateStr | null,
@@ -215,11 +223,12 @@ export async function loadWeekView(
     free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd),
     types,
     frozen: week.frozen,
+    acceptance: acceptanceOf(week.record),
     canBuild: !week.frozen && activities.value.length > 0,
     ...weekSummary(db.value, week, context, activities.value),
   });
 }
 
 /** Data de referência da semana vizinha: a véspera do primeiro dia ou o dia seguinte ao último. */
-export const neighborDate = (view: WeekView, direction: -1 | 1): DateStr | null =>
-  addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction);
+export const neighborDate = (view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null =>
+  from === null ? addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction) : addDays(from, 7 * direction);
