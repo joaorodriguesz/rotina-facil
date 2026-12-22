@@ -12,8 +12,8 @@ import { Editor } from './ItemFields';
 const TOUCHES: Record<string, readonly DraftError[]> = {
   title: ['title-empty', 'title-too-long', 'title-chars'],
   days: ['days-empty'],
-  start: ['end-not-after-start'],
-  end: ['end-not-after-start'],
+  start: ['start-grid', 'end-not-after-start'],
+  end: ['end-grid', 'end-not-after-start'],
   minutes: ['minutes-range'],
 };
 
@@ -133,7 +133,7 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     <div class="flow">
       {back}
       {!editing && (
-        <fieldset class="question">
+        <fieldset class="question" aria-describedby="kind-help">
           <legend>{t('form.kind')}</legend>
           <div class="choices">
             <label class="chip">
@@ -145,6 +145,9 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
               <span>{t('review.manualActivity')}</span>
             </label>
           </div>
+          <p class="hint" id="kind-help">
+            {t('form.kindHelp')}
+          </p>
         </fieldset>
       )}
       <fieldset class="fields" disabled={busy}>
@@ -183,6 +186,15 @@ export function NewItemScreen() {
   return (
     <Screen title={t('form.newTitle')}>
       <ItemForm key="new" editing={null} />
+    </Screen>
+  );
+}
+
+/** "+ Adicionar" (D-81): o mesmo formulário de item novo, direto, com o título do destino. */
+export function AddItemScreen() {
+  return (
+    <Screen title={t('add.title')}>
+      <ItemForm key="add" editing={null} />
     </Screen>
   );
 }

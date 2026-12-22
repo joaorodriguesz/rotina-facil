@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 export function BottomNav({ route }: { route: Route }) {
   // a lista e o formulário de itens pertencem a "Adicionar"; os tipos, a "Mais"
   const parent: Partial<Record<Route, Route>> = {
+    texto: 'adicionar',
     itens: 'adicionar',
     novo: 'adicionar',
     editar: 'adicionar',

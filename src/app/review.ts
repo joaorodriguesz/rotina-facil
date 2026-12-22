@@ -263,7 +263,9 @@ export type DraftError =
   | 'title-chars'
   | 'days-empty'
   | 'start-empty'
+  | 'start-grid'
   | 'end-empty'
+  | 'end-grid'
   | 'end-not-after-start'
   | 'minutes-empty'
   | 'minutes-range'
@@ -285,6 +287,9 @@ export function draftErrors(draft: Draft): readonly DraftError[] {
     if (draft.days.length === 0) errors.push('days-empty');
     if (start === null) errors.push('start-empty');
     if (end === null) errors.push('end-empty');
+    // RN-02: o seletor de hora deixa digitar fora da grade; aqui é recusado, sem arredondar
+    if (start !== null && start % 15 !== 0) errors.push('start-grid');
+    if (end !== null && end % 15 !== 0) errors.push('end-grid');
     if (start !== null && end !== null && end <= start && !crossesMidnight(start, end)) errors.push('end-not-after-start');
   } else {
     const { minutes } = draft;

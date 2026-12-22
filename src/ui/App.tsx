@@ -5,7 +5,7 @@ import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
-import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
+import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
@@ -16,7 +16,9 @@ import { WeekScreen } from './screens/WeekScreen';
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
   semana: { title: 'week.title', view: WeekScreen },
   dia: { title: 'day.title', view: DayScreen },
-  adicionar: { title: 'add.title', view: AddScreen },
+  adicionar: { title: 'add.title', view: AddItemScreen },
+  // rota não anunciada (D-81): a entrada por texto fica guardada, sem link nem botão que leve a ela
+  texto: { title: 'add.title', view: AddScreen },
   tarefas: { title: 'tasks.title', view: TasksScreen },
   mais: { title: 'more.title', view: MoreScreen },
   itens: { title: 'items.title', view: ItemsScreen },

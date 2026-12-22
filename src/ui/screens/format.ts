@@ -33,3 +33,18 @@ export function hoursLabel(total: number): string {
 export function clockLabel(minutes: number): string {
   return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 }
+
+/** Valor de `<input type="time">`. 24:00 não existe no seletor: aparece como 00:00. */
+export function timeValue(minutes: number | null): string {
+  if (minutes === null) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
+}
+
+/** Minutos desde 00:00; vazio ou incompleto é `null`. Como fim, 00:00 vale 24:00 (RF-06). */
+export function timeMinutes(value: string, edge: 'start' | 'end'): number | null {
+  const match = /^(\d{2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  return edge === 'end' && minutes === 0 ? 1440 : minutes;
+}
