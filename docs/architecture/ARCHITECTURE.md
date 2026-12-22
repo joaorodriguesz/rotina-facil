@@ -141,7 +141,7 @@ Corpus: `tests/fixtures/interpreter-corpus.pt-BR.json` (60 ou mais frases, D-26)
 
 Determinismo garantido por: só inteiros; ordenações com desempate total (ID); nenhum `Math.random`, `Date` nem iteração de coleção sem ordem; embaralhar a ordem de entrada não muda a saída (teste). **Testes que citam o texto das RN** (além do ID): (i) dois dias empatados em distância ao dia-alvo e com cargas diferentes escolhem o mais cedo, não o menos carregado; (ii) semente s escolhe o índice `s mod m` na ordem de início, com m candidatos de horários diferentes no mesmo dia.
 
-**Custo (M6):** por tentativa, no máximo 40 atividades × 7 sessões × 7 dias × 64 inícios ≈ 125 mil candidatos (conta conferida). "Propor de novo" repete até 10 tentativas (RN-27): **até ~1,25 milhão de candidatos** no pior caso. **Hipótese** de caber em 1 s (NFR-02, não bloqueante): não medido; medir com fixture de máximo; se falhar, mover para Web Worker (viável: função pura) ou podar candidatos (como (b) fixa o dia, basta o melhor início por dia-alvo; mesma saída, menos custo, a provar por teste de equivalência).
+**Custo (M6):** por tentativa, no máximo 40 atividades × 7 sessões × 7 dias × 64 inícios ≈ 125 mil candidatos (conta conferida). "Propor de novo" repete até 10 tentativas (RN-27): **até ~1,25 milhão de candidatos** no pior caso. **Hipótese** de caber em 1 s (NFR-02, não bloqueante). Medido em T-028 nesta máquina de desenvolvimento, Edge com CPU limitada a 4x e 6x (**não** no aparelho de referência): `propose` e "propor de novo" abaixo de 1 s (pior 485 ms); `explainProposal` com sugestões acima (até 8,2 s); ver `docs/quality/PROPOSAL_PERFORMANCE.md` e ADR-0005 (proposto). Saída prevista se falhar: mover para Web Worker (viável: função pura) ou podar candidatos (como (b) fixa o dia, basta o melhor início por dia-alvo; mesma saída, menos custo, a provar por teste de equivalência).
 
 ## 8. Armazenamento, esquema e migração
 
@@ -424,7 +424,7 @@ Ver `docs/architecture/adr/`. Principais trade-offs: (a) sem backend = sem sincr
 | R6 | Plano da conta, Actions ou permissões diferentes | Não publica | Verificar no primeiro uso; fallback local (D-07) |
 | R7 | Interpretador não cobre as frases reais (H3) | Produto frustrante | Corpus + frases reais fora do Git; interface trocável; "Não entendi" + cadastro manual |
 | R8 | Guloso deixa "Não coube" algo que caberia | Proposta pior que a possível | Limitação aceita (RN-21(5)) |
-| R9 | Desempenho em aparelho de entrada (não medido); até ~1,25 milhão de candidatos | Lentidão | Núcleo puro movível a Web Worker; poda; metas não bloqueantes |
+| R9 | Desempenho em aparelho de entrada (não medido; só CPU limitada por software em T-028, `docs/quality/PROPOSAL_PERFORMANCE.md`); até ~1,25 milhão de candidatos | Lentidão | Núcleo puro movível a Web Worker; poda; metas não bloqueantes |
 | R10 | Cadeia de suprimentos npm e Actions | Código malicioso, licença | Lista mínima e "sim" (D-42); lockfile; `npm ci --ignore-scripts`; audit; Dependabot; ações por SHA; permissões mínimas |
 | R11 | Playwright WebKit difere do Safari iPhone | Falso conforto | Aparelho real |
 | R12 | Web Locks e demais APIs podem faltar em algum alvo | Duas abas gravando | Alternativa `BroadcastChannel`; teste nos alvos |
