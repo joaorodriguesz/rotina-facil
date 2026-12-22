@@ -37,6 +37,26 @@ function stored(page: Page): Promise<Stored> {
   });
 }
 
+/** `kv/usage` gravado, ou null. */
+const usage = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const get = db.transaction('kv').objectStore('kv').get('usage');
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result ?? null);
+          };
+        };
+      }),
+  );
+const counted = (page: Page, total: number, understood: number) =>
+  expect.poll(() => usage(page)).toEqual({ phrasesTotal: total, phrasesUnderstood: understood });
+
 const expectEmpty = async (page: Page) => {
   for (const [name, records] of Object.entries(await stored(page))) expect(records, name).toEqual([]);
 };
@@ -241,4 +261,58 @@ test('sair e voltar durante uma gravação lenta não duplica', async ({ page })
   await page.evaluate(() => (window as unknown as { release: () => void }).release());
   await expect(page.getByRole('status')).toHaveText('1 item salvo.');
   expect((await stored(page))['activities']).toHaveLength(1);
+});
+
+test('RF-23 e RN-35c: confirmar conta uma vez; editar e descartar contam como não entendida, sem rede', async ({ page }) => {
+  await field(page).fill('academia 1h 3 vezes por semana');
+  await submit(page).click();
+  // ir e voltar da revisão não conta nada
+  await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
+  await button(page, 'Voltar ao texto').click();
+  await submit(page).click();
+  await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
+  expect(await usage(page)).toBeNull();
+  await button(page, 'Confirmar 1 item').dblclick();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  await counted(page, 1, 1);
+
+  await button(page, 'Adicionar mais').click();
+  await field(page).fill('ler 30 min 2 vezes por semana');
+  await submit(page).click();
+  await button(page, 'Editar ler').click();
+  await card(page, 'ler').getByLabel('Vezes por semana').selectOption('3');
+  await button(page, 'Confirmar 1 item').click();
+  await counted(page, 2, 1);
+
+  await button(page, 'Adicionar mais').click();
+  await field(page).fill('algo sem sentido nenhum');
+  await submit(page).click();
+  // dois cliques no mesmo botão (um dblclick real cairia, no 2º toque, num exemplo da tela seguinte)
+  await button(page, 'Descartar tudo').evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await expect(field(page)).toHaveValue('');
+  await counted(page, 3, 1);
+});
+
+test('contador com defeito não impede a confirmação', async ({ page }) => {
+  await field(page).fill('academia 1h 3 vezes por semana');
+  await submit(page).click();
+  await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put({ phrasesTotal: 'x' }, 'usage');
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  expect((await stored(page))['activities']).toHaveLength(1);
+  expect(await usage(page)).toEqual({ phrasesTotal: 'x' });
 });
