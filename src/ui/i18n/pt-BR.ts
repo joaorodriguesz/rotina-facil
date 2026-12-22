@@ -194,7 +194,7 @@ export const ptBR = {
   'review.limit.activities': 'Passa do limite de 40 atividades. Nada foi gravado: descarte alguns itens.',
   'saved.one': '1 item salvo.',
   'saved.many': '{count} itens salvos.',
-  'saved.hint': 'As visões da semana e do dia ainda não estão disponíveis.',
+  'saved.hint': 'Abra a Semana para ver seus horários e toque em Montar semana para encaixar as atividades.',
   'saved.more': 'Adicionar mais',
   'time.value': '{time} ({period})',
   'time.dawn': 'madrugada',

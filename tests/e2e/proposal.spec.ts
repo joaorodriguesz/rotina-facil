@@ -37,6 +37,8 @@ async function register(page: Page, text: string, items: number) {
   await button(page, 'Entender').click();
   await button(page, items === 1 ? 'Confirmar 1 item' : `Confirmar ${items} itens`).click();
   await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByText('Abra a Semana para ver seus horários e toque em Montar semana para encaixar as atividades.')).toBeVisible();
+  await expect(page.getByText('ainda não estão disponíveis')).toHaveCount(0);
   await nav(page, 'Semana').click();
 }
 
