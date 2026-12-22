@@ -7,6 +7,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- T-035: cadastro e edição manual por formulário (tela 12) e lista "Meus itens" (RF-06, RF-16 "todas"), a partir de "Adicionar" e "Mais". Mesmos campos e validação da revisão, com erro por campo; sobreposição avisa sem bloquear; remover pede confirmação; limites 60/40 com mensagem. Casos de uso de editar e remover com inverso; remover atividade tira as sessões das semanas não passadas na mesma transação e é bloqueado se uma semana passada a usa. Sem dependência nova.
+
+### Corrigido
+- T-035: fixo que vira a noite com domingo e outro dia (ex.: sex e dom, ou todos os dias) era recusado na gravação, porque os dias da 2ª metade ficavam fora de ordem; também pela revisão.
+
+### Adicionado (tarefas anteriores)
 - T-034: marcador local automático "entendida / não entendida" (RF-23 parte 1, RN-35c, D-36). Os dois contadores de `kv/usage` sobem uma vez por entrada, ao confirmar a revisão ou em "Descartar tudo"; nenhum texto é guardado, nada sai do aparelho e falha do contador não impede a confirmação.
 - T-033: tela de revisão e "Não entendi" (RF-05, RF-06). Cartões editáveis com tipo, trecho de origem e avisos; descartar; cadastro manual mínimo de fixo ou atividade; nada é gravado antes de "Confirmar", que usa o caso de uso atômico da T-024. O texto é relido com o contexto gravado; sem tipo reconhecido, "Outros" como deduzido. E2E E-01 e E-02 com a rede cortada, conferindo o IndexedDB. Sem dependência nova.
 - T-032 (correções da revisão): a pergunta que nasce de uma resposta continua visível e trocável; duplo toque em "Continuar" não navega; nome só com caracteres invisíveis é recusado; só itens contam no limite de 50; o ponto final também separa itens (D-79, pendente; interpretador 0.4.0), exceto quando o trecho seguinte só complementa o anterior (dias, horas, duração, frequência, janela, prioridade) ou após abreviação com ordinal ("Profª.").
