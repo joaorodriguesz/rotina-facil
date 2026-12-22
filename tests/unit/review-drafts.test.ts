@@ -2,7 +2,8 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  blankDraft, buildReview, cleanTitle, confirmDrafts, draftErrors, editDraft, loadReviewContext, overlapWarnings, toReviewedItem,
+  blankDraft, buildReview, cleanTitle, confirmDrafts, draftErrors, editDraft, loadReviewContext, needsAcceptance, overlapWarnings,
+  splitMismatch, toReviewedItem,
   type Draft, type Review, type ReviewContext,
 } from '../../src/app/review';
 import { openDb, runTransaction, type DataDb } from '../../src/persistence/db';
@@ -60,7 +61,23 @@ describe('montagem dos cartões', () => {
 
   it('total semanal com divisão desigual é avisado (RN-14a)', async () => {
     const r = await review('estudar 105 min por semana');
-    expect(r.drafts[0]!.notes).toContainEqual({ field: 'minutes', code: 'split', parts: [60, 45] });
+    expect(r.drafts[0]!.notes).toContainEqual({ field: 'minutes', code: 'split', parts: [60, 45], requested: 105 });
+  });
+
+  it('RN-14a: total diferente do pedido exige aceite; valor exato dispensa e mudar pede de novo (D-80)', async () => {
+    const d = (await review('estudar 105 min por semana')).drafts[0]!;
+    expect(splitMismatch(d)).toEqual({ requested: 105, sessions: 2, minutes: 60, total: 120 });
+    expect(needsAcceptance(d)).toBe(true);
+    const accepted = editDraft(d, { splitAccepted: true });
+    expect(needsAcceptance(accepted)).toBe(false);
+    expect(needsAcceptance(editDraft(accepted, { minutes: 75 }))).toBe(true);
+    const exact = editDraft(accepted, { sessions: 1, minutes: 105 });
+    expect([splitMismatch(exact), needsAcceptance(exact)]).toEqual([null, false]);
+  });
+
+  it('RN-14a: o pedido mostrado é o que a pessoa disse, antes da grade', async () => {
+    const d = (await review('estudar 100 min por semana')).drafts[0]!;
+    expect(splitMismatch(d)).toMatchObject({ requested: 100, total: 120 });
   });
 
   it('usa as respostas às perguntas', async () => {
@@ -95,6 +112,15 @@ describe('validação', () => {
       title: 'Ler', window: { start: 1080, end: 1320 }, windowStrict: true,
     });
     expect(toReviewedItem(editDraft(d, { title: 'Ler', strict: true }))).toMatchObject({ window: null, windowStrict: false });
+  });
+
+  it('nome só com caracteres invisíveis é recusado', async () => {
+    const { types } = await context();
+    const d = editDraft(blankDraft(0, 'activity', '', types), { minutes: 30, sessions: 1 });
+    for (const title of ['\u200B', '\u3164', '\u200B\u3164', '\u200D', '\u2060', '\u00AD', '\u2800', '\u115F \uFFA0']) {
+      expect(draftErrors(editDraft(d, { title })), JSON.stringify(title)).toEqual(['title-empty']);
+    }
+    expect(draftErrors(editDraft(d, { title: 'a\u200B' }))).toEqual([]);
   });
 
   it('RN-05a: avisa fixo sobreposto e duplicado, entre rascunhos e contra o gravado', async () => {

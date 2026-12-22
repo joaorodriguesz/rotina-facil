@@ -8,6 +8,7 @@ import {
   editDraft,
   PERIODS,
   PRIORITIES,
+  splitMismatch,
   type Draft,
   type DraftNote,
   type DraftPatch,
@@ -63,7 +64,7 @@ function summary(draft: Draft): string {
   ].join(', ');
 }
 
-function noteText(note: DraftNote, draft: Draft, typeName: string): string {
+function noteText(note: DraftNote, draft: Draft, typeName: string): string | null {
   switch (note.code) {
     case 'rounded':
       return note.field === 'minutes'
@@ -75,11 +76,16 @@ function noteText(note: DraftNote, draft: Draft, typeName: string): string {
       return t('review.note.type', { type: typeName });
     case 'default-priority':
       return t('review.note.priority');
-    default:
-      return t('review.note.split', {
-        parts: note.parts.map(durationLabel).join(' + '),
-        minutes: durationLabel(draft.kind === 'activity' ? (draft.minutes ?? 0) : 0),
+    default: {
+      const found = splitMismatch(draft);
+      if (!found) return null;
+      return t(found.sessions === 1 ? 'review.note.splitOne' : 'review.note.splitMany', {
+        requested: durationLabel(found.requested),
+        sessions: found.sessions,
+        minutes: durationLabel(found.minutes),
+        total: durationLabel(found.total),
       });
+    }
   }
 }
 
@@ -195,6 +201,7 @@ export function DraftCard({ draft, types, warning, disabled, onChange, onDiscard
   const typeName = type?.name ?? '';
   const name = cleanTitle(draft.title) || t('review.noName');
   const errors = draftErrors(draft);
+  const mismatch = splitMismatch(draft);
   const warn = (message: string) => (
     <p class="warn">
       <Icon icon={faTriangleExclamation} />
@@ -216,9 +223,21 @@ export function DraftCard({ draft, types, warning, disabled, onChange, onDiscard
         </div>
       </div>
       <p>{summary(draft)}</p>
-      {draft.notes.map((note) => (
-        <div key={`${note.field}-${note.code}`}>{warn(noteText(note, draft, typeName))}</div>
-      ))}
+      {draft.notes.map((note) => {
+        const message = noteText(note, draft, typeName);
+        return message === null ? null : <div key={`${note.field}-${note.code}`}>{warn(message)}</div>;
+      })}
+      {mismatch && draft.kind === 'activity' && (
+        <label class="chip">
+          <input
+            type="checkbox"
+            checked={draft.splitAccepted}
+            disabled={disabled}
+            onChange={(e) => onChange(editDraft(draft, { splitAccepted: e.currentTarget.checked }))}
+          />
+          <span>{t('review.acceptSplit', { total: durationLabel(mismatch.total) })}</span>
+        </label>
+      )}
       {warning && warn(t(warning === 'duplicate' ? 'review.warn.duplicate' : 'review.warn.conflict'))}
       {errors.map((code) => (
         <p class="error" key={code}>

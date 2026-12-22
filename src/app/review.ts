@@ -11,6 +11,7 @@ import { splitOvernight } from '../domain/rules/overnight';
 import { buildInitialTypes, INITIAL_TYPE_COUNT } from '../domain/rules/routine-types';
 import { textProblem } from '../domain/text';
 import { createRulesInterpreter } from '../interpreter';
+import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
 import { openDb, type DataDb } from '../persistence/db';
@@ -44,7 +45,7 @@ export type DraftNote =
   | { readonly field: 'start' | 'end'; readonly code: 'deduced'; readonly value: number }
   | { readonly field: 'type'; readonly code: 'type-deduced' }
   | { readonly field: 'priority'; readonly code: 'default-priority' }
-  | { readonly field: 'minutes'; readonly code: 'split'; readonly parts: readonly number[] };
+  | { readonly field: 'minutes'; readonly code: 'split'; readonly parts: readonly number[]; readonly requested: number };
 
 interface DraftBase {
   readonly key: number;
@@ -69,6 +70,8 @@ export type ActivityDraft = DraftBase & {
   readonly priority: Priority;
   readonly period: Period | null;
   readonly strict: boolean;
+  /** A pessoa marcou que aceita gravar um total diferente do pedido (D-80). Volta a falso se mudar duração ou vezes. */
+  readonly splitAccepted: boolean;
 };
 
 export type Draft = FixedDraft | ActivityDraft;
@@ -184,7 +187,10 @@ function draftFrom(item: Exclude<ParsedItem, { kind: 'task' }>, key: number, exc
     notes.push({ field: 'minutes', code: 'rounded', from: split.adjustedFrom, to: split.value.reduce((a, b) => a + b, 0) });
   }
   // o cadastro guarda uma duração só: divisão desigual (60 + 45) precisa ser dita à pessoa (RN-14)
-  if (split && new Set(split.value).size > 1) notes.push({ field: 'minutes', code: 'split', parts: split.value });
+  if (split && new Set(split.value).size > 1) {
+    const requested = split.adjustedFrom ?? split.value.reduce((a, b) => a + b, 0);
+    notes.push({ field: 'minutes', code: 'split', parts: split.value, requested });
+  }
   if (priority?.note === 'default-priority') notes.push({ field: 'priority', code: 'default-priority' });
   const period = window && window.value.period !== 'madrugada' ? window.value.period : null;
   return {
@@ -196,6 +202,7 @@ function draftFrom(item: Exclude<ParsedItem, { kind: 'task' }>, key: number, exc
     priority: priority?.value ?? 'media',
     period,
     strict: period !== null && window?.value.strict === true,
+    splitAccepted: false,
   };
 }
 
@@ -204,18 +211,41 @@ export function blankDraft(key: number, kind: Draft['kind'], excerpt: string, ty
   const base = { key, excerpt, title: '', typeId: defaultType(types), notes: [] };
   return kind === 'fixed'
     ? { ...base, kind, days: [], start: null, end: null }
-    : { ...base, kind, sessions: null, minutes: null, priority: 'media', period: null, strict: false };
+    : { ...base, kind, sessions: null, minutes: null, priority: 'media', period: null, strict: false, splitAccepted: false };
 }
 
 export type DraftPatch = Partial<Omit<FixedDraft, 'key' | 'kind' | 'notes' | 'excerpt'>> &
   Partial<Omit<ActivityDraft, 'key' | 'kind' | 'notes' | 'excerpt'>>;
 
-/** Aplica a edição e tira os avisos dos campos que a pessoa mudou. */
+/** Aplica a edição e tira os avisos dos campos que a pessoa mudou (o da divisão fica: ele se recalcula). */
 export function editDraft(draft: Draft, patch: DraftPatch): Draft {
   const changed = new Set(Object.keys(patch).map((k) => (k === 'typeId' ? 'type' : k)));
-  const notes = draft.notes.filter((n) => !changed.has(n.field));
-  return { ...draft, ...patch, notes } as Draft;
+  const notes = draft.notes.filter((n) => n.code === 'split' || !changed.has(n.field));
+  const reaccept = changed.has('minutes') || changed.has('sessions') ? { splitAccepted: false } : {};
+  return { ...draft, ...patch, ...reaccept, notes } as Draft;
 }
+
+export interface SplitMismatch {
+  readonly requested: number;
+  readonly sessions: number;
+  readonly minutes: number;
+  readonly total: number;
+}
+
+/** Total que será gravado quando ele difere do total T da divisão (RN-14); null quando bate ou não há divisão desigual. */
+export function splitMismatch(draft: Draft): SplitMismatch | null {
+  if (draft.kind !== 'activity' || draft.sessions === null || draft.minutes === null) return null;
+  const { sessions, minutes } = draft;
+  for (const note of draft.notes) {
+    if (note.code !== 'split') continue;
+    const total = sessions * minutes;
+    return total === note.parts.reduce((a, b) => a + b, 0) ? null : { requested: note.requested, sessions, minutes, total };
+  }
+  return null;
+}
+
+export const needsAcceptance = (draft: Draft): boolean =>
+  draft.kind === 'activity' && !draft.splitAccepted && splitMismatch(draft) !== null;
 
 export const cleanTitle = (title: string): string => title.replace(/\s+/g, ' ').normalize('NFC').trim();
 
@@ -239,7 +269,7 @@ export function crossesMidnight(start: number, end: number): boolean {
 export function draftErrors(draft: Draft): readonly DraftError[] {
   const errors: DraftError[] = [];
   const title = cleanTitle(draft.title);
-  if (title === '') errors.push('title-empty');
+  if (!hasVisibleChar(title)) errors.push('title-empty');
   else if (codePointLength(title) > LIMITS.itemTitleMax) errors.push('title-too-long');
   else if (textProblem(title, 1, LIMITS.itemTitleMax) !== null) errors.push('title-chars');
   if (draft.kind === 'fixed') {
