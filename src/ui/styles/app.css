@@ -99,6 +99,8 @@ main {
 
 .nav {
   position: sticky;
+  /* acima do botão fixo da Semana: o círculo de Adicionar passa da borda */
+  z-index: 2;
   bottom: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -814,7 +816,7 @@ main.week-main {
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 1px);
   display: flex;
   flex-direction: column;
-  padding: 8px 16px;
+  padding: 8px 16px 14px;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
