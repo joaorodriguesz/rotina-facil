@@ -14,6 +14,7 @@ export { confirmReview, restoreItems, ReviewUseCaseError } from './review-use-ca
 export type { ItemsState, ReviewDeps, ReviewedItem } from './review-use-cases';
 export {
   addSessionUseCase,
+  assessSessionPlacement,
   changeDurationUseCase,
   emptyWeekPlan,
   moveSessionUseCase,
@@ -23,7 +24,7 @@ export {
   setSessionLocked,
   WeekUseCaseError,
 } from './week-use-cases';
-export type { WeekDeps, WeekErrorCode, WeekPlan } from './week-use-cases';
+export type { ManualOptions, PlacementTarget, StepResult, WeekDeps, WeekErrorCode, WeekPlan } from './week-use-cases';
 export { buildWeekUseCase } from './week-use-cases';
 export {
   acceptWeek,
