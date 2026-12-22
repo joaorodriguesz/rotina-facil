@@ -2,13 +2,13 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  blankDraft, buildReview, cleanTitle, confirmDrafts, confirmEntry, discardEntry, phraseUnderstood, draftErrors, editDraft, loadReviewContext, needsAcceptance, overlapWarnings,
+  blankDraft, buildReview, cleanTitle, confirmDrafts, confirmEntry, discardEntry, phraseUnderstood, draftErrors, editDraft, loadReviewContext, needsAcceptance, overlapWarnings, refreshReview,
   splitMismatch, toReviewedItem,
   type Draft, type Review, type ReviewContext,
 } from '../../src/app/review';
 import { EMPTY_ENTRY, getEntry, setEntry } from '../../src/app/entry';
 import { openDb, runTransaction, type DataDb } from '../../src/persistence/db';
-import { createFixed, getUsage, loadItemsState, loadTypesState, seedInitialTypes, updateType } from '../../src/persistence/repositories';
+import { createFixed, getUsage, loadItemsState, loadTypesState, removeType, seedInitialTypes, updateType } from '../../src/persistence/repositories';
 import { createFakeClock } from '../../src/platform/clock';
 import { T0 } from './data-fixtures';
 
@@ -151,6 +151,35 @@ describe('confirmar', () => {
     const out = await confirmDrafts(db, r.context, r.drafts, clock);
     expect(out.ok === false && [out.error.code, out.error.store]).toEqual(['LIMIT_REACHED', 'activities']);
     expect(await count('activities')).toBe(0);
+  });
+});
+
+describe('tipos mudam com a revisão aberta (T-036)', () => {
+  it('tipo removido vai para "Outros" como deduzido, mantendo as edições; "Confirmar" não grava sem a pessoa ver', async () => {
+    const read = await review('academia 1h 3 vezes por semana');
+    const edited = { ...read, drafts: [editDraft(read.drafts[0]!, { sessions: 2, typeId: 3 })] };
+    await must(seedInitialTypes(db, T0));
+    await must(removeType(db, 3, undefined, T0));
+    const fresh = refreshReview(edited, await context());
+    expect(fresh.typeRemoved).toBe(true);
+    expect(fresh.review.drafts[0]).toMatchObject({ typeId: 5, sessions: 2 });
+    expect(fresh.review.drafts[0]!.notes).toContainEqual({ field: 'type', code: 'type-deduced' });
+
+    setEntry({ ...EMPTY_ENTRY, step: 'review', review: edited });
+    expect(await confirmEntry(db, edited, 0, clock)).toEqual({ ok: false, error: { code: 'NOT_FOUND', store: 'types' } });
+    expect(await count('activities')).toBe(0);
+    expect(getEntry().review!.drafts[0]!.typeId).toBe(5);
+    expect(await confirmEntry(db, getEntry().review!, 0, clock)).toEqual({ ok: true, value: 1 });
+    setEntry(EMPTY_ENTRY);
+  });
+
+  it('primeiro uso: renomear o tipo e dar o nome antigo a outro não troca o tipo do rascunho', async () => {
+    const read = await review('academia 1h 3 vezes por semana');
+    await must(seedInitialTypes(db, T0));
+    await must(updateType(db, 3, { name: 'Esporte' }, T0));
+    await must(updateType(db, 4, { name: 'Treino' }, T0));
+    expect(await confirmEntry(db, read, 0, clock)).toEqual({ ok: true, value: 1 });
+    expect((await must(loadItemsState(db))).activities[0]!.typeId).toBe(3);
   });
 });
 

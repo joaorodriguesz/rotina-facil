@@ -198,6 +198,7 @@ test('RF-06: fixo manual com erro por campo, noturno em dois blocos e repetido s
   await expect(page.locator('#app b')).toHaveCount(0);
   await expectAccessible(page);
   await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
   expect((await stored(page))['fixed']).toMatchObject([
     { days: [4], start: 1320, end: 1440 },
     { days: [5], start: 0, end: 360 },
@@ -315,4 +316,62 @@ test('contador com defeito não impede a confirmação', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('1 item salvo.');
   expect((await stored(page))['activities']).toHaveLength(1);
   expect(await usage(page)).toEqual({ phrasesTotal: 'x' });
+});
+
+const go = async (page: Page, hash: string, title: string) => {
+  await page.evaluate((h) => (location.hash = h), hash);
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+};
+
+test('T-036: remover o tipo usado com a revisão aberta manda o item a "Outros", mantém as edições e confirma', async ({ page }) => {
+  await field(page).fill('academia 1h 3 vezes por semana');
+  await submit(page).click();
+  await button(page, 'Editar academia').click();
+  await card(page, 'academia').getByLabel('Vezes por semana').selectOption('2');
+
+  await go(page, '#/tipos', 'Tipos');
+  await page.getByRole('link').filter({ has: page.getByText('Treino', { exact: true }) }).click();
+  await button(page, 'Remover tipo').click();
+  await button(page, 'Sim, remover').click();
+  await expect(page.getByRole('status')).toHaveText('Tipo removido.');
+
+  await go(page, '#/adicionar', 'Revisar');
+  const item = card(page, 'academia');
+  await expect(item).toContainText('Outros · atividade');
+  await expect(item).toContainText('Tipo deduzido: Outros. Confira.');
+  await expect(item).toContainText('2 x por semana');
+  await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  expect((await stored(page))['activities']).toMatchObject([{ typeId: 5, sessions: 2 }]);
+});
+
+test('T-036: tipo removido por fora com a revisão na tela: "Confirmar" avisa, ajusta e grava na segunda vez', async ({ page }) => {
+  await go(page, '#/tipos', 'Tipos');
+  await expect(page.getByRole('listitem')).toHaveCount(5);
+  await go(page, '#/adicionar', 'Adicionar');
+  await field(page).fill('academia 1h 3 vezes por semana');
+  await submit(page).click();
+  await expect(card(page, 'academia')).toContainText('Treino · atividade');
+  // como outra aba faria
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('types', 'readwrite');
+          tx.objectStore('types').delete(3);
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('alert')).toContainText('Um tipo foi removido.');
+  await expect(card(page, 'academia')).toContainText('Tipo deduzido: Outros. Confira.');
+  expect((await stored(page))['activities']).toEqual([]);
+  await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  expect((await stored(page))['activities']).toMatchObject([{ typeId: 5 }]);
 });

@@ -172,7 +172,7 @@ describe('editar tipo (RN-41, RN-12a)', () => {
 });
 
 describe('remover tipo (RN-42a, D-49)', () => {
-  it('RN-42a: em uso, reatribui fixos e atividades ao destino, tira o lembrete do removido e o inverso restaura o estado exato', async () => {
+  it('RN-42: em uso, reatribui fixos e atividades ao destino, tira o lembrete do removido e o inverso restaura o estado exato', async () => {
     await addItems(3);
     await addItems(1);
     await must(setReminder(db, { typeId: 3, enabled: false, intervalMin: 45 }));
@@ -271,7 +271,7 @@ describe('remover tipo (RN-42a, D-49)', () => {
     expect((failure as TypeUseCaseError).error.code).toBe('DESTINATION_REQUIRED');
   });
 
-  it('RN-42a: "Outros" não é removido; destino inexistente ou igual ao removido é recusado', async () => {
+  it('RN-42: "Outros" não é removido; destino inexistente ou igual ao removido é recusado', async () => {
     const before = await must(loadTypesState(db));
     const codes: string[] = [];
     for (const uc of [removeTypeUseCase(deps, 5, 1), removeTypeUseCase(deps, 3, 3), removeTypeUseCase(deps, 3, 99), removeTypeUseCase(deps, 99, 1)]) {
