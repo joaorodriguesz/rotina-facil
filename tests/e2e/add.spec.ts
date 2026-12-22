@@ -104,7 +104,7 @@ test('cria um fixo e uma atividade por "Adicionar" e monta a semana, sem rede', 
   await check(page, 't093-semana');
 });
 
-test('"Cancelar" volta à tela anterior; aberto direto, vai à Semana; "Meus itens" segue no item novo', async ({ page }) => {
+test('"Cancelar" volta à tela anterior; aberto direto, vai ao Início; "Meus itens" segue no item novo', async ({ page }) => {
   await settle(page);
   await link(page, 'Dia').click();
   await settle(page);
@@ -114,14 +114,14 @@ test('"Cancelar" volta à tela anterior; aberto direto, vai à Semana; "Meus ite
   await link(page, 'Cancelar').click();
   await expect(heading(page)).toHaveText('Dia');
 
-  // sem tela anterior no app: a reserva é a Semana
+  // sem tela anterior no app: a reserva é o Início
   await page.context().setOffline(false);
   await page.goto('about:blank');
   await page.goto('/#/adicionar');
   await page.waitForLoadState('networkidle');
   requests.length = 0;
   await link(page, 'Cancelar').click();
-  await expect(heading(page)).toHaveText('Semana');
+  await expect(heading(page)).toHaveText('Início');
 
   await settle(page);
   await link(page, 'Mais').click();
