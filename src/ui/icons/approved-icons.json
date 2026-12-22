@@ -96,6 +96,12 @@
       "license": "CC BY 4.0"
     },
     {
+      "name": "house",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/house.svg",
+      "license": "CC BY 4.0"
+    },
+    {
       "name": "list-check",
       "style": "solid",
       "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/list-check.svg",
