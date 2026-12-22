@@ -130,7 +130,7 @@ test('semana vazia: estado honesto, hoje destacado, atalho para Adicionar e sem 
   await expect(page.locator('.slot')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /montar/i })).toHaveCount(0);
   await checkGrid(page, 't037-07-vazia');
-  await page.locator('main a.btn').click();
+  await link(page, 'Adicionar compromissos').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Adicionar');
 });
 
@@ -155,7 +155,7 @@ test('fixos, par noturno e detalhes ao toque', async ({ page }) => {
   await expectAccessible(page);
   await page.screenshot({ path: 'test-results/shots/t037-07-detalhes.png' });
   await dialog.getByRole('button', { name: 'Fechar' }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('dialog')).toHaveCount(0);
   await block(page, 'plantão, Seg 21, 00:00 a 06:00, fixo').click();
   await expect(dialog).toContainText('Vira a noite: começou às 22:00 do dia anterior.');
 });
@@ -172,7 +172,7 @@ test('teclado: setas, bloco por Enter, foco na ação segura, Esc devolve o foco
   await page.keyboard.press('Enter');
   await expect(button(page, 'Fechar')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('dialog')).toHaveCount(0); // desmontado, não só fechado
   await expect(first).toBeFocused();
   // o mesmo bloco abre de novo
   await page.keyboard.press('Enter');

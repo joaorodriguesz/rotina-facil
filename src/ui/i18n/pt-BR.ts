@@ -22,7 +22,7 @@ export const ptBR = {
   'week.today': '{day} {date}, hoje',
   'week.empty': 'Sua semana está livre',
   'week.emptyHint': 'Adicione seus compromissos para vê-los aqui.',
-  'week.addLink': 'Adicionar',
+  'week.addLink': 'Adicionar compromissos',
   'week.unscheduled': 'Suas atividades ainda não têm horário: montar a semana ainda não está disponível.',
   'week.blockLabel': '{title}, {day}, {start} a {end}, {kind}',
   'week.groupLabel': '{count} itens: {items}',
