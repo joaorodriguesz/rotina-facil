@@ -1,11 +1,12 @@
 // Entrada por texto (T-032; RF-01, RN-30, RN-34, RN-73): o texto vai ao interpretador LOCAL e o resultado fica só em
-// memória, para a revisão (T-033). Nada é gravado, lido do banco ou enviado pela rede.
+// memória, para a revisão (T-033, `review.ts`). Este módulo não grava, não lê o banco e não usa a rede.
 import { LIMITS, codePointLength } from '../domain/limits';
 import { DEFAULT_SETTINGS } from '../domain/model/settings';
 import { applyAnswers, createRulesInterpreter, segmentsOf } from '../interpreter';
 export { FIXED_DURATION_MAX } from '../interpreter';
 import type { InterpretInput, InterpretResult, Interpreter, Question, Span } from '../interpreter/types';
 import { systemClock, type Clock } from '../platform/clock';
+import type { Review } from './review';
 
 export const INPUT_TEXT_MAX = LIMITS.inputTextMax;
 export const ITEMS_MAX = LIMITS.itemsPerInterpretation;
@@ -24,9 +25,8 @@ export type Interpreted =
   | { readonly ok: false; readonly problem: InputProblem };
 
 /**
- * Acima de 50 itens nada segue (nunca descartar em silêncio, RN-73). O contexto ainda não vem do banco: sem tipos (o
- * item sai sem `typeId`) e com os padrões de RN-06/RN-08. A revisão (T-033) pode reinterpretar o mesmo texto e
- * respostas com o contexto gravado.
+ * Acima de 50 itens nada segue (nunca descartar em silêncio, RN-73). Esta primeira leitura serve às perguntas e não usa o
+ * banco (sem tipos; padrões de RN-06/RN-08); a revisão relê o texto e as respostas com o contexto gravado (`review.ts`).
  */
 export async function interpretEntry(
   text: string,
@@ -88,10 +88,13 @@ export interface EntryState {
   /** Resultado SEM respostas; as respostas ficam à parte para poderem mudar. */
   readonly base: InterpretResult | null;
   readonly answers: Answers;
-  readonly step: 'input' | 'questions' | 'done';
+  readonly step: 'input' | 'questions' | 'review' | 'saved';
+  /** Rascunhos da revisão (T-033): só em memória, nada gravado. */
+  readonly review: Review | null;
+  readonly savedCount: number;
 }
 
-const EMPTY_ENTRY: EntryState = { text: '', base: null, answers: {}, step: 'input' };
+export const EMPTY_ENTRY: EntryState = { text: '', base: null, answers: {}, step: 'input', review: null, savedCount: 0 };
 
 let entry: EntryState = EMPTY_ENTRY;
 
