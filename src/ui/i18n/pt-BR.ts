@@ -176,6 +176,8 @@ export const ptBR = {
   'day.addHere': 'Adicionar aqui',
   'day.blockTime': '{start} a {end}',
   'day.now': 'agora {time}',
+  'day.continues': 'continua até {time}',
+  'day.continued': 'começou às {time}',
   'day.past': 'Semana passada: só para consulta.',
   'day.long.0': 'Segunda',
   'day.long.1': 'Terça',

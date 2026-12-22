@@ -87,6 +87,8 @@ function Rows({ view, entries, minute, onOpen, onAdd }: RowsProps) {
               t('day.blockTime', { start: clockLabel(block.start), end: clockLabel(block.end) }),
               t(block.kind === 'fixed' ? 'week.kind.fixed' : 'week.kind.session'),
               ...block.marks.map((m) => t(`week.mark.${m}`)),
+              ...(block.continues ? [t('day.continues', { time: clockLabel(block.continues.until) })] : []),
+              ...(block.continued ? [t('day.continued', { time: clockLabel(block.continued.from) })] : []),
             ].join(' · ')}
           </span>
         </span>
@@ -164,6 +166,8 @@ export function DayScreen() {
   }, [date]);
   // relê também quando o dia vira
   useEffect(() => load(), [load, now.date]);
+  // virou a semana com a folha aberta: ela falava da semana anterior
+  useEffect(() => setSheet(null), [view?.days[0]?.date]);
 
   const move = () => {
     setProblem(null);
