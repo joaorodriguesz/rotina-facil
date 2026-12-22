@@ -141,6 +141,7 @@ test('E-03: montar, ver o que não coube, ajustar, travar, propor de novo e acei
   await expect(status(page, 'Desfeito.')).toBeVisible();
   expect(await week(page)).toMatchObject({ accepted: null, adjustmentsAtAcceptance: null });
   await button(page, 'Aceitar semana').click();
+  await expect(status(page, 'Semana aceita.')).toBeVisible();
 
   // depois de aceita ainda dá para ajustar; o valor congelado não muda
   await page.waitForTimeout(600); // o bloco pode estar no ponto de "Aceitar semana", que acabou de sumir
@@ -208,6 +209,21 @@ test('montar pelo teclado leva o foco ao título, e um segundo Enter não aceita
   await page.keyboard.press('Enter');
   await expect(button(page, 'Aceitar semana')).toBeEnabled();
   expect(await week(page)).toMatchObject({ accepted: null });
+});
+
+test('aceitar, desfazer e aceitar de novo: o toque em "Desfazer" encerra a guarda do toque duplo', async ({ page }) => {
+  await enter(page, 'trabalho de segunda a sexta, 9h às 18h; academia 1h, 1 vez por semana, só à noite', 2);
+  // relógio da guarda parado: os três toques caem dentro dos 500 ms em qualquer máquina
+  await page.evaluate(() => {
+    const at = performance.now();
+    performance.now = () => at;
+  });
+  await button(page, 'Aceitar semana').click();
+  await expect(status(page, 'Semana aceita.')).toBeVisible();
+  await button(page, 'Desfazer').click();
+  await expect(status(page, 'Desfeito.')).toBeVisible();
+  await button(page, 'Aceitar semana').click();
+  await expect(status(page, 'Semana aceita.')).toBeVisible();
 });
 
 test('dois toques seguidos em "Próxima semana" avançam duas', async ({ page }) => {

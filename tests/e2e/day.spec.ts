@@ -133,7 +133,8 @@ test('E-04: "Adicionar aqui" abre o formulário preenchido e volta ao mesmo dia'
   // voltar sem salvar também volta ao dia; o formulário aberto por outro caminho vem em branco
   await gap(page, '19:00', '22:00').click();
   await expect(page).toHaveURL(/#\/novo$/);
-  await page.getByRole('link', { name: 'Dia', exact: true }).click();
+  // pelo `main`: a tela do Dia ainda pode estar na frente, e o "Dia" da barra inferior some no formulário
+  await page.getByRole('main').getByRole('link', { name: 'Dia', exact: true }).click();
   await expect(heading(page)).toHaveText('Quarta, 23 dezembro');
   await page.goto('/#/novo');
   await expect(select(page, 'Início')).toHaveValue('');

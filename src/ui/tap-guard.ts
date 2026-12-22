@@ -1,6 +1,6 @@
 // Guarda contra o toque duplo que "atravessa" uma troca de tela (T-042, T-043). Quando algo aparece ou some sob o dedo
 // (folha, rota, botões), o segundo toque no MESMO ponto é ignorado por um instante. Só vale para ponteiro (`detail > 0`):
-// Enter, Espaço e a ativação por leitor de tela chegam com `detail` 0 e passam. Tocar em outro ponto também passa.
+// Enter, Espaço e a ativação por leitor de tela chegam com `detail` 0 e passam. Tocar em outro ponto também passa e encerra a guarda.
 import { useLayoutEffect } from 'preact/hooks';
 
 const GUARD_MS = 500;
@@ -33,7 +33,11 @@ function filter(event: MouseEvent): void {
     // `mousedown` também: sem isso o segundo toque ainda focaria um campo ou abriria uma lista
     event.preventDefault();
     event.stopImmediatePropagation();
-  } else if (event.type === 'click') last = { x: event.clientX, y: event.clientY, at: now };
+  } else if (event.type === 'click') {
+    // um toque aceito em outro lugar encerra a guarda: o próximo no ponto antigo já não é repetição (Desfazer, Aceitar)
+    guard = null;
+    last = { x: event.clientX, y: event.clientY, at: now };
+  }
 }
 
 /** Um ouvinte só, na captura: vale para o app inteiro, sem tratar botão por botão. */
