@@ -1,0 +1,53 @@
+# Teste de viabilidade do Pages (F0-V; T-012 prepara, T-013 executa). SÓ MANUAL.
+# Publica apenas f0v/ (página sem dados), não o app. Sem `npm ci`: o build usa só o Node.
+# Remover este arquivo depois do F0-V. Roteiro: docs/infrastructure/F0V_PAGES_RUNBOOK.md
+name: Pages F0-V (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Construir e verificar a página mínima
+        run: node scripts/build.mjs --f0v
+
+      # actions/upload-pages-artifact v5.0.1 (commit conferido em 2026-12-22 no repositório oficial)
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: dist-f0v
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # actions/deploy-pages v5.0.1 (commit conferido em 2026-12-22 no repositório oficial)
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

@@ -10,6 +10,7 @@ CLAUDE.local.md
 # Build e dependências
 node_modules/
 dist/
+dist-f0v/
 target/
 build/
 .angular/
