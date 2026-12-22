@@ -3,6 +3,8 @@ import { BottomNav } from './components/BottomNav';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { AddScreen } from './screens/AddScreen';
+import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
+import { ItemsScreen } from './screens/ItemsScreen';
 import { DayScreen, MoreScreen, TasksScreen, WeekScreen } from './screens/skeletons';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
@@ -11,6 +13,9 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   adicionar: { title: 'add.title', view: AddScreen },
   tarefas: { title: 'tasks.title', view: TasksScreen },
   mais: { title: 'more.title', view: MoreScreen },
+  itens: { title: 'items.title', view: ItemsScreen },
+  novo: { title: 'form.newTitle', view: NewItemScreen },
+  editar: { title: 'form.editTitle', view: EditItemScreen },
 };
 
 export function App() {

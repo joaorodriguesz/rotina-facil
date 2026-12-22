@@ -1,0 +1,185 @@
+// Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
+// Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
+import { useEffect, useState } from 'preact/hooks';
+import { getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, type ItemRef, type Items } from '../../app/items';
+import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
+import { Icon } from '../components/Icon';
+import { Screen } from '../components/Screen';
+import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
+import { t, type MessageKey } from '../i18n/pt-BR';
+import { Editor } from './ItemFields';
+
+const TOUCHES: Record<string, readonly DraftError[]> = {
+  title: ['title-empty', 'title-too-long', 'title-chars'],
+  days: ['days-empty'],
+  start: ['end-not-after-start'],
+  end: ['end-not-after-start'],
+  minutes: ['minutes-range'],
+};
+
+function failureKey(code: string, store: string | undefined): MessageKey {
+  if (code === 'STORAGE_FULL') return 'review.full';
+  if (code === 'LIMIT_REACHED' && store === 'fixed') return 'form.limit.fixed';
+  if (code === 'LIMIT_REACHED' && store === 'activities') return 'form.limit.activities';
+  return 'review.failed';
+}
+
+function Problem({ id }: { id: MessageKey }) {
+  return (
+    <p class="error" role="alert">
+      <Icon icon={faTriangleExclamation} />
+      <span>{t(id)}</span>
+    </p>
+  );
+}
+
+const toList = () => {
+  window.location.hash = '#/itens';
+};
+
+function ItemForm({ editing }: { editing: ItemRef | null }) {
+  const [items, setItems] = useState<Items | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [touched, setTouched] = useState<ReadonlySet<DraftError>>(new Set());
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<MessageKey | null>(null);
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const db = await appDb();
+      const loaded = db.ok ? await loadItems(db.value) : db;
+      if (!alive) return;
+      if (!loaded.ok) return setFailure('review.loadFailed');
+      setItems(loaded.value);
+      if (!editing) return setDraft(blankDraft(0, 'fixed', '', loaded.value.context.types));
+      const list: readonly Draft[] = editing.kind === 'fixed' ? loaded.value.fixed : loaded.value.activities;
+      const found = list.find((d) => d.key === editing.id);
+      if (found) setDraft(found);
+      else toList();
+    };
+    load().catch(() => alive && setFailure('review.loadFailed'));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const back = (
+    <a class="btn quiet back" href="#/itens">
+      <Icon icon={faArrowLeft} />
+      <span>{t('items.title')}</span>
+    </a>
+  );
+  if (!items || !draft) {
+    return (
+      <div class="flow">
+        {back}
+        {failure ? <Problem id={failure} /> : <p class="hint">{t('items.loading')}</p>}
+      </div>
+    );
+  }
+
+  const errors = draftErrors(draft);
+  const shown = errors.filter((code) => submitted || touched.has(code));
+  const warning = errors.length === 0 ? overlapWarnings([draft], otherFixed(items.context, editing)).get(draft.key) : undefined;
+
+  const change = (next: Draft) => {
+    setDraft(next);
+    setFailure(null);
+    setAllowDuplicate(false);
+  };
+  const patch = (values: DraftPatch) => {
+    setTouched(new Set([...touched, ...Object.keys(values).flatMap((field) => TOUCHES[field] ?? [])]));
+    change(editDraft(draft, values));
+  };
+  const kind = (next: Draft['kind']) => {
+    setSubmitted(false);
+    setTouched(new Set());
+    change({ ...blankDraft(0, next, '', items.context.types), title: draft.title, typeId: draft.typeId });
+  };
+
+  const save = async () => {
+    if (errors.length > 0) return setSubmitted(true);
+    setBusy(true);
+    setFailure(null);
+    try {
+      const saved = await saveItem(items, editing, draft);
+      if (saved.ok) {
+        setSavedNotice();
+        return toList();
+      }
+      setFailure(failureKey(saved.error.code, saved.error.store));
+    } catch {
+      setFailure('review.failed');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div class="flow">
+      {back}
+      {!editing && (
+        <fieldset class="question">
+          <legend>{t('form.kind')}</legend>
+          <div class="choices">
+            <label class="chip">
+              <input type="radio" name="kind" checked={draft.kind === 'fixed'} disabled={busy} onChange={() => kind('fixed')} />
+              <span>{t('review.manualFixed')}</span>
+            </label>
+            <label class="chip">
+              <input type="radio" name="kind" checked={draft.kind === 'activity'} disabled={busy} onChange={() => kind('activity')} />
+              <span>{t('review.manualActivity')}</span>
+            </label>
+          </div>
+        </fieldset>
+      )}
+      <fieldset class="fields" disabled={busy}>
+        <Editor draft={draft} types={items.context.types} onPatch={patch} errors={shown} />
+      </fieldset>
+      {warning === 'conflict' && (
+        <p class="warn" role="status">
+          <Icon icon={faTriangleExclamation} />
+          <span>{t('form.conflict')}</span>
+        </p>
+      )}
+      {warning === 'duplicate' && (
+        <>
+          <Problem id="review.warn.duplicate" />
+          <label class="chip">
+            <input type="checkbox" checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.currentTarget.checked)} />
+            <span>{t('review.allowDuplicate')}</span>
+          </label>
+        </>
+      )}
+      {failure && <Problem id={failure} />}
+      {shown.length > 0 && <p class="hint">{t('form.fix')}</p>}
+      <button
+        type="button"
+        class="btn primary"
+        disabled={busy || shown.length > 0 || (warning === 'duplicate' && !allowDuplicate)}
+        onClick={() => void save()}
+      >
+        {busy ? t('review.saving') : t('form.save')}
+      </button>
+    </div>
+  );
+}
+
+export function NewItemScreen() {
+  return (
+    <Screen title={t('form.newTitle')}>
+      <ItemForm key="new" editing={null} />
+    </Screen>
+  );
+}
+
+export function EditItemScreen() {
+  const target = getEditTarget();
+  // recarregar a página perde a escolha: volta à lista
+  useEffect(() => {
+    if (!target) toList();
+  }, []);
+  return <Screen title={t('form.editTitle')}>{target && <ItemForm key={target.id} editing={target} />}</Screen>;
+}
