@@ -37,7 +37,12 @@ function Now({ day, minute }: { day: HomeDay; minute: number }) {
       <dd>
         {day.current.length === 0
           ? t('home.nothingNow')
-          : day.current.map((b) => <span key={b.key}>{t('home.until', { title: titleOf(b), time: clockLabel(b.end) })}</span>)}
+          : day.current.map((b) => (
+              // o que vira a noite termina amanhã: mostra o fim real, não o corte em 24:00
+              <span key={b.key}>
+                {t(b.continues ? 'home.untilTomorrow' : 'home.until', { title: titleOf(b), time: clockLabel(b.continues?.until ?? b.end) })}
+              </span>
+            ))}
       </dd>
       <dt>{t('home.next')}</dt>
       <dd>
