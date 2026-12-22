@@ -21,3 +21,8 @@ export function durationLabel(total: number): string {
   if (hours === 0) return t('duration.minutes', { minutes });
   return minutes === 0 ? t('duration.hours', { hours }) : t('duration.both', { hours, minutes });
 }
+
+/** "09:00"; 1440 vira "24:00". */
+export function clockLabel(minutes: number): string {
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
