@@ -1,5 +1,9 @@
 import { render } from 'preact';
+import { isFramed } from './platform/framing';
 import { App } from './ui/App';
+import './ui/styles/app.css';
 
+// SEC-05: dentro de moldura, nada é montado.
 const root = document.getElementById('app');
-if (root) render(<App />, root);
+if (isFramed(window)) document.documentElement.dataset.framed = 'true';
+else if (root) render(<App />, root);
