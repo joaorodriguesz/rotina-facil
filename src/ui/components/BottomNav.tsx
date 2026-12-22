@@ -1,5 +1,5 @@
-// Barra inferior (D-33): quatro destinos e "Adicionar" no centro. Os `href` são literais (check-sinks).
-import { faBars, faCalendarDay, faCalendarWeek, faListCheck, faPlus } from '../icons/fa-solid';
+// Barra inferior (D-33): "Início" (D-83), os destinos e "Adicionar" em destaque. Os `href` são literais (check-sinks).
+import { faBars, faCalendarDay, faCalendarWeek, faHouse, faListCheck, faPlus } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
 import type { Route } from '../routes';
 import { Icon } from './Icon';
@@ -20,6 +20,10 @@ export function BottomNav({ route }: { route: Route }) {
   const current = (target: Route) => (shown === target ? 'page' : undefined);
   return (
     <nav class="nav" aria-label={t('nav.label')}>
+      <a href="#/inicio" aria-current={current('inicio')}>
+        <Icon icon={faHouse} />
+        <span>{t('nav.home')}</span>
+      </a>
       <a href="#/semana" aria-current={current('semana')}>
         <Icon icon={faCalendarWeek} />
         <span>{t('nav.week')}</span>

@@ -14,10 +14,8 @@ import { adjustError, type AdjustKind } from './AdjustForm';
 import { iconOf, markIcons, Sheet, titleOf, typeOf, type SheetState } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
 import { UndoNotice, type Notice } from './UndoNotice';
+import { useNow } from './useNow';
 import { PX_PER_HOUR } from './week-geometry';
-
-/** A hora atual anda de meio em meio minuto. */
-const TICK_MS = 30_000;
 
 /** Posição por propriedade de CSS posta via DOM: a CSP e o check:sinks não admitem atributo `style`. */
 const variable =
@@ -25,20 +23,6 @@ const variable =
   (el: HTMLElement | null): void => {
     el?.style.setProperty(name, value);
   };
-
-function useNow() {
-  const [now, setNow] = useState(() => localNow());
-  useEffect(() => {
-    const tick = () => setNow(localNow());
-    const timer = setInterval(tick, TICK_MS);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, []);
-  return now;
-}
 
 interface RowsProps {
   readonly view: WeekView;

@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { blockingViolations, expectAccessible } from './axe';
 
 const SCREENS = [
+  { hash: 'inicio', nav: 'Início' },
   { hash: 'semana', nav: 'Semana' },
   { hash: 'dia', nav: 'Dia' },
   { hash: 'adicionar', nav: 'Adicionar' },
@@ -58,8 +59,8 @@ for (const { hash, nav } of SCREENS) {
 test('barra inferior: ordem, navegação por toque, voltar do navegador e hash desconhecido', async ({ page }) => {
   await page.goto('/');
   const links = page.getByRole('navigation').getByRole('link');
-  await expect(links).toHaveText(['Semana', 'Dia', 'Adicionar', 'Tarefas', 'Mais']);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana');
+  await expect(links).toHaveText(['Início', 'Semana', 'Dia', 'Adicionar', 'Tarefas', 'Mais']);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
 
   for (const { hash, nav } of SCREENS) {
     await links.filter({ hasText: nav }).click();
@@ -73,10 +74,10 @@ test('barra inferior: ordem, navegação por toque, voltar do navegador e hash d
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarefas');
 
   await page.goto('/#/nao-existe');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
 });
 
-test('teclado: foco visível nos cinco destinos, na ordem visual, e Enter navega', async ({ page }) => {
+test('teclado: foco visível nos seis destinos, na ordem visual, e Enter navega', async ({ page }) => {
   await page.goto('/');
   for (const { nav } of SCREENS) {
     await page.keyboard.press('Tab');
