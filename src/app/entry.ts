@@ -1,0 +1,81 @@
+// Entrada por texto (T-032; RF-01, RN-30, RN-34, RN-73): o texto vai ao interpretador LOCAL e o resultado fica só em
+// memória, para a revisão (T-033). Nada é gravado, lido do banco ou enviado pela rede.
+import { LIMITS, codePointLength } from '../domain/limits';
+import { DEFAULT_SETTINGS } from '../domain/model/settings';
+import { applyAnswers, createRulesInterpreter } from '../interpreter';
+import type { InterpretInput, InterpretResult, Interpreter, Span } from '../interpreter/types';
+import { systemClock, type Clock } from '../platform/clock';
+
+export const INPUT_TEXT_MAX = LIMITS.inputTextMax;
+export const ITEMS_MAX = LIMITS.itemsPerInterpretation;
+
+export type InputProblem = 'empty' | 'too-long' | 'too-many-items';
+
+export const countCharacters = codePointLength;
+
+export function checkInputText(text: string): 'empty' | 'too-long' | null {
+  if (text.trim() === '') return 'empty';
+  return countCharacters(text) > INPUT_TEXT_MAX ? 'too-long' : null;
+}
+
+export type Interpreted =
+  | { readonly ok: true; readonly result: InterpretResult }
+  | { readonly ok: false; readonly problem: InputProblem };
+
+/**
+ * Acima de 50 itens nada segue (nunca descartar em silêncio, RN-73). O contexto ainda não vem do banco: sem tipos (o
+ * item sai sem `typeId`) e com os padrões de RN-06/RN-08. A revisão (T-033) pode reinterpretar o mesmo texto e
+ * respostas com o contexto gravado.
+ */
+export async function interpretEntry(
+  text: string,
+  clock: Clock = systemClock,
+  interpreter: Interpreter = createRulesInterpreter(),
+): Promise<Interpreted> {
+  const problem = checkInputText(text);
+  if (problem) return { ok: false, problem };
+  const result = await interpreter.interpret({
+    text,
+    context: {
+      today: clock.localNow().date,
+      weekStart: DEFAULT_SETTINGS.weekStartDay,
+      types: [],
+      activeDay: { start: DEFAULT_SETTINGS.activeStart, end: DEFAULT_SETTINGS.activeEnd },
+    },
+  });
+  if (result.unparsed.some((u) => u.reason === 'too-many-items')) return { ok: false, problem: 'too-many-items' };
+  return { ok: true, result };
+}
+
+export type Answers = NonNullable<InterpretInput['answers']>;
+
+export const answerEntry = (base: InterpretResult, answers: Answers): InterpretResult => applyAnswers(base, answers);
+
+/** Trecho de uma linha do texto em volta de `span`, truncado (SEC-14). Devolve texto puro. */
+export function excerptAt(text: string, span: Span, max = 80): string {
+  const before = text.slice(0, span[0]);
+  const from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('\n'), before.lastIndexOf('\r')) + 1;
+  const after = text.slice(span[0]).search(/[;\n\r]/);
+  const segment = text.slice(from, after < 0 ? text.length : span[0] + after).trim();
+  const points = [...segment];
+  return points.length > max ? `${points.slice(0, max).join('')}…` : segment;
+}
+
+/** Estado em memória da entrada: sobrevive à troca de tela, some ao recarregar. */
+export interface EntryState {
+  readonly text: string;
+  /** Resultado SEM respostas; as respostas ficam à parte para poderem mudar. */
+  readonly base: InterpretResult | null;
+  readonly answers: Answers;
+  readonly step: 'input' | 'questions' | 'done';
+}
+
+const EMPTY_ENTRY: EntryState = { text: '', base: null, answers: {}, step: 'input' };
+
+let entry: EntryState = EMPTY_ENTRY;
+
+export const getEntry = (): EntryState => entry;
+
+export function setEntry(next: EntryState): void {
+  entry = next;
+}

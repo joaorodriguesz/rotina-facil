@@ -1,6 +1,7 @@
 // Interpretador por regras, pt-BR. Local, sem rede, sem relógio, sem aleatório (RN-30).
 // T-021: compromissos FIXOS recorrentes (RF-03). T-022: ATIVIDADES a encaixar (RF-04); `isActivityPhrase` decide qual
 // leitor recebe a frase. Fora do vocabulário devolve "Não entendi" com o trecho (nunca um chute, RN-31, D-22, D-26).
+import { applyAnswers } from './apply-answers';
 import { exceedsInputLimit, INPUT_TEXT_MAX, normalize, spanOf } from './normalize';
 import { interpretActivitySegment, isActivityPhrase } from './read-activity';
 import { interpretFixedSegment } from './read-fixed';
@@ -61,7 +62,8 @@ export function createRulesInterpreter(): Interpreter {
         const text = input.text.slice(0, INPUT_TEXT_MAX);
         return Promise.resolve({ items: [], questions: [], unparsed: [{ span: [0, text.length], text, reason: 'text-too-long' }] });
       }
-      return Promise.resolve(interpretText(input));
+      const result = interpretText(input);
+      return Promise.resolve(input.answers ? applyAnswers(result, input.answers) : result);
     },
   };
 }
