@@ -139,6 +139,8 @@ test('tudo coube, semana seguinte monta, semana passada não; "Não coube" sem m
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('14–20 dezembro');
   await expect(button(page, 'Montar semana')).toHaveCount(0);
   await button(page, 'Próxima semana').click();
+  // a vizinha sai da semana mostrada: esperar a troca antes do toque seguinte
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('21–27 dezembro');
   await button(page, 'Próxima semana').click();
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('28 dezembro 2026 – 3 janeiro 2027');
   await button(page, 'Montar semana').click();
