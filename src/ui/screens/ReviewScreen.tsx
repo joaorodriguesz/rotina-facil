@@ -11,6 +11,7 @@ import {
   loadReviewContext,
   needsAcceptance,
   overlapWarnings,
+  refreshReview,
   type Draft,
   type NotUnderstood,
   type Review,
@@ -36,6 +37,7 @@ export interface ReviewScreenProps {
 
 function failureKey({ code, store }: SaveFailure): MessageKey {
   if (code === 'STORAGE_FULL') return 'review.full';
+  if (code === 'NOT_FOUND' && store === 'types') return 'review.typeRemoved';
   if (code === 'LIMIT_REACHED' && store === 'fixed') return 'review.limit.fixed';
   if (code === 'LIMIT_REACHED' && store === 'activities') return 'review.limit.activities';
   return 'review.failed';
@@ -98,6 +100,26 @@ export function ReviewScreen({ text, answers, questionsAsked, review, onReview, 
       alive = false;
     };
   }, [review === null, attempt]);
+
+  // ao voltar de outra tela, relê os tipos e itens gravados (a pessoa pode ter removido um tipo daqui)
+  const latest = useRef(review);
+  latest.current = review;
+  useEffect(() => {
+    if (!latest.current || busy) return;
+    let alive = true;
+    const reload = async () => {
+      const db = await appDb();
+      const context = db.ok ? await loadReviewContext(db.value) : db;
+      const current = latest.current;
+      if (!alive || !context.ok || !current) return;
+      if (JSON.stringify(context.value) !== JSON.stringify(current.context)) onReview(refreshReview(current, context.value).review);
+    };
+    // falhou: "Confirmar" relê de novo
+    reload().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const back = (
     <button type="button" class="btn quiet back" disabled={busy} onClick={onBack}>

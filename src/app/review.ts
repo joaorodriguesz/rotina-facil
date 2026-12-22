@@ -368,6 +368,22 @@ export async function confirmDrafts(
   return ok(items.length);
 }
 
+/**
+ * Os tipos podem mudar com a revisão aberta (T-036): troca o contexto pelo relido e manda para "Outros", como deduzido,
+ * o rascunho cujo tipo foi removido; as outras edições ficam. O ID vale mesmo sobre a prévia (os iniciais nascem com ele).
+ */
+export function refreshReview(review: Review, context: ReviewContext): { readonly review: Review; readonly typeRemoved: boolean } {
+  const known = new Set(context.types.map((t) => t.id));
+  let typeRemoved = false;
+  const drafts = review.drafts.map((draft): Draft => {
+    if (known.has(draft.typeId)) return draft;
+    typeRemoved = true;
+    const notes: readonly DraftNote[] = [{ field: 'type', code: 'type-deduced' }, ...draft.notes.filter((n) => n.field !== 'type')];
+    return { ...draft, typeId: defaultType(context.types), notes };
+  });
+  return { review: { ...review, context, drafts }, typeRemoved };
+}
+
 /** Valores do rascunho, sem os avisos e sem o aceite da divisão (aceitar não é editar). */
 const draftValues = (d: Draft): string => JSON.stringify({ ...d, title: cleanTitle(d.title), notes: null, splitAccepted: null });
 
@@ -392,14 +408,24 @@ async function markPhrase(open: typeof appDb, understood: boolean): Promise<void
   }
 }
 
-/** "Confirmar" com o marcador: conta só depois de gravar, sem esperar pelo contador. */
+/**
+ * "Confirmar" com o marcador: conta só depois de gravar, sem esperar pelo contador. Relê o contexto antes; se um tipo usado
+ * sumiu (outra aba), não grava: a revisão volta ajustada para a pessoa conferir e confirmar de novo.
+ */
 export async function confirmEntry(
   db: DataDb,
   review: Review,
   questionsAsked: number,
   clock: Clock = systemClock,
 ): Promise<Result<number, DataError>> {
-  const saved = await confirmDrafts(db, review.context, review.drafts, clock);
+  const context = await loadReviewContext(db);
+  if (!context.ok) return context;
+  const fresh = refreshReview(review, context.value);
+  if (fresh.typeRemoved) {
+    if (getEntry().step === 'review') setEntry({ ...getEntry(), review: fresh.review });
+    return err({ code: 'NOT_FOUND', store: 'types' });
+  }
+  const saved = await confirmDrafts(db, context.value, review.drafts, clock);
   if (saved.ok) void markPhrase(async () => ok(db), phraseUnderstood(review, questionsAsked));
   return saved;
 }

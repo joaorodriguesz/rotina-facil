@@ -123,6 +123,7 @@ export const ptBR = {
   'review.discardAll': 'Descartar tudo',
   'review.failed': 'Não consegui salvar. Nada foi gravado. Tente de novo.',
   'review.full': 'O aparelho está sem espaço. Nada foi gravado.',
+  'review.typeRemoved': 'Um tipo foi removido. Nada foi gravado. Confira os itens e confirme de novo.',
   'review.limit.fixed': 'Passa do limite de 60 compromissos fixos. Nada foi gravado: descarte alguns itens.',
   'review.limit.activities': 'Passa do limite de 40 atividades. Nada foi gravado: descarte alguns itens.',
   'saved.one': '1 item salvo.',
