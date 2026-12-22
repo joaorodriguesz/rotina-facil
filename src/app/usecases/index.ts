@@ -24,3 +24,16 @@ export {
   WeekUseCaseError,
 } from './week-use-cases';
 export type { WeekDeps, WeekErrorCode, WeekPlan } from './week-use-cases';
+export { buildWeekUseCase } from './week-use-cases';
+export {
+  acceptWeek,
+  addSavedSession,
+  buildSavedWeek,
+  changeSavedDuration,
+  loadWeek,
+  lockSavedSession,
+  moveSavedSession,
+  removeSavedSession,
+  reproposeSavedWeek,
+} from './saved-week-use-cases';
+export type { SavedWeekDeps, WeekState } from './saved-week-use-cases';

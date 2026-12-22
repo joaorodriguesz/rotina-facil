@@ -180,6 +180,8 @@ export interface Tx {
   /** `nextId` + `build(id)` + `put`: cria um registro com ID novo. */
   create<S extends CountedStore>(store: S, build: (id: Id) => StoreRecords[S]): Promise<Result<StoreRecords[S], DataError>>;
   counters(): Promise<Result<Counters, DataError>>;
+  /** Leva o contador a pelo menos `upTo` (IDs de sessão escolhidos pelo caso de uso antes de gravar a semana); nunca diminui. */
+  advanceCounter(counter: keyof Counters, upTo: Id): Promise<Result<void, DataError>>;
   /** `kv/settings` decodificado (T-018). Ausente = padrões (DEFAULT_SETTINGS); presente e inválido = `INCONSISTENT_RECORD`. */
   settings(): Promise<Result<Settings, DataError>>;
   /** Grava `kv/settings` depois de decodificar; `reminders[].typeId` precisa existir em `types` (I-02; inclua `types` nos stores da transação). */
@@ -309,6 +311,16 @@ function makeTx(tx: IDBTransaction): Tx {
     delete: (store, key) =>
       guard(async () => {
         await wrap(tx.objectStore(store).delete(key));
+        return ok(undefined);
+      }),
+
+    advanceCounter: (counter, upTo) =>
+      guard(async () => {
+        const counters = await readCounters();
+        if (!counters.ok) return counters;
+        if (upTo <= counters.value[counter]) return ok(undefined);
+        if (upTo > MAX_ID) return err({ code: 'LIMIT_REACHED', store: STORE.kv, details: { counter, max: MAX_ID } });
+        await wrap(tx.objectStore(STORE.kv).put({ counters: { ...counters.value, [counter]: upTo } }, KV_KEY.meta));
         return ok(undefined);
       }),
 

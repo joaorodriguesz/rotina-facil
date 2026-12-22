@@ -1,8 +1,9 @@
 // Repositório dos tipos de rotina (T-019; DATA_MODEL `types`, I-02, I-06, I-12, "Remover tipo"; RN-40..42, D-49).
 // Cada operação é UMA transação (I-01): lê o estado atual, aplica a regra pura de `domain/rules/routine-types.ts` e grava;
 // qualquer erro faz `abort` e nada muda. O relógio não é lido aqui: o carimbo `now` vem do caso de uso.
-// Pontos de extensão da remoção (README): cópias congeladas das semanas (T-029, D-49) e itens da subrotina com o limite de 30
-// do destino (T-050). Até lá, referências nesses stores recusam a remoção (`TYPE_REFERENCED`), nunca deixam referência solta (I-02).
+// A remoção reatribui também o `typeId` das cópias de fixo das semanas, inclusive passadas (T-029, D-49), sem mudar dias,
+// horários, sessões, contagens nem carimbos da semana. Ponto de extensão que falta (README): itens da subrotina com o limite
+// de 30 do destino (T-050); até lá, essa referência recusa a remoção (`TYPE_REFERENCED`), nunca deixa referência solta (I-02).
 import { buildInitialTypes, checkTypeRemoval, createRoutineType, INITIAL_TYPE_COUNT, reassignType, updateRoutineType } from '../../domain/rules/routine-types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { DataError } from '../../domain/model/data-error';
@@ -20,6 +21,13 @@ export interface TypesState {
   readonly activities: readonly Activity[];
   readonly tasks: readonly Task[];
   readonly reminders: readonly ReminderSetting[];
+}
+
+/** Cópia de fixo de uma semana que mudou de tipo, com o `typeId` que ela tinha (para o inverso, RF-17). */
+export interface WeekTypeRef {
+  readonly weekStart: string;
+  readonly fixedId: Id;
+  readonly typeId: Id;
 }
 
 const STORES = [STORE.types, STORE.fixed, STORE.activities, STORE.weeks, STORE.tasks, STORE.subroutineItems] as const;
@@ -115,27 +123,36 @@ export function updateType(db: DataDb, id: Id, patch: TypePatch, now: Timestamp)
   });
 }
 
-/** Algum registro dos stores que a remoção ainda não sabe reatribuir aponta para o tipo? (extensão: T-029, T-050; tarefas já são reatribuídas). */
+/** Algum registro dos stores que a remoção ainda não sabe reatribuir aponta para o tipo? (extensão: T-050). */
 async function unhandledReference(tx: Tx, typeId: Id): Promise<Result<string | null, DataError>> {
   const items = await tx.getAll(STORE.subroutineItems);
   if (!items.ok) return items;
-  if (items.value.some((i) => i.typeId === typeId)) return ok(STORE.subroutineItems);
-  const weeks = await tx.getAll(STORE.weeks);
-  if (!weeks.ok) return weeks;
-  if (weeks.value.some((w) => w.fixedCopy.some((c) => c.typeId === typeId))) return ok(STORE.weeks);
-  return ok(null);
+  return ok(items.value.some((i) => i.typeId === typeId) ? STORE.subroutineItems : null);
 }
 
 /**
  * Remove um tipo (RN-42, DATA_MODEL "Remover tipo"), tudo numa transação: "Outros" é protegido; em uso exige destino;
- * reatribui fixos, atividades e tarefas; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
+ * reatribui fixos, atividades, tarefas e cópias das semanas; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
+ * `replaced`, se informado, recebe as cópias alteradas com o `typeId` anterior (só vale se o resultado for `ok`).
  */
-export function removeType(db: DataDb, id: Id, destinationId: Id | undefined, now: Timestamp): Promise<Result<TypesState, DataError>> {
+export function removeType(
+  db: DataDb,
+  id: Id,
+  destinationId: Id | undefined,
+  now: Timestamp,
+  replaced?: WeekTypeRef[],
+): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
     const state = await readState(tx);
     if (!state.ok) return state;
     const { types, fixed, activities, tasks } = state.value;
-    const inUse = fixed.some((f) => f.typeId === id) || activities.some((a) => a.typeId === id) || tasks.some((t) => t.typeId === id);
+    const weeks = await tx.getAll(STORE.weeks);
+    if (!weeks.ok) return weeks;
+    const inUse =
+      fixed.some((f) => f.typeId === id) ||
+      activities.some((a) => a.typeId === id) ||
+      tasks.some((t) => t.typeId === id) ||
+      weeks.value.some((w) => w.fixedCopy.some((c) => c.typeId === id));
     const plan = checkTypeRemoval(types, id, destinationId, inUse);
     if (!plan.ok) return plan;
     const other = await unhandledReference(tx, id);
@@ -153,6 +170,14 @@ export function removeType(db: DataDb, id: Id, destinationId: Id | undefined, no
       }
       for (const item of reassignType(tasks, id, to, now).filter((t, i) => t !== tasks[i])) {
         const saved = await tx.put(STORE.tasks, item);
+        if (!saved.ok) return saved;
+      }
+      // D-49: só o rótulo de tipo da cópia muda; `updatedAt` e o resto da semana ficam como estão.
+      for (const week of weeks.value) {
+        const hits = week.fixedCopy.filter((c) => c.typeId === id);
+        if (hits.length === 0) continue;
+        replaced?.push(...hits.map((c) => ({ weekStart: week.weekStart, fixedId: c.id, typeId: id })));
+        const saved = await tx.put(STORE.weeks, { ...week, fixedCopy: week.fixedCopy.map((c) => (c.typeId === id ? { ...c, typeId: to } : c)) });
         if (!saved.ok) return saved;
       }
     }
@@ -173,9 +198,15 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 /**
  * Desfazer: leva os tipos, o `typeId` de fixos e atividades e os lembretes de volta ao `snapshot` (estado anterior ao passo),
  * registro a registro, com os mesmos carimbos. Não apaga fixo nem atividade e não devolve ID (contador só cresce, I-09).
- * Ordem: tipos do snapshot, fixos, atividades e tarefas, lembretes e, por fim, os tipos que não existiam no snapshot.
+ * Ordem: tipos do snapshot, fixos, atividades, tarefas, cópias das semanas (`weekRefs`), lembretes e, por fim, os tipos que não
+ * existiam no snapshot. `replaced`, se informado, recebe o que as cópias tinham antes (inverso do inverso).
  */
-export function restoreTypesState(db: DataDb, snapshot: TypesState): Promise<Result<TypesState, DataError>> {
+export function restoreTypesState(
+  db: DataDb,
+  snapshot: TypesState,
+  weekRefs: readonly WeekTypeRef[] = [],
+  replaced?: WeekTypeRef[],
+): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
     const current = await readState(tx);
     if (!current.ok) return current;
@@ -201,6 +232,20 @@ export function restoreTypesState(db: DataDb, snapshot: TypesState): Promise<Res
       const live = now.tasks.find((t) => t.id === item.id);
       if (live === undefined || same(item, live)) continue;
       const saved = await tx.put(STORE.tasks, item);
+      if (!saved.ok) return saved;
+    }
+    for (const weekStart of new Set(weekRefs.map((r) => r.weekStart))) {
+      const week = await tx.get(STORE.weeks, weekStart);
+      if (!week.ok) return week;
+      if (week.value === null) continue; // semana removida depois do passo: nada a restaurar
+      const wanted = new Map(weekRefs.filter((r) => r.weekStart === weekStart).map((r) => [r.fixedId, r.typeId]));
+      const fixedCopy = week.value.fixedCopy.map((c) => {
+        const typeId = wanted.get(c.id);
+        if (typeId === undefined || typeId === c.typeId) return c;
+        replaced?.push({ weekStart, fixedId: c.id, typeId: c.typeId });
+        return { ...c, typeId };
+      });
+      const saved = await tx.put(STORE.weeks, { ...week.value, fixedCopy });
       if (!saved.ok) return saved;
     }
     if (!same(snapshot.reminders, now.reminders)) {

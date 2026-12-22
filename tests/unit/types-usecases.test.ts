@@ -282,7 +282,7 @@ describe('remover tipo (RN-42a, D-49)', () => {
     expect(await must(loadTypesState(db))).toEqual(before);
   });
 
-  it('RN-42a: referência em subrotina ou cópia de semana (T-029, T-050) recusa a remoção e nada muda (I-02)', async () => {
+  it('RN-42a: referência em subrotina (T-050) recusa a remoção e nada muda; cópia de semana é reatribuída (T-029, D-49)', async () => {
     const before = await must(loadTypesState(db));
     await must(runTransaction(db, ['subroutine_items'], 'readwrite', (tx) => tx.create('subroutine_items', (id) => anItem({ id, typeId: 3 }))));
     expect(await removeType(db, 3, 5, T0 + 1)).toMatchObject({ ok: false, error: { code: 'TYPE_REFERENCED', store: 'subroutine_items' } });
@@ -294,12 +294,16 @@ describe('remover tipo (RN-42a, D-49)', () => {
         const s = await tx.nextId('session');
         if (!f.ok) return f;
         if (!s.ok) return s;
-        return tx.put('weeks', aWeek({ fixedCopy: [{ id: 1, title: 'Expediente', typeId: 3, days: [0], start: 540, end: 600, pairId: null }], sessions: [] }));
+        return tx.put('weeks', aWeek({ suppressed: [], fixedCopy: [{ id: 1, title: 'Expediente', typeId: 3, days: [0], start: 540, end: 600, pairId: null }], sessions: [] }));
       }),
     );
-    expect(await removeType(db, 3, 5, T0 + 1)).toMatchObject({ ok: false, error: { code: 'TYPE_REFERENCED', store: 'weeks' } });
+    // só a cópia da semana usa o tipo: conta como "em uso" (exige destino)
+    expect(await removeType(db, 3, undefined, T0 + 1)).toMatchObject({ ok: false, error: { code: 'DESTINATION_REQUIRED' } });
+    expect((await removeType(db, 3, 5, T0 + 1)).ok).toBe(true);
+    const week = await must(runTransaction(db, ['weeks'], 'readonly', (tx) => tx.get('weeks', '2026-12-21')));
+    expect(week!.fixedCopy.map((c) => c.typeId)).toEqual([5]);
     const state = await must(loadTypesState(db));
-    expect(state.types).toEqual(before.types);
+    expect(state.types).toEqual(before.types.filter((t) => t.id !== 3));
     expect(state.fixed.every((f) => f.typeId === 1)).toBe(true);
   });
 

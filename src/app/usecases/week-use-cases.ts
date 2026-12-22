@@ -1,6 +1,5 @@
-// Casos de uso da semana proposta (T-027; RF-10, RF-11, RN-25, RN-27, RN-28, D-25, RF-17). Sem tela e SEM persistência.
-// O estado é `WeekPlan`, em memória: a semana gravada (`weeks`) e o repositório de sessões vêm com T-029/T-030; até lá estes
-// casos de uso rodam sobre o estado da store e recebem o contexto (semana, fixos e atividades) por uma porta (`WeekDeps`).
+// Casos de uso da semana proposta (T-027; RF-10, RF-11, RN-25, RN-27, RN-28, D-25, RF-17). Sem tela. Regras puras sobre
+// `WeekPlan` e o contexto da porta `WeekDeps`; quem grava no banco é `saved-week-use-cases.ts` (T-029), que as reaproveita.
 // Contagem de ajustes (D-25, RN-28): mover, duração, remover e adicionar = 1; travar/destravar e propor de novo = 0.
 // Cada caso de uso tem `inverse` EXATO: restaurar o `before` inteiro (sessões, semente, contagem e não colocadas); o inverso
 // carrega `adjustDelta` oposto (`0 - delta`, nunca `-0`), então desfazer também devolve a contagem (RN-28, "desconta").
@@ -15,7 +14,10 @@ import {
   LIMITS,
   checkSessionPlacement,
   isOnGrid,
+  propose,
+  type Proposal,
   reproposeWeek,
+  type DataError,
   type DayOfWeek,
   type Id,
   type LockedSession,
@@ -55,16 +57,26 @@ export type WeekErrorCode =
   | 'NO_CHANGE'
   | 'LIMIT_REACHED'
   | 'INVALID_INPUT'
+  /** Semana passada: congelada, não se edita (RN-65). */
+  | 'WEEK_FROZEN'
+  /** A semana ainda não gravada foi carregada com outro início de semana (RF-21, D-66): recarregar. */
+  | 'STALE_WEEK'
+  /** "Propor de novo" numa semana que ainda não tem proposta nem gravação. */
+  | 'NO_PROPOSAL'
+  /** Erro da camada de dados; o detalhe (só códigos) está em `error`. */
+  | 'DATA_ERROR'
   /** Propor de novo não achou disposição diferente em 10 sementes: "esta é a única disposição possível" (RN-27). Nada muda. */
   | 'ONLY_ARRANGEMENT';
 
 /** Falha do caso de uso: só o código (sem dado pessoal). A store não muda o estado. */
 export class WeekUseCaseError extends Error {
   readonly code: WeekErrorCode;
-  constructor(code: WeekErrorCode) {
+  readonly error: DataError | undefined;
+  constructor(code: WeekErrorCode, error?: DataError) {
     super(code);
     this.name = 'WeekUseCaseError';
     this.code = code;
+    this.error = error;
   }
 }
 
@@ -235,6 +247,108 @@ function reasonOf(activity: ProposalActivity, outsideWindow: boolean): SessionRe
   return activity.windows.length === 0 ? 'sem_janela' : 'janela_atendida';
 }
 
+/** Sessão que já começou (RN-06: o passado de hoje não é recalculado nem apagado). Sem `notBefore`, nenhuma. */
+function started(week: ProposalInput['week'], s: Session): boolean {
+  const nb = week.notBefore;
+  if (nb === undefined) return false;
+  const start0 = week.weekStartDay ?? 0;
+  const pos = (d: number): number => (d - start0 + 7) % 7;
+  return pos(s.day) < pos(nb.day) || (s.day === nb.day && s.start < nb.minute);
+}
+
+/** O que a proposta deve respeitar: travadas, sessões já começadas e sobras além do pedido ficam; o resto é recalculado. */
+function pinSessions(state: WeekPlan, ctx: ProposalInput) {
+  const activities = new Map<number, ProposalActivity>(ctx.activities.map((a) => [a.id, a]));
+  const pinned = new Set<Id>();
+  const requested = new Map<number, number>(); // pedido da atividade + sobras fixadas, para a proposta não reduzir as demais
+  for (const [activityId, activity] of activities) {
+    const own = state.sessions.filter((s) => s.activityId === activityId).sort(byId);
+    const stays = (s: Session): boolean => s.locked || started(ctx.week, s);
+    const stayCount = own.filter(stays).length;
+    const free = Math.max(0, Math.min(activity.sessions, MAX_PER_ACTIVITY) - stayCount);
+    let movable = 0;
+    let surplus = 0;
+    for (const s of own) {
+      if (stays(s)) pinned.add(s.id);
+      else if (movable < free) movable += 1;
+      else {
+        pinned.add(s.id);
+        surplus += 1;
+      }
+    }
+    if (surplus > 0) {
+      if (activity.sessions + surplus > MAX_PER_ACTIVITY) fail('LIMIT_REACHED');
+      requested.set(activityId, activity.sessions + surplus);
+    }
+  }
+  if (state.sessions.some((s) => !activities.has(s.activityId))) fail('INVALID_INPUT');
+  const keep = state.sessions.filter((s) => pinned.has(s.id));
+  const locked: LockedSession[] = keep.map((s) => ({ activityId: s.activityId, day: s.day, start: s.start, end: s.start + s.minutes }));
+  const input: ProposalInput = {
+    ...ctx,
+    activities: ctx.activities.map((a) => (requested.has(a.id) ? { ...a, sessions: requested.get(a.id)! } : a)),
+    locked,
+  };
+  return { activities, pinned, keep, locked, input };
+}
+
+/** Junta as sessões mantidas com as da proposta, reaproveitando os IDs das antigas por atividade, na ordem. */
+function applyProposal(state: WeekPlan, pin: ReturnType<typeof pinSessions>, proposal: Proposal, seed: number): WeekPlan {
+  const { activities, pinned, keep, locked } = pin;
+  // Tira da proposta as travadas/fixadas (uma ocorrência de cada) e dá IDs às demais.
+  const pending = new Map<string, number>();
+  for (const l of locked) pending.set(lockedKey(l.activityId, l.day, l.start, l.end), (pending.get(lockedKey(l.activityId, l.day, l.start, l.end)) ?? 0) + 1);
+  const fresh: ProposedSession[] = [];
+  for (const p of proposal.sessions) {
+    const k = lockedKey(p.activityId, p.day, p.start, p.end);
+    const left = pending.get(k) ?? 0;
+    if (left > 0) pending.set(k, left - 1);
+    else fresh.push(p);
+  }
+  const oldIds = new Map<number, Id[]>();
+  for (const s of [...state.sessions].sort(byId)) {
+    if (pinned.has(s.id)) continue;
+    oldIds.set(s.activityId, [...(oldIds.get(s.activityId) ?? []), s.id]);
+  }
+  let nextId = state.nextSessionId;
+  const created: Session[] = [];
+  for (const p of [...fresh].sort((a, b) => a.activityId - b.activityId || a.index - b.index)) {
+    const reuse = oldIds.get(p.activityId)?.shift();
+    if (reuse === undefined && nextId > MAX_ID) fail('LIMIT_REACHED');
+    const id = reuse ?? nextId++;
+    created.push({
+      id,
+      activityId: p.activityId,
+      day: p.day,
+      start: p.start,
+      minutes: p.end - p.start,
+      locked: false,
+      manual: false,
+      needsReadjust: false,
+      reason: reasonOf(activities.get(p.activityId)!, p.outsideWindow),
+    });
+  }
+  return { ...state, seed, unplaced: proposal.unplaced, nextSessionId: nextId, sessions: [...keep, ...created].sort(byId) };
+}
+
+/**
+ * "Montar semana" (RF-08, RN-25, RN-27): propõe com a semente da semana (0 na primeira) e recalcula só o que não está
+ * travado nem já começou. Conta 0 (RN-28). O que não couber vai para `unplaced`.
+ */
+export function buildWeekUseCase(deps: WeekDeps): UseCase<WeekPlan> {
+  return {
+    name: 'week.build',
+    adjustDelta: 0,
+    run(state) {
+      const pin = pinSessions(state, deps.context());
+      const r = propose(pin.input, state.seed);
+      if (!r.ok) return fail('INVALID_INPUT');
+      return applyProposal(state, pin, r.value, state.seed);
+    },
+    inverse: (before) => restoreWeek(before, 0),
+  };
+}
+
 /**
  * Propor de novo (RF-11, RN-27): nova semente, recalcula só as não travadas (as travadas são bloqueio, RN-25). Conta 0.
  * Sem disposição diferente em 10 sementes: `ONLY_ARRANGEMENT` e nada muda. O inverso restaura sessões, semente e não colocadas.
@@ -246,77 +360,11 @@ export function reproposeUseCase(deps: WeekDeps): UseCase<WeekPlan> {
     name: 'week.repropose',
     adjustDelta: 0,
     run(state) {
-      const ctx = deps.context();
-      const activities = new Map<number, ProposalActivity>(ctx.activities.map((a) => [a.id, a]));
-      const pinned = new Set<Id>();
-      const requested = new Map<number, number>(); // pedido da atividade + sobras fixadas, para a proposta não reduzir as demais
-      for (const [activityId, activity] of activities) {
-        const own = state.sessions.filter((s) => s.activityId === activityId).sort(byId);
-        const lockedCount = own.filter((s) => s.locked).length;
-        const free = Math.max(0, Math.min(activity.sessions, MAX_PER_ACTIVITY) - lockedCount);
-        let movable = 0;
-        let surplus = 0;
-        for (const s of own) {
-          if (s.locked) pinned.add(s.id);
-          else if (movable < free) movable += 1;
-          else {
-            pinned.add(s.id);
-            surplus += 1;
-          }
-        }
-        if (surplus > 0) {
-          if (activity.sessions + surplus > MAX_PER_ACTIVITY) fail('LIMIT_REACHED');
-          requested.set(activityId, activity.sessions + surplus);
-        }
-      }
-      if (state.sessions.some((s) => !activities.has(s.activityId))) fail('INVALID_INPUT');
-      const keep = state.sessions.filter((s) => pinned.has(s.id));
-      const locked: LockedSession[] = keep.map((s) => ({ activityId: s.activityId, day: s.day, start: s.start, end: s.start + s.minutes }));
-      const r = reproposeWeek({ ...ctx, activities: ctx.activities.map((a) => (requested.has(a.id) ? { ...a, sessions: requested.get(a.id)! } : a)), locked }, state.sessions.map(toProposed), state.seed);
+      const pin = pinSessions(state, deps.context());
+      const r = reproposeWeek(pin.input, state.sessions.map(toProposed), state.seed);
       if (!r.ok) return fail('INVALID_INPUT');
       if (r.value.kind === 'onlyArrangement') return fail('ONLY_ARRANGEMENT');
-
-      // Tira da proposta as travadas/fixadas (uma ocorrência de cada) e dá IDs às demais, reaproveitando os das antigas.
-      const pending = new Map<string, number>();
-      for (const l of locked) pending.set(lockedKey(l.activityId, l.day, l.start, l.end), (pending.get(lockedKey(l.activityId, l.day, l.start, l.end)) ?? 0) + 1);
-      const fresh: ProposedSession[] = [];
-      for (const p of r.value.proposal.sessions) {
-        const k = lockedKey(p.activityId, p.day, p.start, p.end);
-        const left = pending.get(k) ?? 0;
-        if (left > 0) pending.set(k, left - 1);
-        else fresh.push(p);
-      }
-      const oldIds = new Map<number, Id[]>();
-      for (const s of [...state.sessions].sort(byId)) {
-        if (pinned.has(s.id)) continue;
-        oldIds.set(s.activityId, [...(oldIds.get(s.activityId) ?? []), s.id]);
-      }
-      let nextId = state.nextSessionId;
-      const created: Session[] = [];
-      for (const p of [...fresh].sort((a, b) => a.activityId - b.activityId || a.index - b.index)) {
-        const ids = oldIds.get(p.activityId);
-        const reuse = ids?.shift();
-        if (reuse === undefined && nextId > MAX_ID) fail('LIMIT_REACHED');
-        const id = reuse ?? nextId++;
-        created.push({
-          id,
-          activityId: p.activityId,
-          day: p.day,
-          start: p.start,
-          minutes: p.end - p.start,
-          locked: false,
-          manual: false,
-          needsReadjust: false,
-          reason: reasonOf(activities.get(p.activityId)!, p.outsideWindow),
-        });
-      }
-      return {
-        ...state,
-        seed: r.value.seed,
-        unplaced: r.value.proposal.unplaced,
-        nextSessionId: nextId,
-        sessions: [...keep, ...created].sort(byId),
-      };
+      return applyProposal(state, pin, r.value.proposal, r.value.seed);
     },
     inverse: (before) => restoreWeek(before, 0),
   };

@@ -12,7 +12,7 @@ import type { Id, TimeWindow } from '../../domain/model/types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { Result } from '../../domain/result';
 import { createType, removeType, restoreTypesState, updateType } from '../../persistence/repositories/types-repository';
-import type { TypesState } from '../../persistence/repositories/types-repository';
+import type { TypesState, WeekTypeRef } from '../../persistence/repositories/types-repository';
 import type { DataDb } from '../../persistence/db';
 import type { Clock } from '../../platform/clock';
 
@@ -40,13 +40,20 @@ async function settle(result: Promise<Result<TypesState, DataError>>): Promise<T
   return r.value;
 }
 
-/** Inverso de todos os casos de uso de tipos: volta ao estado `before`. O inverso do inverso é refazer. */
-export function restoreTypes(deps: TypesDeps, before: TypesState): UseCase<TypesState> {
+/**
+ * Inverso de todos os casos de uso de tipos: volta ao estado `before`. O inverso do inverso é refazer.
+ * `weekRefs` são as cópias de semana que o passo reatribuiu (D-49); a lista é lida só quando o inverso roda.
+ */
+export function restoreTypes(deps: TypesDeps, before: TypesState, weekRefs: readonly WeekTypeRef[] = []): UseCase<TypesState> {
+  const replaced: WeekTypeRef[] = [];
   return {
     name: 'types.restore',
     adjustDelta: 0 - ADJUST_DELTA,
-    run: () => settle(restoreTypesState(deps.db, before)),
-    inverse: (current) => restoreTypes(deps, current),
+    run: () => {
+      replaced.length = 0;
+      return settle(restoreTypesState(deps.db, before, weekRefs, replaced));
+    },
+    inverse: (current) => restoreTypes(deps, current, replaced),
   };
 }
 
@@ -78,15 +85,19 @@ export const setTypeAppearance = (deps: TypesDeps, id: Id, colorId: ColorId, ico
 
 /**
  * Remove um tipo (RN-42): "Outros" é protegido; em uso exige `destinationId` e reatribui fixos, atividades e tarefas (T-046 não precisa tratar remoção
- * de tipo); tira o lembrete do tipo removido. Fica de fora: cópias congeladas das semanas (T-029, D-49) e limite de 30 itens do
- * destino (T-050); enquanto não existem, referências nesses dados recusam a remoção (`TYPE_REFERENCED`).
+ * de tipo); reatribui também as cópias de fixo das semanas, inclusive passadas (D-49), e tira o lembrete do tipo removido.
+ * Fica de fora o limite de 30 itens do destino (T-050); até lá, item de subrotina do tipo recusa a remoção (`TYPE_REFERENCED`).
  * Premissa do inverso (RF-17): o desfazer vale em ordem inversa (pilha); fora de ordem, `restoreTypes` poderia apagar tipo ainda usado.
  */
 export function removeTypeUseCase(deps: TypesDeps, id: Id, destinationId?: Id): UseCase<TypesState> {
+  const replaced: WeekTypeRef[] = [];
   return {
     name: 'types.remove',
     adjustDelta: ADJUST_DELTA,
-    run: () => settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds())),
-    inverse: (before) => restoreTypes(deps, before),
+    run: () => {
+      replaced.length = 0;
+      return settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds(), replaced));
+    },
+    inverse: (before) => restoreTypes(deps, before, replaced),
   };
 }
