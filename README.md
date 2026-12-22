@@ -126,6 +126,9 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 ## Visão da semana (T-037)
 
 Tela 07, em `#/semana` (RF-13). Grade de 7 dias, só leitura: `src/app/week-view.ts` monta os blocos (fixos menos supressões, sessões da semana gravada, par noturno; semana passada gravada usa a cópia dela), `src/ui/screens/week-geometry.ts` é a geometria pura (44 px por hora, alvo mínimo de 24 px, blocos que se tocariam viram um alvo só) e `WeekScreen.tsx` desenha. Fixo sólido, sessão tracejada, hoje destacado, setas entre semanas; o início é o da semana gravada ou o configurado (D-66). Tocar num bloco abre os detalhes. Ainda não existe: "Montar semana" (T-039), marcas e filtro por tipo (T-038), ajuste (T-041), tela do Dia. Testes: `tests/unit/week-view.test.ts` e `tests/e2e/week.spec.ts` (360 px, axe, rede cortada, teclado, navegação, par noturno).
+- **Exceção de alvo (WCAG 2.2 AA, 2.5.8):** blocos curtos da grade têm alvo mínimo de 24 px de altura, abaixo da regra de 44 x 44 px da especificação de UX (os 44 px do RF-13 são a largura da coluna).
+- **Sobrepostos:** o bloco mais curto é desenhado por cima, recuado, para o de baixo continuar aparecendo; a marca de conflito é da T-038.
+- **Pendência D-66 (para a T-081):** com semanas gravadas de inícios diferentes, a navegação repete dias (ex.: 7-13 e 6-12 de dezembro) e a sessão gravada não aparece na visão calculada. A T-081 (RF-21) precisa tratar isso antes de permitir mudar o início da semana.
 
 ## Tipos de rotina na interface (T-036)
 Tela 14 em `#/tipos`, a partir de "Mais"; criar e editar em `#/novo-tipo` e `#/editar-tipo` (`src/ui/screens/TypesScreen.tsx` e `TypeFormScreen.tsx`; a validação por campo fica em `src/app/routine-types.ts`, sobre as regras de T-019). Abrir a tela pela primeira vez grava os cinco tipos iniciais (I-12). "Em uso" (exige destino) é a mesma regra da remoção: fixos, atividades, tarefas e cópias das semanas.
