@@ -125,10 +125,14 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 
 ## Visão da semana (T-037)
 
-Tela 07, em `#/semana` (RF-13). Grade de 7 dias: `src/app/week-view.ts` monta os blocos (fixos menos supressões, sessões da semana gravada, par noturno; semana passada gravada usa a cópia dela), `src/ui/screens/week-geometry.ts` é a geometria pura (44 px por hora, alvo mínimo de 24 px, blocos que se tocariam viram um alvo só) e `WeekScreen.tsx` desenha. Fixo sólido, sessão tracejada, hoje destacado, setas entre semanas; o início é o da semana gravada ou o configurado (D-66). Tocar num bloco abre os detalhes. Ainda não existe: marcas e filtro por tipo (T-038), ajuste (T-041), tela do Dia. Testes: `tests/unit/week-view.test.ts` e `tests/e2e/week.spec.ts` (360 px, axe, rede cortada, teclado, navegação, par noturno).
+Tela 07, em `#/semana` (RF-13). Grade de 7 dias: `src/app/week-view.ts` monta os blocos (fixos menos supressões, sessões da semana gravada, par noturno; semana passada gravada usa a cópia dela), `src/ui/screens/week-geometry.ts` é a geometria pura (44 px por hora, alvo mínimo de 24 px, blocos que se tocariam viram um alvo só) e `WeekScreen.tsx` desenha. Fixo sólido, sessão tracejada, hoje destacado, setas entre semanas; o início é o da semana gravada ou o configurado (D-66). Tocar num bloco abre os detalhes. Ainda não existe: ajuste (T-041), tela do Dia. Testes: `tests/unit/week-view.test.ts` e `tests/e2e/week.spec.ts` (360 px, axe, rede cortada, teclado, navegação, par noturno).
 - **Exceção de alvo (WCAG 2.2 AA, 2.5.8):** blocos curtos da grade têm alvo mínimo de 24 px de altura, abaixo da regra de 44 x 44 px da especificação de UX (os 44 px do RF-13 são a largura da coluna).
 - **Sobrepostos:** o bloco mais curto é desenhado por cima, recuado, para o de baixo continuar aparecendo; a marca de conflito é da T-038.
 - **Pendência D-66 (para a T-081):** com semanas gravadas de inícios diferentes, a navegação repete dias (ex.: 7-13 e 6-12 de dezembro) e a sessão gravada não aparece na visão calculada. A T-081 (RF-21) precisa tratar isso antes de permitir mudar o início da semana.
+
+## Marcas e filtro da grade (T-038)
+
+Filtro por tipo (RF-12): mostra só os tipos presentes na semana; só esconde (marcas, faixa de horas e horas livres continuam as da semana inteira, RN-43). Marcas (RN-33), sempre com ícone e texto: travada (cadeado e borda cheia), conflito (blocos que se cruzam no mesmo dia, RN-05), "precisa reajustar" (`needsReadjust`) e "fora da preferência" (relógio). Em bloco baixo demais, as marcas vão para o canto do alvo. Horas livres: dia ativo menos a união dos blocos, sem descontar o intervalo mínimo. A 320 px não há rolagem horizontal, mas a coluna fica abaixo dos 44 px que o RF-13 pede a 360 px.
 
 ## Montar semana e "Não coube" (T-039)
 

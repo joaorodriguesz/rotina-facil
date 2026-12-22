@@ -22,6 +22,13 @@ export function durationLabel(total: number): string {
   return minutes === 0 ? t('duration.hours', { hours }) : t('duration.both', { hours, minutes });
 }
 
+/** "7h", "7h30": cabe na coluna da grade. */
+export function hoursLabel(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes === 0 ? t('duration.compact', { hours }) : t('duration.compactBoth', { hours, minutes: two(minutes) });
+}
+
 /** "09:00"; 1440 vira "24:00". */
 export function clockLabel(minutes: number): string {
   return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;

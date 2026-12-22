@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { weekBlocks } from '../../src/app/week-view';
+import { filterBlocks, freeMinutes, weekBlocks } from '../../src/app/week-view';
 import type { Activity, FixedCopy, Session } from '../../src/domain/model/types';
 import { ICON_MIN_PX, MIN_BLOCK_PX, PX_PER_HOUR, gridHeight, gridRange, hourMarks, layoutDay } from '../../src/ui/screens/week-geometry';
 
@@ -35,6 +35,47 @@ describe('RF-13: blocos da semana', () => {
   it('sessão sem atividade fica sem nome e sem tipo, mas não some', () => {
     const blocks = weekBlocks({ ...base, activities: [], fixed: [], sessions: [session(3, 0, 600, 60)] });
     expect(blocks[0]).toMatchObject({ title: null, typeId: null });
+  });
+});
+
+describe('RN-33: marcas e horas livres', () => {
+  it('RN-33b: travada e fora da preferência vêm do registro da sessão; fixo e sessão normais não têm marca', () => {
+    const blocks = weekBlocks({
+      ...base,
+      fixed: [fixed(1, [0], 540, 600)],
+      sessions: [{ ...session(3, 1, 600, 60), locked: true, reason: 'fora_da_janela' }, session(4, 2, 600, 60)],
+    });
+    expect(blocks.map((b) => b.marks)).toEqual([[], ['locked', 'outside'], []]);
+  });
+
+  it('RN-33c: conflito é cruzar no mesmo dia ; encostar e dias diferentes não são; reajuste é marca própria', () => {
+    const blocks = weekBlocks({
+      ...base,
+      fixed: [fixed(1, [0], 540, 660), fixed(2, [0], 600, 720), fixed(3, [0], 720, 780), fixed(4, [1], 540, 600)],
+      sessions: [{ ...session(5, 2, 600, 60), needsReadjust: true }],
+    });
+    expect(blocks.map((b) => [b.key, b.marks])).toEqual([
+      ['f1-0', ['conflict']],
+      ['f2-0', ['conflict']],
+      ['f3-0', []],
+      ['f4-1', []],
+      ['s5', ['readjust']],
+    ]);
+  });
+
+  it('RN-33d: horas livres contam só o dia ativo, e a sobreposição uma vez', () => {
+    const at = (column: number, start: number, end: number) => ({ column, start, end });
+    const free = freeMinutes([at(0, 540, 720), at(0, 600, 660), at(1, 0, 420), at(1, 1260, 1440), at(2, 0, 1440)], 360, 1320);
+    expect(free).toEqual([780, 840, 0, 960, 960, 960, 960]);
+  });
+});
+
+describe('RN-43: filtro por tipo', () => {
+  it('RN-43a: só esconde; o bloco que fica mantém a marca de conflito com o escondido', () => {
+    const blocks = weekBlocks({ ...base, fixed: [fixed(1, [0], 540, 660)], sessions: [session(3, 0, 600, 60)] });
+    expect(filterBlocks(blocks, null)).toBe(blocks);
+    expect(filterBlocks(blocks, 2).map((b) => [b.key, b.marks])).toEqual([['s3', ['conflict']]]);
+    expect(filterBlocks(blocks, 9)).toEqual([]);
   });
 });
 
