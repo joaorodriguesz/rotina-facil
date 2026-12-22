@@ -53,36 +53,39 @@ export function confirmItems(db: DataDb, items: readonly NewItem[], now: Timesta
  * regrava o que mudou ou sumiu. Não devolve ID ao contador. Recusa regravar item cujo tipo deixou de existir (I-02).
  */
 export function restoreItemsState(db: DataDb, snapshot: ItemsState): Promise<Result<ItemsState, DataError>> {
-  return runTransaction(db, STORES, 'readwrite', async (tx) => {
-    const current = await readItems(tx);
-    if (!current.ok) return current;
-    const types = await tx.getAll(STORE.types);
-    if (!types.ok) return types;
-    const typeIds = new Set(types.value.map((t) => t.id));
-    const plans = [
-      { store: STORE.fixed, snap: snapshot.fixed, live: current.value.fixed },
-      { store: STORE.activities, snap: snapshot.activities, live: current.value.activities },
-    ] as const;
-    for (const { store, snap, live } of plans) {
-      const keep = new Set(snap.map((r) => r.id));
-      for (const record of live) {
-        if (keep.has(record.id)) continue;
-        const deleted = await tx.delete(store, record.id);
-        if (!deleted.ok) return deleted;
-      }
+  return runTransaction(db, STORES, 'readwrite', (tx) => restoreItemsIn(tx, snapshot));
+}
+
+/** `restoreItemsState` dentro da transação de quem chama (stores `types`, `fixed` e `activities`). */
+export async function restoreItemsIn(tx: Tx, snapshot: ItemsState): Promise<Result<ItemsState, DataError>> {
+  const current = await readItems(tx);
+  if (!current.ok) return current;
+  const types = await tx.getAll(STORE.types);
+  if (!types.ok) return types;
+  const typeIds = new Set(types.value.map((t) => t.id));
+  const plans = [
+    { store: STORE.fixed, snap: snapshot.fixed, live: current.value.fixed },
+    { store: STORE.activities, snap: snapshot.activities, live: current.value.activities },
+  ] as const;
+  for (const { store, snap, live } of plans) {
+    const keep = new Set(snap.map((r) => r.id));
+    for (const record of live) {
+      if (keep.has(record.id)) continue;
+      const deleted = await tx.delete(store, record.id);
+      if (!deleted.ok) return deleted;
     }
-    for (const record of snapshot.fixed) {
-      if (sameRecord(record, current.value.fixed.find((f) => f.id === record.id))) continue;
-      if (!typeIds.has(record.typeId)) return err(invalid(STORE.fixed, 'DANGLING_REF', 'typeId'));
-      const saved = await tx.put(STORE.fixed, record);
-      if (!saved.ok) return saved;
-    }
-    for (const record of snapshot.activities) {
-      if (sameRecord(record, current.value.activities.find((a) => a.id === record.id))) continue;
-      if (!typeIds.has(record.typeId)) return err(invalid(STORE.activities, 'DANGLING_REF', 'typeId'));
-      const saved = await tx.put(STORE.activities, record);
-      if (!saved.ok) return saved;
-    }
-    return readItems(tx);
-  });
+  }
+  for (const record of snapshot.fixed) {
+    if (sameRecord(record, current.value.fixed.find((f) => f.id === record.id))) continue;
+    if (!typeIds.has(record.typeId)) return err(invalid(STORE.fixed, 'DANGLING_REF', 'typeId'));
+    const saved = await tx.put(STORE.fixed, record);
+    if (!saved.ok) return saved;
+  }
+  for (const record of snapshot.activities) {
+    if (sameRecord(record, current.value.activities.find((a) => a.id === record.id))) continue;
+    if (!typeIds.has(record.typeId)) return err(invalid(STORE.activities, 'DANGLING_REF', 'typeId'));
+    const saved = await tx.put(STORE.activities, record);
+    if (!saved.ok) return saved;
+  }
+  return readItems(tx);
 }

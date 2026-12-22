@@ -41,6 +41,9 @@ const SPLIT_ISSUE: Record<OvernightError, { code: 'OUT_OF_RANGE' | 'NOT_IN_GRID'
   ZERO_LENGTH: { code: 'INCONSISTENT_FIELDS', path: 'end' },
 };
 
+/** A 2ª metade de um par vem na ordem da 1ª (domingo -> segunda fica no fim); o registro guarda os dias crescentes. */
+const ascending = (days: readonly DayOfWeek[]): readonly DayOfWeek[] => [...days].sort((a, b) => a - b);
+
 /** Cria o fixo (1 registro) ou o par noturno (2 registros) dentro da transação. O limite de 60 conta registros. */
 export async function addFixedIn(tx: Tx, input: NewFixedInput, now: Timestamp): Promise<Result<readonly FixedItem[], DataError>> {
   const split = splitOvernight(input.days, input.start, input.end);
@@ -63,7 +66,7 @@ export async function addFixedIn(tx: Tx, input: NewFixedInput, now: Timestamp): 
   const saved: FixedItem[] = [];
   for (const [i, block] of blocks.entries()) {
     const put = await tx.put(STORE.fixed, {
-      id: ids[i]!, title: input.title, typeId: input.typeId, days: block.days, start: block.start, end: block.end, pairId,
+      id: ids[i]!, title: input.title, typeId: input.typeId, days: ascending(block.days), start: block.start, end: block.end, pairId,
       createdAt: now, updatedAt: now,
     });
     if (!put.ok) return put;
@@ -123,4 +126,74 @@ export function removeFixed(db: DataDb, id: Id, now: Timestamp): Promise<Result<
     }
     return ok(undefined);
   });
+}
+
+/** O item inteiro a partir de qualquer metade: o registro, ou o par com a 1ª metade (a que termina às 24:00) na frente. */
+export function fixedGroup(all: readonly FixedItem[], id: Id): readonly FixedItem[] {
+  const target = all.find((f) => f.id === id);
+  if (target === undefined) return [];
+  if (target.pairId === null) return [target];
+  const rank = (f: FixedItem): number => (f.end === 1440 && f.start > 0 ? 0 : 1);
+  return all.filter((f) => f.pairId === target.pairId).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+}
+
+/**
+ * Edita o item inteiro (o par noturno junto, RN-66), dentro da transação de quem chama (stores `types` e `fixed`).
+ * Os IDs são reaproveitados na ordem das metades; o item pode passar de 1 para 2 registros (limite de 60) ou voltar para 1.
+ */
+export async function replaceFixedIn(tx: Tx, id: Id, input: NewFixedInput, now: Timestamp): Promise<Result<void, DataError>> {
+  const all = await tx.getAll(STORE.fixed);
+  if (!all.ok) return all;
+  const group = fixedGroup(all.value, id);
+  if (group.length === 0) return err({ code: 'NOT_FOUND', store: STORE.fixed, key: id });
+  const split = splitOvernight(input.days, input.start, input.end);
+  if (!split.ok) {
+    const issue = SPLIT_ISSUE[split.error];
+    return err(invalid(STORE.fixed, issue.code, issue.path));
+  }
+  const blocks = split.value.kind === 'single' ? [split.value.block] : [split.value.first, split.value.second];
+  if (blocks.length > group.length) {
+    const room = await requireRoom(tx, STORE.fixed, blocks.length - group.length, LIMITS.fixedMax);
+    if (!room.ok) return room;
+  }
+  const type = await requireType(tx, input.typeId, STORE.fixed);
+  if (!type.ok) return type;
+  const ids: Id[] = [];
+  for (let i = 0; i < blocks.length; i += 1) {
+    const kept = group[i]?.id;
+    if (kept !== undefined) {
+      ids.push(kept);
+      continue;
+    }
+    const next = await tx.nextId('fixed');
+    if (!next.ok) return next;
+    ids.push(next.value);
+  }
+  for (const extra of group.slice(blocks.length)) {
+    const deleted = await tx.delete(STORE.fixed, extra.id);
+    if (!deleted.ok) return deleted;
+  }
+  const pairId = blocks.length === 2 ? pairIdOf(ids[0]!, ids[1]!) : null;
+  for (const [i, block] of blocks.entries()) {
+    const createdAt = group[i]?.createdAt ?? now;
+    const put = await tx.put(STORE.fixed, {
+      id: ids[i]!, title: input.title, typeId: input.typeId, days: ascending(block.days), start: block.start, end: block.end, pairId,
+      createdAt, updatedAt: stampAfter(now, createdAt),
+    });
+    if (!put.ok) return put;
+  }
+  return ok(undefined);
+}
+
+/** Remove o item inteiro (as duas metades do par), dentro da transação de quem chama. */
+export async function removeFixedGroupIn(tx: Tx, id: Id): Promise<Result<void, DataError>> {
+  const all = await tx.getAll(STORE.fixed);
+  if (!all.ok) return all;
+  const group = fixedGroup(all.value, id);
+  if (group.length === 0) return err({ code: 'NOT_FOUND', store: STORE.fixed, key: id });
+  for (const record of group) {
+    const deleted = await tx.delete(STORE.fixed, record.id);
+    if (!deleted.ok) return deleted;
+  }
+  return ok(undefined);
 }
