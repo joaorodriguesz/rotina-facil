@@ -7,7 +7,8 @@ import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
-import { DayScreen, MoreScreen, TasksScreen, WeekScreen } from './screens/skeletons';
+import { DayScreen, MoreScreen, TasksScreen } from './screens/skeletons';
+import { WeekScreen } from './screens/WeekScreen';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
   semana: { title: 'week.title', view: WeekScreen },
