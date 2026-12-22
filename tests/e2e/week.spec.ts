@@ -38,6 +38,14 @@ async function checkGrid(page: Page, file: string) {
   await page.screenshot({ path: `test-results/shots/${file}.png`, fullPage: true });
 }
 
+/** A 320 px a coluna fica abaixo de 44 px (RF-13 pede 44 só a 360): conferem-se rolagem e axe. */
+async function checkGrid320(page: Page, width: number, file: string) {
+  if (width === 360) return checkGrid(page, file);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  await expectAccessible(page);
+  await page.screenshot({ path: `test-results/shots/${file}.png`, fullPage: true });
+}
+
 async function addFixed(page: Page) {
   await nav(page, 'Adicionar').click();
   await page
@@ -165,7 +173,11 @@ test('teclado: setas, bloco por Enter, foco na ação segura, Esc devolve o foco
   await button(page, 'Semana anterior').focus();
   await page.keyboard.press('Tab');
   await expect(button(page, 'Próxima semana')).toBeFocused();
+  // filtro: "Todos" e o tipo presente (RF-12)
   await page.keyboard.press('Tab');
+  await expect(button(page, 'Todos')).toBeFocused();
+  const chips = await page.getByRole('group', { name: 'Filtrar por tipo' }).getByRole('button').count();
+  for (let n = 0; n < chips; n += 1) await page.keyboard.press('Tab');
   const first = block(page, 'plantão, Seg 21, 00:00 a 06:00, fixo');
   await expect(first).toBeFocused();
   await expect(first).toHaveCSS('outline-style', 'solid');
@@ -273,3 +285,73 @@ test('15 min agrupado antes de um bloco maior leva ícone', async ({ page }) => 
   await expect(group.locator('.blk .icon')).toHaveCount(2);
   await checkGrid(page, 't037-07-curto-antes');
 });
+
+// T-038: marcas além da cor (RF-13, RN-33, D-34), horas livres e filtro por tipo (RF-12, RN-43).
+for (const width of [360, 320]) {
+  test(`marcas, horas livres e filtro por tipo a ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await addFixed(page);
+    await seed(page, {
+      activities: [activity(1, 'alongar'), activity(2, 'inglês')],
+      weeks: [
+        week('2026-12-21', 0, [
+          { ...session(1, 2, 5, 540, 60), locked: true },
+          { ...session(2, 1, 5, 720, 60), reason: 'fora_da_janela' },
+          // conflito com o trabalho, na segunda
+          { ...session(3, 1, 0, 600, 60), needsReadjust: true },
+          // cinco curtas no mesmo horário: sem lugar para as marcas dentro dos blocos
+          ...[0, 1, 2, 3, 4].map((n) => ({ ...session(10 + n, 2, 6, 840, 15), locked: true })),
+        ]),
+      ],
+    });
+    await nav(page, 'Dia').click();
+    await nav(page, 'Semana').click();
+
+    const locked = block(page, 'inglês, Sáb 26, 09:00 a 10:00, sessão, travada');
+    await expect(locked.locator('[data-mark="lock"]')).toHaveCount(1);
+    await expect(locked.locator('.blk')).toHaveCSS('border-style', 'solid');
+    const outside = block(page, 'alongar, Sáb 26, 12:00 a 13:00, sessão, fora da preferência');
+    await expect(outside.locator('[data-mark="clock"]')).toHaveCount(1);
+    const clash = page.getByRole('button', { name: /alongar, Seg 21, 10:00 a 11:00, sessão, conflito, precisa reajustar/ });
+    await expect(clash.locator('[data-mark="triangle-exclamation"]').first()).toBeVisible();
+    await expect(columns(page).nth(6).locator('.slot-marks [data-mark="lock"]')).toBeVisible();
+    for (const entry of ['Fixo', 'Sessão', 'Travada', 'Conflito', 'Fora da preferência']) {
+      await expect(page.locator('.legend li', { hasText: entry })).toBeVisible();
+    }
+    // dia ativo 06–22: sábado tem 2 h ocupadas nas sessões; domingo tem o plantão (22–06) fora do dia ativo
+    const free = page.locator('.week-free');
+    await expect(free).toHaveCount(7);
+    await expect(free.nth(5)).toContainText('14h');
+    await expect(free.nth(5)).toContainText('Sáb 26: 14h livres');
+    const freeBefore = await free.allTextContents();
+    const slots = await page.locator('.slot').count();
+    await checkGrid320(page, width, `t038-07-marcas-${width}`);
+
+    await clash.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Conflito: há outro item no mesmo horário.');
+    await expect(dialog).toContainText('Precisa reajustar');
+    await expectAccessible(page);
+    await button(page, 'Fechar').click();
+
+    const filters = page.getByRole('group', { name: 'Filtrar por tipo' });
+    await expect(filters.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+    await filters.getByRole('button', { name: 'Treino' }).click();
+    await expect(filters.getByRole('button', { name: 'Treino' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(filters.getByRole('button', { name: 'Treino' }).locator('.icon')).toHaveCount(2);
+    await expect(page.getByText('Mostrando só Treino. As horas livres contam todos os tipos.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /trabalho, Seg 21/ })).toHaveCount(0);
+    await expect(locked).toBeVisible();
+    // o conflito com o fixo escondido continua marcado, e as horas livres não mudam (RN-43)
+    await expect(clash).toBeVisible();
+    expect(await free.allTextContents()).toEqual(freeBefore);
+    await checkGrid320(page, width, `t038-07-filtro-${width}`);
+
+    // semana sem nada do tipo: o filtro continua à mão para desligar
+    await button(page, 'Próxima semana').click();
+    await expect(page.getByText('Nada de Treino nesta semana.', { exact: false })).toBeVisible();
+    await button(page, 'Semana anterior').click();
+    await filters.getByRole('button', { name: 'Todos' }).click();
+    await expect(page.locator('.slot')).toHaveCount(slots);
+  });
+}

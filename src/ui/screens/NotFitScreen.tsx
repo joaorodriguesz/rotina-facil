@@ -4,8 +4,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { focusedWeek, loadNotFit, type NotFitView } from '../../app/week-build';
 import { Icon } from '../components/Icon';
-import { faArrowLeft, faCircleCheck } from '../icons/fa-solid';
+import { faArrowLeft, faCircleCheck, faShapes } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
+import { TYPE_ICONS } from './ItemFields';
 
 type Load = { readonly view: NotFitView | null; readonly complete: boolean; readonly failed: boolean };
 
@@ -75,6 +76,10 @@ export function NotFitScreen() {
               {view.items.map((item) => (
                 <section key={item.activityId} class={`not-fit c-${item.colorId}`}>
                   <h2>{item.title}</h2>
+                  <p class="not-fit-type">
+                    <Icon icon={TYPE_ICONS[item.iconId] ?? faShapes} />
+                    {item.typeName}
+                  </p>
                   <p>
                     <strong>{item.partial}</strong> {item.reason}
                   </p>

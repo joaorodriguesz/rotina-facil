@@ -970,6 +970,14 @@ html:has(.week-build) {
   border-left: 4px solid #475569;
 }
 
+.not-fit-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .not-fit.c-blue {
   border-color: #1d4ed8;
 }

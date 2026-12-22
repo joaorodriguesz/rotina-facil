@@ -84,6 +84,9 @@ export interface NotFitEntry {
   /** `null` não acontece com atividade cadastrada; fica para a tela nunca mostrar vazio. */
   readonly title: string;
   readonly colorId: string;
+  /** Tipo com ícone e nome, para a cor nunca ser a única pista (D-34). */
+  readonly iconId: RoutineType['iconId'];
+  readonly typeName: string;
   readonly partial: string;
   readonly reason: string;
   readonly suggestions: readonly { readonly kind: Suggestion['kind']; readonly text: string }[];
@@ -119,10 +122,13 @@ export async function loadNotFit(
     const compared = compareWithPlan(explain(context, state, suggestions), state.plan.sessions, activities.value);
     const items = compared.notFit.map((missing) => {
       const activity = activities.value.find((a) => a.id === missing.activityId)!;
+      const type = types.find((t) => t.id === activity.typeId);
       return {
         activityId: missing.activityId,
         title: activity.title,
-        colorId: types.find((t) => t.id === activity.typeId)?.colorId ?? 'slate',
+        colorId: type?.colorId ?? 'slate',
+        iconId: type?.iconId ?? 'shapes',
+        typeName: type?.name ?? '',
         partial: describePartial(missing.placed, missing.requested),
         reason: describeNotFitReason(missing.reason),
         suggestions: missing.suggestions.map((s) => ({ kind: s.kind, text: describeSuggestion(s) })),
