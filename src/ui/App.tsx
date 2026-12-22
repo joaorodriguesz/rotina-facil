@@ -1,7 +1,8 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect } from 'preact/hooks';
 import { BottomNav } from './components/BottomNav';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
+import { installTapGuard, useTapGuard } from './tap-guard';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
 import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
@@ -30,6 +31,8 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
 export function App() {
   const route = useRoute();
   const { title, view: View } = SCREENS[route];
+  useLayoutEffect(installTapGuard, []);
+  useTapGuard(route);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);

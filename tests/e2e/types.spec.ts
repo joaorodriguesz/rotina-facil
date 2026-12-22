@@ -102,16 +102,21 @@ test('listar, criar com erros por campo, renomear, cor, ícone e janelas, até 1
   await expect(row(page, '<i>Idiomas</i>')).toContainText('10:00–12:00');
   await expect(page.locator('#app i')).toHaveCount(0);
 
+  // mesmo ponto do toque anterior: esperar a guarda de toque duplo, como uma pessoa esperaria
+  await page.waitForTimeout(600);
   await row(page, '<i>Idiomas</i>').click();
   await expect(heading(page)).toHaveText('Editar tipo');
   await name(page).fill('Línguas');
   await radio(page, 'Cor', 'Roxo').click();
   await radio(page, 'Ícone', 'Pessoa').click();
+  // "Salvar" fica no ponto da linha tocada há pouco
+  await page.waitForTimeout(600);
   await button(page, 'Salvar').click();
   await expect(row(page, 'Línguas')).toBeVisible();
   expect((await all(page, 'types'))[5]).toMatchObject({ name: 'Línguas', colorId: 'purple', iconId: 'user', windows: [{ start: 600, end: 720 }] });
 
   // "Outros" pode ser editado, mas não removido
+  await page.waitForTimeout(600); // mesmo ponto do "Salvar"
   await row(page, 'Outros').click();
   await expect(page.getByText('O tipo “Outros” não pode ser removido.')).toBeVisible();
   await expect(button(page, 'Remover tipo')).toHaveCount(0);

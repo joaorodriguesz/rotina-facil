@@ -5,6 +5,7 @@ import type { BlockMark, WeekBlock, WeekDay, WeekView } from '../../app/week-vie
 import { Icon } from '../components/Icon';
 import { faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useTapGuard } from '../tap-guard';
 import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
@@ -57,6 +58,8 @@ export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock
   // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
   useEffect(() => dialog.current?.showModal(), []);
   const close = () => dialog.current?.close();
+  // abrir, fechar e trocar o conteúdo da folha mudam o que está sob o dedo
+  useTapGuard(state.kind);
   return (
     <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
       <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>

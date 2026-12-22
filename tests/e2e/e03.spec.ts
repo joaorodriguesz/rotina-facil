@@ -143,6 +143,7 @@ test('E-03: montar, ver o que não coube, ajustar, travar, propor de novo e acei
   await button(page, 'Aceitar semana').click();
 
   // depois de aceita ainda dá para ajustar; o valor congelado não muda
+  await page.waitForTimeout(600); // o bloco pode estar no ponto de "Aceitar semana", que acabou de sumir
   await page.getByRole('button', { name: /20:00 a 21:00, sessão, travada$/ }).click();
   await dialog(page).getByRole('button', { name: /^Mover: / }).click();
   await dialog(page).getByRole('combobox', { name: 'Início' }).selectOption({ label: '20:30' });

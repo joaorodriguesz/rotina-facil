@@ -133,6 +133,8 @@ test('tudo coube, semana seguinte monta, semana passada não; "Não coube" sem m
   await expect(page.getByText('Toque em Montar semana para encaixar suas atividades.')).toBeVisible();
   await page.evaluate(() => (window.location.hash = '#/nao-coube'));
   await expect(page.getByText('Monte a semana para ver o que não coube.')).toBeVisible();
+  // mesmo ponto do toque anterior: esperar a guarda de toque duplo, como uma pessoa esperaria
+  await page.waitForTimeout(600);
   await nav(page, 'Semana').click();
 
   await button(page, 'Semana anterior').click();

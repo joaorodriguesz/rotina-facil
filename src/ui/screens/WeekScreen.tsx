@@ -13,6 +13,7 @@ import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
 import { faCheck, faChevronRight, faCircleCheck, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { armTapGuard } from '../tap-guard';
 import type { AdjustKind } from './AdjustForm';
 import { dayName, iconOf, markIcons, Sheet, titleOf, typeOf, type Option, type SheetState } from './BlockSheet';
 import { clockLabel, hoursLabel } from './format';
@@ -202,9 +203,6 @@ type Status = { readonly text: MessageKey; readonly error: boolean } | null;
 
 const BUSY: Status = { text: 'week.build.busy', error: false };
 
-/** Tempo em que a barra ignora toques depois de trocar de botão: o segundo toque de um toque duplo não aceita a semana. */
-const SWAP_GUARD_MS = 500;
-
 const stepStatus = (change: AdjustChange['kind'], code: WeekErrorCode): Status => {
   // não é falha: não há outra disposição (RN-27)
   if (code === 'ONLY_ARRANGEMENT') return { text: 'week.onlyArrangement', error: false };
@@ -226,7 +224,6 @@ export function WeekScreen() {
   const running = useRef(false);
   // última semana pedida: a navegação parte dela, e não da que ainda está na tela
   const asked = useRef<DateStr | null>(null);
-  const [settling, setSettling] = useState(false);
   const bar = useRef<{ week: DateStr | undefined; primary: string | null }>({ week: undefined, primary: null });
 
   const load = useCallback(() => {
@@ -330,16 +327,8 @@ export function WeekScreen() {
     if (!built && !(before.primary === 'accept' && primary === null)) return;
     // o botão focado saiu da tela: o foco vai para o título, onde um segundo Enter não faz nada
     if (built && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
-    setSettling(true);
+    armTapGuard();
   }, [week, primary]);
-  useEffect(() => {
-    if (!settling) return;
-    const timer = setTimeout(() => setSettling(false), SWAP_GUARD_MS);
-    return () => clearTimeout(timer);
-  }, [settling]);
-  const unlessSettling = (run: () => void) => () => {
-    if (!settling) run();
-  };
 
   return (
     <>
@@ -458,8 +447,8 @@ export function WeekScreen() {
                 key={primary}
                 type="button"
                 class="btn primary"
-                aria-disabled={settling || status === BUSY}
-                onClick={unlessSettling(primary === 'build' ? build : accept)}
+                aria-disabled={status === BUSY}
+                onClick={primary === 'build' ? build : accept}
               >
                 {t(primary === 'build' ? 'week.build' : 'week.accept')}
               </button>
@@ -469,8 +458,7 @@ export function WeekScreen() {
                 type="button"
                 class="btn"
                 aria-label={t('week.optionsTitle')}
-                aria-disabled={settling}
-                onClick={unlessSettling(() => setSheet({ kind: 'options' }))}
+                onClick={() => setSheet({ kind: 'options' })}
               >
                 {t('week.options')}
               </button>
