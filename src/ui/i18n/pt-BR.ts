@@ -335,6 +335,7 @@ export const ptBR = {
   'items.new': 'Novo item',
   'items.loading': 'Abrindo…',
   'items.saved': 'Salvo.',
+  'items.seeWeek': 'Ver semana',
   'items.removed': 'Removido.',
   'items.remove': 'Remover',
   'items.removeItem': 'Remover {name}',

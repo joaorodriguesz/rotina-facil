@@ -7,13 +7,14 @@ import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { hasPreviousScreen } from '../routes';
 import { Editor } from './ItemFields';
 
 const TOUCHES: Record<string, readonly DraftError[]> = {
   title: ['title-empty', 'title-too-long', 'title-chars'],
   days: ['days-empty'],
-  start: ['start-grid', 'end-not-after-start'],
-  end: ['end-grid', 'end-not-after-start'],
+  start: ['end-not-after-start'],
+  end: ['end-not-after-start'],
   minutes: ['minutes-range'],
 };
 
@@ -37,7 +38,14 @@ const toList = () => {
   window.location.hash = '#/itens';
 };
 
-function ItemForm({ editing }: { editing: ItemRef | null }) {
+/** "Cancelar" do "+": volta à tela anterior do app; aberto direto, segue o link para a Semana. */
+function cancel(event: Event) {
+  if (!hasPreviousScreen()) return;
+  event.preventDefault();
+  window.history.back();
+}
+
+function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromAdd?: boolean }) {
   const [items, setItems] = useState<Items | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<DraftError>>(new Set());
@@ -70,7 +78,12 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     };
   }, []);
 
-  const back = prefill ? (
+  const back = fromAdd ? (
+    <a class="btn quiet back" href="#/semana" onClick={cancel}>
+      <Icon icon={faArrowLeft} />
+      <span>{t('items.cancel')}</span>
+    </a>
+  ) : prefill ? (
     <a class="btn quiet back" href="#/dia">
       <Icon icon={faArrowLeft} />
       <span>{t('day.title')}</span>
@@ -100,9 +113,16 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     setAllowDuplicate(false);
   };
   const patch = (values: DraftPatch) => {
-    setTouched(new Set([...touched, ...Object.keys(values).flatMap((field) => TOUCHES[field] ?? [])]));
+    setTouched((previous) => {
+      const next = new Set([...previous, ...Object.keys(values).flatMap((field) => TOUCHES[field] ?? [])]);
+      // voltou a digitar a hora: o erro de grade espera o campo perder o foco
+      if ('start' in values) next.delete('start-grid');
+      if ('end' in values) next.delete('end-grid');
+      return next;
+    });
     change(editDraft(draft, values));
   };
+  const leftTime = (field: 'start' | 'end') => setTouched((previous) => new Set([...previous, `${field}-grid` as const]));
   const kind = (next: Draft['kind']) => {
     setSubmitted(false);
     setTouched(new Set());
@@ -151,7 +171,7 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
         </fieldset>
       )}
       <fieldset class="fields" disabled={busy}>
-        <Editor draft={draft} types={items.context.types} onPatch={patch} errors={shown} />
+        <Editor draft={draft} types={items.context.types} onPatch={patch} errors={shown} onLeaveTime={leftTime} />
       </fieldset>
       {warning === 'conflict' && (
         <p class="warn" role="status">
@@ -194,7 +214,7 @@ export function NewItemScreen() {
 export function AddItemScreen() {
   return (
     <Screen title={t('add.title')}>
-      <ItemForm key="add" editing={null} />
+      <ItemForm key="add" editing={null} fromAdd />
     </Screen>
   );
 }

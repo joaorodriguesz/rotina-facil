@@ -83,6 +83,9 @@ test('cria um fixo e uma atividade por "Adicionar" e monta a semana, sem rede', 
   await expect(heading(page)).toHaveText('Meus itens');
   await expect(card(page, 'Trabalho')).toContainText('Ter, 09:00–18:00');
   await noTextEntry(page);
+  await settle(page);
+  await link(page, 'Ver semana').click();
+  await expect(heading(page)).toHaveText('Semana');
 
   await settle(page);
   await link(page, 'Adicionar').click();
@@ -101,14 +104,48 @@ test('cria um fixo e uma atividade por "Adicionar" e monta a semana, sem rede', 
   await check(page, 't093-semana');
 });
 
+test('"Cancelar" volta à tela anterior; aberto direto, vai à Semana; "Meus itens" segue no item novo', async ({ page }) => {
+  await settle(page);
+  await link(page, 'Dia').click();
+  await settle(page);
+  await link(page, 'Adicionar').click();
+  await expect(link(page, 'Meus itens')).toHaveCount(0);
+  await settle(page);
+  await link(page, 'Cancelar').click();
+  await expect(heading(page)).toHaveText('Dia');
+
+  // sem tela anterior no app: a reserva é a Semana
+  await page.context().setOffline(false);
+  await page.goto('about:blank');
+  await page.goto('/#/adicionar');
+  await page.waitForLoadState('networkidle');
+  requests.length = 0;
+  await link(page, 'Cancelar').click();
+  await expect(heading(page)).toHaveText('Semana');
+
+  await settle(page);
+  await link(page, 'Mais').click();
+  await settle(page);
+  await link(page, 'Meus itens').click();
+  await settle(page);
+  await link(page, 'Novo item').click();
+  await expect(link(page, 'Cancelar')).toHaveCount(0);
+  await expect(link(page, 'Meus itens')).toBeVisible();
+});
+
 test('RN-02: 09:07 não é gravado; fim 00:00 é 24:00; travessia da meia-noite avisa "dia seguinte"', async ({ page }) => {
   await settle(page);
   await link(page, 'Adicionar').click();
   await name(page).fill('Curso');
   await day(page, 'Seg').click();
 
+  // enquanto o foco está no campo, o horário fora da grade ainda não é apontado
+  await start(page).fill('09:01');
+  await expect(start(page)).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await start(page).fill('09:07');
   await end(page).fill('10:07');
+  await end(page).blur();
   await expect(start(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(start(page)).toHaveAccessibleDescription('Use minutos de 15 em 15: 00, 15, 30 ou 45.');
   await expect(end(page)).toHaveAccessibleDescription('Use minutos de 15 em 15: 00, 15, 30 ou 45.');

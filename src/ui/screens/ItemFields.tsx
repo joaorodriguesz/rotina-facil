@@ -118,10 +118,11 @@ function TimeField(props: {
   value: number | null;
   isEnd?: boolean;
   onChange: (value: number | null) => void;
+  onBlur?: (() => void) | undefined;
   invalid?: boolean | undefined;
   describedBy?: string | undefined;
 }) {
-  const { label, value, isEnd, onChange, invalid, describedBy } = props;
+  const { label, value, isEnd, onChange, onBlur, invalid, describedBy } = props;
   // como fim, 24:00 aparece como 00:00: o texto na tela explica
   const midnight = isEnd === true && value === 1440;
   return (
@@ -136,6 +137,7 @@ function TimeField(props: {
           aria-invalid={invalid}
           aria-describedby={[describedBy, midnight && 'note-midnight'].filter(Boolean).join(' ') || undefined}
           onInput={(e) => onChange(timeMinutes(e.currentTarget.value, isEnd ? 'end' : 'start'))}
+          onBlur={onBlur}
         />
       </label>
       {midnight && (
@@ -153,9 +155,11 @@ export interface EditorProps {
   readonly onPatch: (patch: DraftPatch) => void;
   /** Erros a mostrar junto de cada campo (formulário). A revisão não passa: lista no cartão. */
   readonly errors?: readonly DraftError[];
+  /** Saiu do campo de hora: é quando o formulário pode apontar o horário fora da grade. */
+  readonly onLeaveTime?: (field: 'start' | 'end') => void;
 }
 
-export function Editor({ draft, types, onPatch, errors = [] }: EditorProps) {
+export function Editor({ draft, types, onPatch, errors = [], onLeaveTime }: EditorProps) {
   const marks = (field: Field, also?: DraftError) => {
     const own = errors.some((code) => FIELD_OF[code] === field);
     const other = also !== undefined && errors.includes(also) ? also : undefined;
@@ -198,13 +202,14 @@ export function Editor({ draft, types, onPatch, errors = [] }: EditorProps) {
             </div>
           </fieldset>
           <FieldErrors name="days" errors={errors} />
-          <TimeField label={t('review.field.start')} value={draft.start} onChange={(start) => onPatch({ start })} {...marks('start', 'end-not-after-start')} />
+          <TimeField label={t('review.field.start')} value={draft.start} onChange={(start) => onPatch({ start })} onBlur={() => onLeaveTime?.('start')} {...marks('start', 'end-not-after-start')} />
           <FieldErrors name="start" errors={errors} />
           <TimeField
             label={t('review.field.end')}
             value={draft.end}
             isEnd
             onChange={(end) => onPatch({ end })}
+            onBlur={() => onLeaveTime?.('end')}
             invalid={marks('end').invalid}
             describedBy={marks('end').describedBy}
           />

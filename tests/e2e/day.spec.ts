@@ -127,6 +127,7 @@ test('E-04: "Adicionar aqui" abre o formulário preenchido e volta ao mesmo dia'
 
   await expect(heading(page)).toHaveText('Quarta, 23 dezembro');
   await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver semana', exact: true })).toBeVisible();
   await expect(button(page, /^inglês 18:00 a 19:00 · fixo/)).toBeVisible();
   await expect(gap(page, '19:00', '22:00')).toBeVisible();
 

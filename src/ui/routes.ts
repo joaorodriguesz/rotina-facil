@@ -10,13 +10,25 @@ export function parseRoute(hash: string): Route {
   return ROUTES.find((route) => hash === `#/${route}`) ?? DEFAULT_ROUTE;
 }
 
+// A entrada em que o app abriu fica marcada como primeira; as criadas depois, como tendo uma tela antes.
+function markEntry(state: { previous: boolean }): void {
+  if (window.history.state === null) window.history.replaceState(state, '');
+}
+
+export const hasPreviousScreen = (): boolean => (window.history.state as { previous?: boolean } | null)?.previous === true;
+
 export function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   useEffect(() => {
     const update = () => setRoute(parseRoute(window.location.hash));
-    window.addEventListener('hashchange', update);
+    const changed = () => {
+      markEntry({ previous: true });
+      update();
+    };
+    markEntry({ previous: false });
+    window.addEventListener('hashchange', changed);
     update();
-    return () => window.removeEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', changed);
   }, []);
   return route;
 }

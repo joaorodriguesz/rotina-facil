@@ -250,9 +250,14 @@ export function DayScreen() {
           {t('day.today')}
         </button>
         {showSaved && (
-          <p class="success" role="status">
-            {t('items.saved')}
-          </p>
+          <>
+            <p class="success" role="status">
+              {t('items.saved')}
+            </p>
+            <a class="btn" href="#/semana">
+              {t('items.seeWeek')}
+            </a>
+          </>
         )}
         {failed && (
           <div class="stack">

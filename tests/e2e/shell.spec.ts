@@ -66,8 +66,8 @@ test('barra inferior: ordem, navegação por toque, voltar do navegador e hash d
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(nav);
     await expect(page).toHaveURL(new RegExp(`#/${hash}$`));
     await expect(page).toHaveTitle(`${nav} · RotinaFácil`);
-    // o formulário esconde a barra; sai por "Meus itens"
-    if (hash === 'adicionar') await page.getByRole('link', { name: 'Meus itens' }).click();
+    // o formulário esconde a barra; sai por "Cancelar", que volta ao Dia
+    if (hash === 'adicionar') await page.getByRole('link', { name: 'Cancelar' }).click();
   }
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarefas');
