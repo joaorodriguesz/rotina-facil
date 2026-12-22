@@ -1,7 +1,7 @@
 // Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
 // Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, type ItemRef, type Items } from '../../app/items';
+import { getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, takeNewPrefill, type ItemRef, type Items } from '../../app/items';
 import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
@@ -46,6 +46,9 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const alive = useRef(true);
+  // veio de "Adicionar aqui" (T-043): preenche o compromisso e volta ao Dia
+  const [prefill] = useState(() => (editing ? null : takeNewPrefill()));
+  const leave = prefill ? () => void (window.location.hash = '#/dia') : toList;
 
   useEffect(() => {
     alive.current = true;
@@ -55,7 +58,7 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
       if (!alive.current) return;
       if (!loaded.ok) return setFailure('review.loadFailed');
       setItems(loaded.value);
-      if (!editing) return setDraft(blankDraft(0, 'fixed', '', loaded.value.context.types));
+      if (!editing) return setDraft({ ...blankDraft(0, 'fixed', '', loaded.value.context.types), ...prefill } as Draft);
       const list: readonly Draft[] = editing.kind === 'fixed' ? loaded.value.fixed : loaded.value.activities;
       const found = list.find((d) => d.key === editing.id);
       if (found) setDraft(found);
@@ -67,7 +70,12 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     };
   }, []);
 
-  const back = (
+  const back = prefill ? (
+    <a class="btn quiet back" href="#/dia">
+      <Icon icon={faArrowLeft} />
+      <span>{t('day.title')}</span>
+    </a>
+  ) : (
     <a class="btn quiet back" href="#/itens">
       <Icon icon={faArrowLeft} />
       <span>{t('items.title')}</span>
@@ -98,7 +106,8 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
   const kind = (next: Draft['kind']) => {
     setSubmitted(false);
     setTouched(new Set());
-    change({ ...blankDraft(0, next, '', items.context.types), title: draft.title, typeId: draft.typeId });
+    const again = next === 'fixed' ? prefill : null;
+    change({ ...blankDraft(0, next, '', items.context.types), title: draft.title, typeId: draft.typeId, ...again } as Draft);
   };
 
   const save = async () => {
@@ -111,7 +120,7 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
       if (saved.ok && !alive.current) return;
       if (saved.ok) {
         setSavedNotice();
-        return toList();
+        return leave();
       }
       setFailure(failureKey(saved.error.code, saved.error.store));
     } catch {

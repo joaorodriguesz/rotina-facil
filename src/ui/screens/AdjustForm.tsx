@@ -12,7 +12,8 @@ import { clockLabel, durationLabel } from './format';
 
 export type AdjustMode =
   | { readonly kind: 'move' | 'duration'; readonly block: WeekBlock }
-  | { readonly kind: 'add'; readonly activityId: Id | null };
+  /** `column`: dia sugerido (tela Dia); sem ele, hoje. */
+  | { readonly kind: 'add'; readonly activityId: Id | null; readonly column?: number };
 
 export type AdjustKind = AdjustMode['kind'] | 'remove';
 
@@ -105,7 +106,7 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
   const [data, setData] = useState<AdjustData | null>(null);
   const [failed, setFailed] = useState(false);
   const [activityId, setActivityId] = useState<Id | null>(mode.kind === 'add' ? mode.activityId : block!.activityId);
-  const [day, setDay] = useState<DayOfWeek>(view.days[block?.column ?? Math.max(0, view.days.findIndex((d) => d.today))]!.day);
+  const [day, setDay] = useState<DayOfWeek>(view.days[block?.column ?? (mode.kind === 'add' ? mode.column : undefined) ?? Math.max(0, view.days.findIndex((d) => d.today))]!.day);
   const [start, setStart] = useState(block?.start ?? view.activeStart);
   const [minutes, setMinutes] = useState(block ? block.end - block.start : 60);
   const [confirm, setConfirm] = useState<readonly PlacementConfirmation[] | null>(null);

@@ -2,22 +2,25 @@
 // Nomes são dados da pessoa: só como texto (SEC-01). Marcas, filtro por tipo e horas livres (T-038; RF-12, RF-13, RN-33,
 // RN-43, D-34): toda marca tem ícone e texto (no nome do bloco, na legenda e nos detalhes); o filtro só esconde.
 // Ajuste (T-041): os detalhes da sessão levam a mover, mudar a duração, remover e adicionar (`AdjustForm`), com "Desfazer".
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+// Proposta (T-042; RF-11, RN-25..27): travar e destravar nos detalhes; "Aceitar semana" é a ação principal depois de montada;
+// "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
 import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
-import { faCheck, faChevronRight, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
+import { faCheck, faChevronRight, faCircleCheck, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
-import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
+import { armTapGuard } from '../tap-guard';
+import type { AdjustKind } from './AdjustForm';
+import { dayName, iconOf, markIcons, Sheet, titleOf, typeOf, type Option, type SheetState } from './BlockSheet';
 import { clockLabel, hoursLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { UndoNotice, type Notice } from './UndoNotice';
 import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
-const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 const monthName = (month: number): string => t(`month.${month}` as MessageKey);
 
 function rangeLabel(view: WeekView): string {
@@ -28,15 +31,6 @@ function rangeLabel(view: WeekView): string {
   const range = first.month === last.month ? t('week.range', { ...ends, month: ends.toMonth }) : t('week.rangeMonths', ends);
   return first.year === view.currentYear ? range : t('week.withYear', { range, year: first.year });
 }
-
-const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) => x.id === block.typeId);
-const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
-const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
-
-const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock } as const;
-
-/** Um ícone por símbolo: conflito e reajuste usam o mesmo triângulo. */
-const markIcons = (marks: readonly BlockMark[]) => [...new Set(marks.map((m) => MARK_ICONS[m]))];
 
 function blockLabel(view: WeekView, block: WeekBlock): string {
   const day = view.days[block.column]!;
@@ -123,162 +117,6 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
   );
 }
 
-type SheetState =
-  | { readonly kind: 'details'; readonly blocks: readonly WeekBlock[] }
-  | { readonly kind: 'remove'; readonly block: WeekBlock }
-  | AdjustMode;
-
-const SHEET_TITLES = {
-  details: 'week.details',
-  remove: 'adjust.removeTitle',
-  move: 'adjust.moveTitle',
-  duration: 'adjust.durationTitle',
-  add: 'adjust.addSession',
-} as const;
-
-interface SheetProps {
-  readonly view: WeekView;
-  readonly state: SheetState;
-  readonly onChange: (state: SheetState) => void;
-  readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
-  readonly onClose: () => void;
-}
-
-/** Uma só folha (diálogo): detalhes e, a partir deles, o ajuste. */
-function Sheet({ view, state, onChange, onSaved, onClose }: SheetProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
-  useEffect(() => dialog.current?.showModal(), []);
-  const close = () => dialog.current?.close();
-  return (
-    <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
-      <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>
-      {state.kind === 'details' ? (
-        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} />
-      ) : state.kind === 'remove' ? (
-        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onCancel={close} />
-      ) : (
-        <AdjustForm key={state.kind} view={view} mode={state} onSaved={onSaved} onCancel={close} />
-      )}
-    </dialog>
-  );
-}
-
-type RemoveProps = Pick<SheetProps, 'view' | 'onSaved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
-
-/** RF-16, RN-61: remover pede confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
-function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
-  const [error, setError] = useState<WeekErrorCode | null>(null);
-  const busy = useRef(false);
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancel.current?.focus(), []);
-  const day = view.days[block.column]!;
-  const remove = () => {
-    if (busy.current) return;
-    busy.current = true;
-    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
-      (outcome) => {
-        busy.current = false;
-        if (outcome.status === 'saved') onSaved('remove', outcome.undo);
-        else if (outcome.status === 'error') setError(outcome.code);
-      },
-      () => {
-        busy.current = false;
-        setError('DATA_ERROR');
-      },
-    );
-  };
-  return (
-    <div class="adjust" role="alertdialog" aria-labelledby="sheet-title" aria-describedby="remove-question">
-      <div id="remove-question">
-        <p>
-          {t('adjust.removeQuestion', {
-            title: titleOf(block),
-            day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
-            start: clockLabel(block.start),
-            end: clockLabel(block.end),
-          })}
-        </p>
-        <p class="hint">{t('adjust.removeHint')}</p>
-      </div>
-      {error !== null && <ErrorLine text={adjustError(error)} />}
-      <div class="confirm">
-        <button ref={cancel} type="button" class="btn" onClick={onCancel}>
-          {t('items.cancel')}
-        </button>
-        <button type="button" class="btn danger" onClick={remove}>
-          {t('adjust.remove')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose'> & { readonly blocks: readonly WeekBlock[] };
-
-function Details({ view, blocks, onChange, onClose }: DetailsProps) {
-  const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
-    <button
-      type="button"
-      class={danger ? 'btn danger' : 'btn'}
-      aria-label={t('adjust.actionLabel', { action: label, title: titleOf(block), time: clockLabel(block.start) })}
-      onClick={run}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <>
-      <ul class="rows">
-        {blocks.map((block) => {
-          const type = typeOf(view, block);
-          const day = view.days[block.column]!;
-          return (
-            <li key={block.key} class="row">
-              <span class={`swatch c-${type?.colorId ?? 'slate'}`}>
-                <Icon icon={iconOf(view, block)} />
-              </span>
-              <div class="row-text">
-                <h3>{titleOf(block)}</h3>
-                <p>
-                  {t('week.detailTime', {
-                    day: dayName(day),
-                    date: day.dayOfMonth,
-                    start: clockLabel(block.start),
-                    end: clockLabel(block.end),
-                  })}
-                </p>
-                <p class="hint">{t(block.kind === 'fixed' ? 'week.detailKind.fixed' : 'week.detailKind.session')}</p>
-                {block.reason && <p class="hint">{block.reason.text ?? t(block.reason.manual ? 'week.reasonManual' : 'week.reasonWindow')}</p>}
-                {type && <p class="hint">{type.name}</p>}
-                {block.marks.map((mark) => (
-                  <p key={mark} class="mark-line">
-                    <Icon icon={MARK_ICONS[mark]} />
-                    {t(`week.markDetail.${mark}`)}
-                  </p>
-                ))}
-                {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
-                {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
-                {block.sessionId !== null && !view.frozen && (
-                  <div class="actions">
-                    {action(block, t('adjust.move'), () => onChange({ kind: 'move', block }))}
-                    {action(block, t('adjust.changeDuration'), () => onChange({ kind: 'duration', block }))}
-                    {view.canBuild && action(block, t('adjust.addAnother'), () => onChange({ kind: 'add', activityId: block.activityId }))}
-                    {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" class="btn" autofocus onClick={onClose}>
-        {t('week.close')}
-      </button>
-    </>
-  );
-}
-
 /** Filtro por tipo (RF-12): o ligado se distingue também pelo visto e por `aria-pressed`. */
 function Filter({ types, selected, onSelect }: { types: readonly RoutineType[]; selected: Id | null; onSelect: (id: Id | null) => void }) {
   const chip = (id: Id | null, name: string, type?: RoutineType) => (
@@ -360,6 +198,19 @@ function Grid({ view, blocks, range, onOpen }: GridProps) {
 
 type Load = { readonly view: WeekView | null; readonly failed: boolean };
 
+/** Linha de estado da barra: "Montar semana" em andamento ou o que não deu para fazer. */
+type Status = { readonly text: MessageKey; readonly error: boolean } | null;
+
+const BUSY: Status = { text: 'week.build.busy', error: false };
+
+const stepStatus = (change: AdjustChange['kind'], code: WeekErrorCode): Status => {
+  // não é falha: não há outra disposição (RN-27)
+  if (code === 'ONLY_ARRANGEMENT') return { text: 'week.onlyArrangement', error: false };
+  if (change === 'accept' && code === 'NO_CHANGE') return { text: 'week.alreadyAccepted', error: false };
+  const known = code === 'NO_PROPOSAL' || code === 'WEEK_FROZEN' || code === 'STALE_WEEK' || code === 'LIMIT_REACHED';
+  return { text: known ? `adjust.error.${code}` : 'adjust.error.failed', error: true };
+};
+
 export function WeekScreen() {
   // `null` = semana de hoje; voltando de "Não coube", a mesma semana de antes.
   const [date, setDate] = useState<DateStr | null>(focusedWeek);
@@ -369,7 +220,11 @@ export function WeekScreen() {
   const latest = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
-  const [outcome, setOutcome] = useState<BuildOutcome | 'busy' | null>(null);
+  const [status, setStatus] = useState<Status>(null);
+  const running = useRef(false);
+  // última semana pedida: a navegação parte dela, e não da que ainda está na tela
+  const asked = useRef<DateStr | null>(null);
+  const bar = useRef<{ week: DateStr | undefined; primary: string | null }>({ week: undefined, primary: null });
 
   const load = useCallback(() => {
     const ticket = ++latest.current;
@@ -390,29 +245,61 @@ export function WeekScreen() {
   }, [load]);
 
   const go = (direction: -1 | 1) => {
-    const next = view && neighborDate(view, direction);
+    const next = view && neighborDate(view, direction, asked.current);
     if (!next) return;
-    setOutcome(null);
+    setStatus(null);
     setNotice(null);
+    asked.current = next;
     setDate(next);
   };
 
   const build = () => {
-    if (!view || outcome === 'busy') return;
-    const day = view.days[0]!.date;
-    setOutcome('busy');
-    buildWeek(day).then(
+    if (!view || running.current) return;
+    running.current = true;
+    setNotice(null);
+    setStatus(BUSY);
+    const done = (result: BuildOutcome) => {
+      running.current = false;
+      setStatus({ text: `week.build.${result}`, error: result !== 'built' });
+    };
+    buildWeek(view.days[0]!.date).then(
       (result) => {
-        setOutcome(result);
+        done(result);
         load();
       },
-      () => setOutcome('failed'),
+      () => done('failed'),
     );
   };
 
+  /** Travar, destravar, propor de novo e aceitar: um passo cada, com "Desfazer" (RN-64). */
+  const step = (change: AdjustChange, message: MessageKey) => {
+    if (!view || running.current) return;
+    running.current = true;
+    setNotice(null);
+    setStatus(null);
+    applyAdjust(view.days[0]!.date, change).then(
+      (outcome) => {
+        running.current = false;
+        if (outcome.status === 'saved') setNotice({ message, undo: outcome.undo });
+        else if (outcome.status === 'error') setStatus(stepStatus(change.kind, outcome.code));
+        load();
+      },
+      () => {
+        running.current = false;
+        setStatus(stepStatus(change.kind, 'DATA_ERROR'));
+      },
+    );
+  };
+  const lock = (block: WeekBlock) => {
+    const locked = !block.marks.includes('locked');
+    step({ kind: 'lock', sessionId: block.sessionId!, locked }, locked ? 'adjust.saved.lock' : 'adjust.saved.unlock');
+  };
+  const repropose = () => step({ kind: 'repropose' }, 'adjust.saved.repropose');
+  const accept = () => step({ kind: 'accept' }, 'adjust.saved.accept');
+
   const saved = (kind: AdjustKind, undo: UndoStep) => {
     setSheet(null);
-    setOutcome(null);
+    setStatus(null);
     setNotice({ message: `adjust.saved.${kind}`, undo });
     load();
   };
@@ -421,6 +308,27 @@ export function WeekScreen() {
   // só os tipos presentes na semana (e o escolhido, para poder desligar em outra semana)
   const types = view?.types.filter((x) => x.id === filter || view.blocks.some((b) => b.typeId === x.id)) ?? [];
   const filtered = types.find((x) => x.id === filter);
+
+  // ação principal: montar enquanto falta montar (ou há o que encaixar); depois, aceitar. O resto vai para "Opções".
+  const hasSessions = view?.blocks.some((b) => b.kind === 'session') ?? false;
+  const canAccept = hasSessions && view?.acceptance === null;
+  const primary = !hasSessions || (view?.pending ?? 0) > 0 ? 'build' : canAccept ? 'accept' : null;
+  const options: Option[] = [{ label: 'week.repropose', hint: 'week.reproposeHint', run: repropose }];
+  if (primary !== 'build') options.push({ label: 'week.build', hint: 'week.buildHint', run: build });
+  if (primary !== 'accept' && canAccept) options.push({ label: 'week.accept', hint: 'week.acceptHint', run: accept });
+
+  // na mesma semana, "Montar" vira "Aceitar" e "Aceitar" dá lugar a "Opções" sob o dedo de quem acabou de tocar
+  const week = view?.days[0]!.date;
+  useLayoutEffect(() => {
+    const before = bar.current;
+    bar.current = { week, primary };
+    if (before.week !== week) return;
+    const built = before.primary === 'build' && primary === 'accept';
+    if (!built && !(before.primary === 'accept' && primary === null)) return;
+    // o botão focado saiu da tela: o foco vai para o título, onde um segundo Enter não faz nada
+    if (built && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    armTapGuard();
+  }, [week, primary]);
 
   return (
     <>
@@ -462,6 +370,15 @@ export function WeekScreen() {
                   {t('week.addLink')}
                 </a>
               </div>
+            )}
+            {view.acceptance && (
+              <p class="week-accepted">
+                <Icon icon={faCircleCheck} />
+                <span>
+                  {t('week.accepted', { count: view.acceptance.adjustments })}
+                  {view.acceptance.after > 0 && ` ${t('week.acceptedAfter', { count: view.acceptance.after })}`}
+                </span>
+              </p>
             )}
             {view.canBuild && view.pending > 0 && <p class="hint">{t('week.pending')}</p>}
             {types.length > 0 && <Filter types={types} selected={filter} onSelect={setFilter} />}
@@ -508,18 +425,47 @@ export function WeekScreen() {
                 <span>{t('adjust.addSession')}</span>
               </button>
             )}
-            {sheet && <Sheet view={view} state={sheet} onChange={setSheet} onSaved={saved} onClose={() => setSheet(null)} />}
+            {sheet && (
+              <Sheet view={view} state={sheet} options={options} onChange={setSheet} onSaved={saved} onLock={lock} onClose={() => setSheet(null)} />
+            )}
           </>
         )}
       </main>
       {view?.canBuild && (
         <div class="week-build">
-          <UndoNotice notice={notice} onUndone={load} onFocusLost={() => title.current?.focus({ preventScroll: true })} />
-          <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
-            {t('week.build')}
-          </button>
-          <p class={outcome === null || outcome === 'busy' || outcome === 'built' ? 'hint' : 'error'} role="status">
-            {outcome !== null && t(`week.build.${outcome}`)}
+          <UndoNotice
+            notice={notice}
+            onUndone={() => {
+              setStatus(null);
+              load();
+            }}
+            onFocusLost={() => title.current?.focus({ preventScroll: true })}
+          />
+          <div class="week-actions">
+            {primary !== null && (
+              <button
+                key={primary}
+                type="button"
+                class="btn primary"
+                aria-disabled={status === BUSY}
+                onClick={primary === 'build' ? build : accept}
+              >
+                {t(primary === 'build' ? 'week.build' : 'week.accept')}
+              </button>
+            )}
+            {hasSessions && (
+              <button
+                type="button"
+                class="btn"
+                aria-label={t('week.optionsTitle')}
+                onClick={() => setSheet({ kind: 'options' })}
+              >
+                {t('week.options')}
+              </button>
+            )}
+          </div>
+          <p class={status?.error ? 'error' : 'hint'} role="status">
+            {status !== null && t(status.text)}
           </p>
         </div>
       )}

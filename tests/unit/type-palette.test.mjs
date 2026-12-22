@@ -70,6 +70,6 @@ test('a grade da semana pinta o tipo com as mesmas cores da paleta (app.css)', (
   const css = readFileSync(new URL('../../src/ui/styles/app.css', import.meta.url), 'utf8');
   for (const id of COLOR_IDS) {
     const { strong, soft, onSoft } = TYPE_COLORS[id];
-    assert.match(css, new RegExp(`\\.blk\\.c-${id} \\{\\s*--strong: ${strong};\\s*--soft: ${soft};\\s*--on-soft: ${onSoft};`));
+    assert.match(css, new RegExp(`\\.blk\\.c-${id},\\s*\\.blk-day\\.c-${id} \\{\\s*--strong: ${strong};\\s*--soft: ${soft};\\s*--on-soft: ${onSoft};`));
   }
 });
