@@ -4,7 +4,8 @@
 
 **Estado:** desenvolvimento iniciado (T-001). Existe só o **esqueleto**: Vite, Preact e TypeScript
 com as camadas em `src/`. Há o núcleo sem tela (domínio, interpretador, persistência e casos de uso) e o **shell da interface** (T-030):
-barra inferior, telas-esqueleto com estado vazio e a entrada por texto com perguntas (T-032). Nenhuma tela ainda cadastra, mostra dados salvos ou os altera.
+barra inferior, telas-esqueleto com estado vazio, a entrada por texto com perguntas (T-032) e a revisão (T-033), a única que grava
+(fixos e atividades, só ao "Confirmar"). Nenhuma tela ainda mostra dados salvos nem os altera depois.
 Testes: Vitest 5.1.2 (T-005) para o núcleo; os testes anteriores seguem em `node --test`.
 
 ## Como rodar
@@ -100,10 +101,18 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 ## Entrada por texto (T-032)
 - **Tela "Adicionar" (`#/adicionar`, `src/ui/screens/AddScreen.tsx`):** campo de 1 a 2000 caracteres (contados em pontos de código, com contador) e até 50 itens, separados por nova linha, `;` ou ponto final (`src/interpreter/segments.ts`; D-79, pendente). Trecho que não é item não conta nos 50. Fora disso há mensagem e nada é cortado (com 51 itens nada segue). O texto vai ao interpretador local por `src/app/entry.ts`, sem rede. Sem item entendido, a tela diz "Não entendi" e repete os trechos.
 - **Perguntas (`src/ui/screens/Questions.tsx`, tela 05):** dias, início, fim, duração, vezes por semana e nome, todas as pendentes na mesma tela; a barra inferior some e "Continuar" só habilita com tudo respondido. As respostas são aplicadas por `applyAnswers` (`src/interpreter/apply-answers.ts`, função pura, também usada pelo `answers` do contrato): resposta inválida ou incompatível (ex.: atravessar a meia-noite começando antes das 17:00, RN-66) mantém a pergunta; duração dita que não cabe no início escolhido vira pergunta de duração.
-- **Depois:** só um resumo ("Itens lidos: N — revisão em breve") e os trechos não entendidos. **Nada é gravado**; texto, resultado e respostas ficam em memória (`getEntry`) para a T-033 e somem ao recarregar.
+- **Depois:** a revisão (abaixo). Texto, resultado, respostas e rascunhos ficam em memória (`getEntry`) e somem ao recarregar.
 - **Limitações conhecidas da leitura (o interpretador não foi mudado para elas):** "seg a sex trabalho 9-18", "corrida sábado de manhã" e "dormir 23h" dão "Não entendi".
 - **Separação de itens:** vírgula e "e" não separam (ambíguos): o exemplo com vírgula de "Frase com vários itens" em `BUSINESS_RULES.md` ainda dá "Não entendi". O ponto depois de abreviação de dia, "min", "dr", "dra", "sr", "sra", "prof", "profa", "av", letra solta ou numeração ("1.") não separa, mesmo quando encerrava a frase. Ponto depois de abreviação com ordinal ("Profª.") também não separa. Trecho depois de um ponto só com dias, horas, duração, frequência, janela ou prioridade ("academia 3x por semana. de manhã") junta-se ao anterior.
-- **Ainda não existe:** revisão (T-033), cadastro manual, voz (T-075) e itens de subrotina por texto (T-052). O contexto do interpretador ainda não vem do banco (sem tipos, padrões de dia ativo e início da semana): os itens saem sem `typeId`, e a T-033 precisa reinterpretar com o contexto gravado.
+- **Ainda não existe:** voz (T-075) e itens de subrotina por texto (T-052). A primeira leitura (a das perguntas) não usa o banco; a revisão relê o texto com o contexto gravado.
+
+## Revisão e "Não entendi" (T-033)
+- **Onde:** passo da tela "Adicionar" (`ReviewScreen.tsx`, `DraftCard.tsx`); montagem, validação e confirmação em `src/app/review.ts`.
+- **Cartões:** nome, tipo (ícone, cor e nome), dias e horários ou duração e vezes, janela, prioridade, trecho de origem (truncado, só texto) e avisos de arredondamento, dedução, divisão de total e sobreposição (RN-05). "Editar" abre o formulário no próprio cartão; "Descartar" tira o item. Avisos de um campo somem quando ele é editado.
+- **Tipo:** vem das palavras-chave contra os tipos gravados; sem acerto, "Outros", marcado como deduzido (D-74).
+- **Gravação:** nada é gravado antes de "Confirmar", que usa `confirmReview` (tudo ou nada). Sem tipos no banco, a revisão usa uma prévia dos cinco iniciais e os grava (`seedInitialTypes`) ao confirmar, antes do lote; se o lote falhar, só os tipos ficam.
+- **"Não entendi":** cada trecho pode ser descartado ou preenchido manualmente (fixo ou atividade) na mesma revisão. Não há cadastro manual fora daqui (T-035).
+- **Limitações:** divisão desigual de total (ex.: 60 + 45) é gravada com a maior duração, com aviso, porque a atividade guarda uma duração só. "Voltar ao texto" e reenviar descarta as edições. Desfazer depois de salvar ainda não existe (T-082). Os contadores de "entendida" são da T-034.
 
 ## Testes e rastreabilidade (T-005)
 - **Vitest 5.1.2** (MIT), versão exata, `vitest.config.ts`: ambiente `node` (domain, interpreter, persistence), sem jsdom por enquanto, só `tests/unit/**/*.test.ts`. `npm run test:unit` roda `vitest run`. Cobertura (T-006): `@vitest/coverage-v8` 5.1.2 (MIT, versão exata igual à do Vitest, instalado com `--ignore-scripts`, autorizado por João no chat). `npm run test:coverage` mede `src/domain`, `src/interpreter` e `src/persistence` (a proposta entra quando viver nesses diretórios) e não mede `ui`, `app`, `pwa` nem `platform`; imprime texto e grava `coverage/coverage-summary.json` (pasta ignorada pelo Git). O alvo de 80% de linhas (G7) é só registro: não há `thresholds`, o comando não falha por limite. Limite conhecido: arquivos testados só por `node --test` (ex.: `type-catalog.ts`) aparecem com 0%, pois o provedor mede só a execução do Vitest. A suíte `coverage` em `docs/quality/test-commands.json` é `required: false`.
