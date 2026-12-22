@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- Plano revisado (D-81 a D-83), aprovado por João em 2026-12-22: tarefas T-093 a T-096 (formulário direto, instalação com uso sem internet, tela "Início", mini tutorial); T-052, T-075, T-076 e T-086 removidas do escopo. Só documentação.
 - Workflow manual `pages-app.yml` para publicar o app no GitHub Pages em teste com dados fictícios; risco SEC-06 aceito por João em 2026-12-22 (`docs/infrastructure/F0V_PAGES_RUNBOOK.md`). Nada publicado ainda. Sem dependência nova.
 - T-042 (marco M1): travar e destravar pelos detalhes da sessão (RN-25); "Aceitar semana" passa a ser a ação principal depois de montada, grava a data e congela a contagem de ajustes (RN-26), com os ajustes posteriores mostrados à parte; "Propor de novo" (RF-11, RN-27) e "Montar semana" ficam em "Opções", com aviso "Esta é a única disposição possível." quando for o caso. Travar, propor de novo e aceitar têm "Desfazer" por 10 s. E2E E-03 completo. Formato gravado sem mudança. Sem dependência nova.
 - T-042, correções da revisão: toque duplo em "Montar semana" não aceita mais a semana (a barra ignora acionamentos por 500 ms depois de trocar de botão); depois de montar pelo teclado o foco vai para o título; dois toques seguidos em "Próxima semana" avançam duas.

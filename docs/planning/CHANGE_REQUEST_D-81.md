@@ -2,6 +2,8 @@
 
 Data: 2026-12-22. Status: a mudança de escopo (D-81) foi pedida pela pessoa; as tarefas novas e os ajustes abaixo são **propostas**, à espera de aprovação. `TASK_BACKLOG.md`, PRD, regras, UX e mockups **não** foram alterados.
 
+**Atualização:** João aprovou no chat em 2026-12-22 ("Sim"). O `TASK_BACKLOG.md` foi atualizado e vale sobre os IDs provisórios abaixo (formulário T-093, instalação T-094, Início T-095, tutorial T-096; ver D-81 a D-83). PRD, regras, UX e mockups seguem por revisar.
+
 ## 1. O que a pessoa pediu
 
 > "fazer tbm um mini tutorial no começo explicando como usar o app as funcionalidades"
