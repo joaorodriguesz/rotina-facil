@@ -24,6 +24,9 @@ export interface WeekBlock {
   readonly kind: 'fixed' | 'session';
   /** Coluna 0..6, na ordem em que a semana começa. */
   readonly column: number;
+  /** Só em sessão: o registro que o ajuste altera e a atividade dele. */
+  readonly sessionId: Id | null;
+  readonly activityId: Id | null;
   readonly start: number;
   readonly end: number;
   /** `null` = sessão cuja atividade não existe mais (a tela diz "Sem nome"). */
@@ -55,6 +58,8 @@ export interface WeekView {
   /** Minutos livres do dia ativo em cada coluna, contando todos os tipos (RN-09, RN-43). */
   readonly free: readonly number[];
   readonly types: readonly RoutineType[];
+  /** Semana passada: só leitura (RN-65). */
+  readonly frozen: boolean;
   /** Semana não passada e com atividades cadastradas. */
   readonly canBuild: boolean;
   /** Atividades que não couberam (selo "N não couberam"). */
@@ -94,6 +99,8 @@ export function weekBlocks(input: {
       out.push({
         key: `f${f.id}-${day}`,
         kind: 'fixed',
+        sessionId: null,
+        activityId: null,
         column: columnOf(day, input.weekStartDay),
         start: f.start,
         end: f.end,
@@ -115,6 +122,8 @@ export function weekBlocks(input: {
     out.push({
       key: `s${s.id}`,
       kind: 'session',
+      sessionId: s.id,
+      activityId: s.activityId,
       column: columnOf(s.day, input.weekStartDay),
       start: s.start,
       end: s.start + s.minutes,
@@ -205,6 +214,7 @@ export async function loadWeekView(
     blocks,
     free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd),
     types,
+    frozen: week.frozen,
     canBuild: !week.frozen && activities.value.length > 0,
     ...weekSummary(db.value, week, context, activities.value),
   });
