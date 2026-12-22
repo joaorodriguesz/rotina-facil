@@ -1,6 +1,6 @@
 // Tela 06, "Revisar" com "Não entendi" e cadastro manual mínimo (T-033; RF-05, RF-06, RN-32, SEC-01, SEC-14).
 // Os rascunhos vivem em memória; só "Confirmar" grava. Texto da pessoa só como nó de texto.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Answers } from '../../app/entry';
 import {
   appDb,
@@ -74,6 +74,10 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+
+  // ao chegar na revisão, o foco vai para o resumo (teclado e leitor de tela)
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => summaryRef.current?.focus(), [review !== null]);
 
   useEffect(() => {
     if (review) return;
@@ -157,7 +161,7 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
   return (
     <div class="flow review">
       {back}
-      <p class="hint">{t('review.summary', { items: drafts.length, unparsed: unparsed.length })}</p>
+      <p class="hint" ref={summaryRef} tabIndex={-1}>{t('review.summary', { items: drafts.length, unparsed: unparsed.length })}</p>
       {drafts.length > 0 && (
         <ul class="cards">
           {drafts.map((draft) => (
