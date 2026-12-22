@@ -17,6 +17,8 @@ const TYPES = {
 };
 
 export async function startServer() {
+  // conteúdo entregue com 200 no lugar do arquivo do dist (simula publicação inconsistente)
+  const overrides = new Map();
   const server = createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
     const send = (status, type, body) => {
@@ -27,7 +29,7 @@ export async function startServer() {
     const file = join(dist, pathname === BASE ? 'index.html' : pathname.slice(BASE.length));
     try {
       if (!pathname.startsWith(BASE) || !file.startsWith(dist + sep)) throw new Error('fora do app');
-      send(200, TYPES[extname(file)] ?? 'application/octet-stream', await readFile(file));
+      send(200, TYPES[extname(file)] ?? 'application/octet-stream', overrides.get(pathname) ?? (await readFile(file)));
     } catch {
       send(404, 'text/plain', '');
     }
@@ -37,6 +39,7 @@ export async function startServer() {
   return {
     origin,
     app: `${origin}${BASE}`,
+    override: (name, body) => void overrides.set(`${BASE}${name}`, body),
     stop: () =>
       new Promise((done) => {
         if (!server.listening) return done();

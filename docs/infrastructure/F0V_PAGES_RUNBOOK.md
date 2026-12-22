@@ -90,6 +90,40 @@ ações fixadas por SHA; sem `npm ci` e sem secrets.
 | PR mesclado | PR de reversão |
 | Código enviado a repositório público | **Sem volta completa** (clones, cache, forks). Só tornar privado, o que no plano gratuito desliga o Pages |
 
+## Reverter uma versão do app: o endereço precisa levar um `sw.js`
+Quem já abriu o app (T-094 em diante) o recebe do cache do aparelho. Se a publicação nova **não tiver
+`sw.js`** (build anterior à T-094, `pages-f0v.yml` no mesmo endereço, ou Pages desligado), o 404 não
+remove nada: o aparelho continua abrindo a versão antiga. Publicar cada caso exige os "sim" de sempre.
+
+**Caso 1 (preferido): voltar o código, mantendo o app instalável.** Reverter só o commit ruim, nunca a
+T-094, e publicar pelo `pages-app.yml`. O build gera um `sw.js` diferente do ruim; o aparelho o baixa ao
+abrir com internet e troca quando o app é fechado por completo e reaberto. Se o commit revertido muda o
+`schemaVersion`, reverter não vale (D-63, `INFRASTRUCTURE_PLAN.md`, "Rollback").
+
+**Caso 2: tirar o app dos aparelhos** (voltar para antes da T-094 ou pôr outra página no endereço).
+Publicar junto este `sw.js`, na raiz do pacote: `public/sw.js` em uma árvore anterior à T-094, ou
+`f0v/sw.js` para o `pages-f0v.yml`. Ele apaga só os caches deste app e se desregistra; não toca nos
+dados (IndexedDB).
+
+```js
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const prefix = 'rf-' + new URL(self.registration.scope).pathname + '|';
+      for (const name of await caches.keys()) if (name.startsWith(prefix)) await caches.delete(name);
+      await self.registration.unregister();
+    })(),
+  );
+});
+```
+
+- Manter o arquivo publicado: quem não abrir o app nesse período continua com a versão antiga. Com o
+  Pages desligado não há como entregá-lo.
+- O aparelho precisa abrir o app com internet; a página nova aparece na abertura ou recarga seguinte.
+- Conferir: `curl -sS https://joaorodriguesz.github.io/rotina-facil/sw.js` responde 200 com o conteúdo acima.
+- Testado em 2026-12-22 só em localhost, no Chrome. Não testado no Pages nem em celular.
+
 ## Riscos
 - Exposição pública do código e do histórico no push (R-09).
 - Origem compartilhada (R-07, SEC-06 acima); endereço pode ser descoberto (R-23).

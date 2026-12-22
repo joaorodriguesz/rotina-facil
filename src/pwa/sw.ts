@@ -5,7 +5,7 @@
 // eles são apagados. Este arquivo não importa nada (roda como script clássico).
 
 // Preenchidos depois do empacotamento por scripts/build-precache.mjs.
-declare const __RF_FILES__: readonly string[];
+declare const __RF_FILES__: readonly (readonly [file: string, sha256: string])[];
 declare const __RF_BUILD__: string;
 // Vem de storage-keys.ts (fonte única, SEC-07) pelo `define` do vite.config.ts: `pwa` não importa outras camadas.
 declare const __RF_CACHE_PREFIX__: string;
@@ -27,13 +27,30 @@ const worker = self as unknown as WorkerScope;
 const scope = new URL(worker.registration.scope);
 const prefix = `${__RF_CACHE_PREFIX__}${scope.pathname}|`;
 const cacheName = prefix + __RF_BUILD__;
-const urls = new Set(__RF_FILES__.map((file) => new URL(file, scope).href));
+const hashes = new Map(__RF_FILES__.map(([file, hash]) => [new URL(file, scope).href, hash]));
 const page = new URL('index.html', scope).href;
 
+// Um 200 não basta: um arquivo velho (ex.: index.html da versão anterior) guardado no cache novo deixaria o app
+// em branco até a versão seguinte. Cada arquivo é conferido pelo hash do build, e nada é gravado antes de todos
+// baterem. Se um falhar, a instalação falha, a versão atual continua e o navegador tenta de novo depois.
+async function precache(): Promise<void> {
+  const files = await Promise.all(
+    [...hashes].map(async ([url, expected]) => {
+      // `reload`: não aproveitar o cache HTTP, que pode ter a versão anterior.
+      const response = await fetch(url, { cache: 'reload' });
+      if (response.status !== 200) throw new Error(`pré-cache: ${response.status} em ${url}`);
+      const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+      const actual = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      if (actual !== expected) throw new Error(`pré-cache: conteúdo diferente do build em ${url}`);
+      return [url, response] as const;
+    }),
+  );
+  const cache = await caches.open(cacheName);
+  await Promise.all(files.map(([url, response]) => cache.put(url, response)));
+}
+
 worker.addEventListener('install', (event) => {
-  // `reload`: não aproveitar o cache HTTP do servidor, que pode ter a versão anterior do index.html.
-  const requests = [...urls].map((url) => new Request(url, { cache: 'reload' }));
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)));
+  event.waitUntil(precache());
 });
 
 worker.addEventListener('activate', (event) => {
@@ -52,7 +69,7 @@ worker.addEventListener('fetch', (event) => {
   const bare = url.origin + url.pathname;
   const opensApp = request.mode === 'navigate' && (bare === scope.href || bare === page);
   const key = opensApp ? page : url.href;
-  if (!urls.has(key)) return;
+  if (!hashes.has(key)) return;
   event.respondWith(
     caches
       .open(cacheName)

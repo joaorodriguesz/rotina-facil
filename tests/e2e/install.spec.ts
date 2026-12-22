@@ -115,6 +115,66 @@ test('SEC-12: cache só com o pacote, restrito ao subcaminho, sem apagar caches 
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 });
 
+/** Pede a versão nova e devolve como a instalação terminou: `installed` ou `redundant` (falhou). */
+const update = (page: Page) =>
+  page.evaluate(async () => {
+    const registration = (await navigator.serviceWorker.getRegistration())!;
+    return new Promise<string>((done, fail) => {
+      registration.addEventListener(
+        'updatefound',
+        () => {
+          const worker = registration.installing!;
+          worker.addEventListener('statechange', () => done(worker.state), { once: true });
+        },
+        { once: true },
+      );
+      registration.update().catch(fail);
+    });
+  });
+
+const sha256 = async (text: string) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+};
+
+test('versão nova com index.html velho (200) não é instalada; com os arquivos certos, instala', async ({ app, server }) => {
+  const page = await app.newPage();
+  await openControlled(page, server.app);
+  const v1 = await cached(page);
+  const build = Object.keys(v1)[0]!.split('|')[1]!;
+
+  // v2 = v1 com outro index.html; o servidor publica o sw.js novo, mas ainda entrega o index.html velho
+  const index = await (await fetch(`${server.app}index.html`)).text();
+  const nextIndex = index.replace('</head>', '<meta name="rf-teste" content="v2"></head>');
+  expect(nextIndex).not.toBe(index);
+  const sw = await (await fetch(`${server.app}sw.js`)).text();
+  const nextSw = sw.replace(await sha256(index), await sha256(nextIndex)).replaceAll(build, 'v2v2v2v2v2v2');
+  expect(nextSw).not.toContain(await sha256(index));
+  server.override('sw.js', nextSw);
+  expect(await update(page)).toBe('redundant');
+  expect(await cached(page)).toEqual(v1);
+
+  // o arquivo certo chega: a tentativa seguinte instala e a v2 entra quando o app é reaberto
+  server.override('index.html', nextIndex);
+  expect(await update(page)).toBe('installed');
+  const next = await app.newPage();
+  // fora do escopo: olha a troca sem segurar a v1 aberta
+  await next.goto(`${server.origin}/outro-site/`);
+  await page.close();
+  await expect
+    .poll(() =>
+      next.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration('/rotina-facil/');
+        return !registration?.waiting && registration?.active?.state;
+      }),
+    )
+    .toBe('activated');
+  await next.goto(server.app);
+  await expect(next.locator('meta[name="rf-teste"]')).toHaveCount(1);
+  await expect(next.getByRole('navigation')).toBeVisible();
+  expect(Object.keys(await cached(next))).toEqual(['rf-/rotina-facil/|v2v2v2v2v2v2']);
+});
+
 test('com o servidor desligado, o app reabre e mostra os dados gravados', async ({ app, server }) => {
   const first = await app.newPage();
   await openControlled(first, `${server.app}#/texto`);
