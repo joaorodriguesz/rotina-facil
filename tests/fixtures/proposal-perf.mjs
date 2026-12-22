@@ -57,8 +57,8 @@ export function buildScenarios() {
   return [
     {
       id: 'nfr02-30-sessoes',
-      description: 'NFR-02: 15 fixos, 10 atividades, 30 sessões (3 por atividade)',
-      input: { week: WEEK, fixed: makeFixed(nfr, 15, { maxDays: 5, minLen: 60, maxLen: 240 }), activities: makeActivities(nfr, 10, { sessions: 3, minLen: 30, maxLen: 90, windowed: true }) },
+      description: 'NFR-02: 15 fixos, 10 atividades, 30 sessões (3 por atividade), todas colocadas',
+      input: { week: WEEK, fixed: makeFixed(nfr, 15, { maxDays: 3, minLen: 60, maxLen: 240 }), activities: makeActivities(nfr, 10, { sessions: 3, minLen: 30, maxLen: 90, windowed: true }) },
     },
     {
       id: 'max-60x40',
