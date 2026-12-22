@@ -155,6 +155,11 @@ export function ItemsScreen() {
             <span>{t(done)}</span>
           </p>
         )}
+        {done === 'items.saved' && (
+          <a class="btn" href="#/semana">
+            {t('items.seeWeek')}
+          </a>
+        )}
         {failure && (
           <p class="error" role="alert">
             <Icon icon={faTriangleExclamation} />

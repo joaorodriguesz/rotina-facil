@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { hasPreviousScreen } from '../routes';
 import { Editor } from './ItemFields';
 
 const TOUCHES: Record<string, readonly DraftError[]> = {
@@ -37,7 +38,14 @@ const toList = () => {
   window.location.hash = '#/itens';
 };
 
-function ItemForm({ editing }: { editing: ItemRef | null }) {
+/** "Cancelar" do "+": volta à tela anterior do app; aberto direto, segue o link para a Semana. */
+function cancel(event: Event) {
+  if (!hasPreviousScreen()) return;
+  event.preventDefault();
+  window.history.back();
+}
+
+function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromAdd?: boolean }) {
   const [items, setItems] = useState<Items | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<DraftError>>(new Set());
@@ -70,7 +78,12 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     };
   }, []);
 
-  const back = prefill ? (
+  const back = fromAdd ? (
+    <a class="btn quiet back" href="#/semana" onClick={cancel}>
+      <Icon icon={faArrowLeft} />
+      <span>{t('items.cancel')}</span>
+    </a>
+  ) : prefill ? (
     <a class="btn quiet back" href="#/dia">
       <Icon icon={faArrowLeft} />
       <span>{t('day.title')}</span>
@@ -100,9 +113,16 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     setAllowDuplicate(false);
   };
   const patch = (values: DraftPatch) => {
-    setTouched(new Set([...touched, ...Object.keys(values).flatMap((field) => TOUCHES[field] ?? [])]));
+    setTouched((previous) => {
+      const next = new Set([...previous, ...Object.keys(values).flatMap((field) => TOUCHES[field] ?? [])]);
+      // voltou a digitar a hora: o erro de grade espera o campo perder o foco
+      if ('start' in values) next.delete('start-grid');
+      if ('end' in values) next.delete('end-grid');
+      return next;
+    });
     change(editDraft(draft, values));
   };
+  const leftTime = (field: 'start' | 'end') => setTouched((previous) => new Set([...previous, `${field}-grid` as const]));
   const kind = (next: Draft['kind']) => {
     setSubmitted(false);
     setTouched(new Set());
@@ -133,7 +153,7 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     <div class="flow">
       {back}
       {!editing && (
-        <fieldset class="question">
+        <fieldset class="question" aria-describedby="kind-help">
           <legend>{t('form.kind')}</legend>
           <div class="choices">
             <label class="chip">
@@ -145,10 +165,13 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
               <span>{t('review.manualActivity')}</span>
             </label>
           </div>
+          <p class="hint" id="kind-help">
+            {t('form.kindHelp')}
+          </p>
         </fieldset>
       )}
       <fieldset class="fields" disabled={busy}>
-        <Editor draft={draft} types={items.context.types} onPatch={patch} errors={shown} />
+        <Editor draft={draft} types={items.context.types} onPatch={patch} errors={shown} onLeaveTime={leftTime} />
       </fieldset>
       {warning === 'conflict' && (
         <p class="warn" role="status">
@@ -183,6 +206,15 @@ export function NewItemScreen() {
   return (
     <Screen title={t('form.newTitle')}>
       <ItemForm key="new" editing={null} />
+    </Screen>
+  );
+}
+
+/** "+ Adicionar" (D-81): o mesmo formulário de item novo, direto, com o título do destino. */
+export function AddItemScreen() {
+  return (
+    <Screen title={t('add.title')}>
+      <ItemForm key="add" editing={null} fromAdd />
     </Screen>
   );
 }

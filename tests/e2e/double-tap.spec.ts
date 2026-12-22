@@ -10,7 +10,7 @@ const lockButton = (page: Page) => dialog(page).getByRole('button', { name: /^Tr
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime('2026-12-22T14:20:00');
-  await page.goto('/#/adicionar');
+  await page.goto('/#/texto');
 });
 
 async function enter(page: Page, text: string, confirm: string) {
@@ -97,6 +97,17 @@ for (const ms of [80, 200, 350]) {
       await expect(page).toHaveURL(screen === 'Dia' ? /#\/dia$/ : /#\/semana$/);
     });
   }
+}
+
+for (const ms of [80, 200, 350]) {
+  test(`toque duplo em "+ Adicionar" (${ms} ms) não mexe no formulário`, async ({ page }) => {
+    await page.goto('/#/semana');
+    await doubleTap(page, await center(nav(page, 'Adicionar')), ms);
+    await expect(page).toHaveURL(/#\/adicionar$/);
+    await expect(page.getByRole('radio', { name: 'Compromisso fixo' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 }
 
 test('teclado não é atrasado: ativar logo depois de um toque que abriu a folha funciona', async ({ page }) => {

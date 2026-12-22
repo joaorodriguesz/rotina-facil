@@ -32,7 +32,7 @@ const savedWeeks = (page: Page) =>
   );
 
 async function register(page: Page, text: string, items: number) {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill(text);
   await button(page, 'Entender').click();
   await button(page, items === 1 ? 'Confirmar 1 item' : `Confirmar ${items} itens`).click();

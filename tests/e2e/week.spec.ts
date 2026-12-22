@@ -47,7 +47,7 @@ async function checkGrid320(page: Page, width: number, file: string) {
 }
 
 async function addFixed(page: Page) {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page
     .getByRole('textbox', { name: 'Sua rotina com as suas palavras' })
     .fill('trabalho de segunda a sexta, 9h às 18h; faculdade terça e quinta das 19h às 22h30; plantão domingo das 22h às 6h');
@@ -140,6 +140,7 @@ test('semana vazia: estado honesto, hoje destacado, atalho para Adicionar e sem 
   await checkGrid(page, 't037-07-vazia');
   await link(page, 'Adicionar compromissos').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Adicionar');
+  await expect(page.getByRole('radio', { name: 'Compromisso fixo' })).toBeChecked();
 });
 
 test('fixos, par noturno e detalhes ao toque', async ({ page }) => {
@@ -246,7 +247,7 @@ test('sessões de semana gravada (tracejadas), curtas agrupadas, e a semana grav
 });
 
 test('grupo com nomes visíveis e fixo menor sobreposto: nome acessível contém o texto e nada some', async ({ page }) => {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page
     .getByRole('textbox', { name: 'Sua rotina com as suas palavras' })
     .fill('escondido domingo das 13h às 14h; cobre domingo das 13h às 18h');

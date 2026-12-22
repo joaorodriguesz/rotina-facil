@@ -60,7 +60,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.setOffline(true);
   page.on('request', (r) => requests.push(r.url()));
 
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page
     .getByRole('textbox', { name: 'Sua rotina com as suas palavras' })
     .fill('trabalho de segunda a sexta, 9h às 18h; academia 1h, 1 vez por semana, só à noite');

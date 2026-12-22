@@ -29,7 +29,7 @@ test.beforeEach(async ({ page, context }) => {
     problems.push(`dialog ${d.message()}`);
     void d.dismiss();
   });
-  await page.goto('/#/adicionar');
+  await page.goto('/#/texto');
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   page.on('request', (r) => requests.push(r.url()));
@@ -75,8 +75,8 @@ test('E-02: horário ambíguo mostra a pergunta e segue com a resposta, sem rede
   // o texto continua lá ao voltar e ao trocar de tela
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
   await page.getByRole('link', { name: 'Semana' }).click();
-  // exact: a Semana vazia também tem o atalho "Adicionar compromissos" (T-037)
-  await page.getByRole('link', { name: 'Adicionar', exact: true }).click();
+  // D-81: a entrada por texto não tem mais link; só a rota
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await expect(field(page)).toHaveValue('academia às 6');
 });
 

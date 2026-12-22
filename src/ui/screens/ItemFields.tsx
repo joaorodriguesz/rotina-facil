@@ -1,5 +1,5 @@
 // Campos de um fixo ou atividade e o resumo do item: usados pela revisão (tela 06) e pelo formulário (tela 12).
-// Seletores só com múltiplos de 15 min (RN-02). Nomes de tipo são dados da pessoa: só como texto (SEC-01).
+// Início e fim no seletor de hora nativo (D-82); só múltiplos de 15 min são aceitos (RN-02). Nomes de tipo são dados da pessoa: só como texto (SEC-01).
 import { crossesMidnight, PERIODS, PRIORITIES, type Draft, type DraftError, type DraftPatch, type Period } from '../../app/review';
 import type { IconId } from '../../domain/model/type-catalog';
 import type { RoutineType } from '../../domain/model/types';
@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { faBookOpen, faBriefcase, faDumbbell, faShapes, faTriangleExclamation, faUser } from '../icons/fa-solid';
 import type { IconDef } from '../icons/types';
 import { t } from '../i18n/pt-BR';
-import { clockLabel, durationLabel } from './format';
+import { clockLabel, durationLabel, timeMinutes, timeValue } from './format';
 
 export const TYPE_ICONS: Record<IconId, IconDef> = {
   briefcase: faBriefcase,
@@ -18,8 +18,6 @@ export const TYPE_ICONS: Record<IconId, IconDef> = {
 };
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
-const START_TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
-const END_TIMES = Array.from({ length: 96 }, (_, i) => (i + 1) * 15);
 const DURATIONS = Array.from({ length: 32 }, (_, i) => (i + 1) * 15);
 const SESSIONS = [1, 2, 3, 4, 5, 6, 7];
 
@@ -89,7 +87,9 @@ const FIELD_OF: Record<DraftError, Field> = {
   'title-chars': 'title',
   'days-empty': 'days',
   'start-empty': 'start',
+  'start-grid': 'start',
   'end-empty': 'end',
+  'end-grid': 'end',
   'end-not-after-start': 'end',
   'minutes-empty': 'minutes',
   'minutes-range': 'minutes',
@@ -112,15 +112,54 @@ function FieldErrors({ name, errors }: { name: Field; errors: readonly DraftErro
   );
 }
 
+/** Seletor nativo de hora. `step` não impede digitar 09:07: quem recusa é `draftErrors` (RN-02). */
+function TimeField(props: {
+  label: string;
+  value: number | null;
+  isEnd?: boolean;
+  onChange: (value: number | null) => void;
+  onBlur?: (() => void) | undefined;
+  invalid?: boolean | undefined;
+  describedBy?: string | undefined;
+}) {
+  const { label, value, isEnd, onChange, onBlur, invalid, describedBy } = props;
+  // como fim, 24:00 aparece como 00:00: o texto na tela explica
+  const midnight = isEnd === true && value === 1440;
+  return (
+    <>
+      <label class="stacked">
+        <span>{label}</span>
+        <input
+          class="text-input"
+          type="time"
+          step={900}
+          value={timeValue(value)}
+          aria-invalid={invalid}
+          aria-describedby={[describedBy, midnight && 'note-midnight'].filter(Boolean).join(' ') || undefined}
+          onInput={(e) => onChange(timeMinutes(e.currentTarget.value, isEnd ? 'end' : 'start'))}
+          onBlur={onBlur}
+        />
+      </label>
+      {midnight && (
+        <p class="hint" id="note-midnight">
+          {t('form.endMidnight')}
+        </p>
+      )}
+    </>
+  );
+}
+
 export interface EditorProps {
   readonly draft: Draft;
   readonly types: readonly RoutineType[];
   readonly onPatch: (patch: DraftPatch) => void;
   /** Erros a mostrar junto de cada campo (formulário). A revisão não passa: lista no cartão. */
   readonly errors?: readonly DraftError[];
+  /** Saiu do campo de hora: é quando o formulário pode apontar o horário fora da grade. */
+  readonly onLeaveTime?: (field: 'start' | 'end') => void;
 }
 
-export function Editor({ draft, types, onPatch, errors = [] }: EditorProps) {
+export function Editor({ draft, types, onPatch, errors = [], onLeaveTime }: EditorProps) {
   const marks = (field: Field, also?: DraftError) => {
     const own = errors.some((code) => FIELD_OF[code] === field);
     const other = also !== undefined && errors.includes(also) ? also : undefined;
@@ -163,10 +202,23 @@ export function Editor({ draft, types, onPatch, errors = [] }: EditorProps) {
             </div>
           </fieldset>
           <FieldErrors name="days" errors={errors} />
-          <Select label={t('review.field.start')} value={draft.start} options={START_TIMES} text={clockLabel} onChange={(start) => onPatch({ start })} {...marks('start', 'end-not-after-start')} />
+          <TimeField label={t('review.field.start')} value={draft.start} onChange={(start) => onPatch({ start })} onBlur={() => onLeaveTime?.('start')} {...marks('start', 'end-not-after-start')} />
           <FieldErrors name="start" errors={errors} />
-          <Select label={t('review.field.end')} value={draft.end} options={END_TIMES} text={clockLabel} onChange={(end) => onPatch({ end })} {...marks('end')} />
+          <TimeField
+            label={t('review.field.end')}
+            value={draft.end}
+            isEnd
+            onChange={(end) => onPatch({ end })}
+            onBlur={() => onLeaveTime?.('end')}
+            invalid={marks('end').invalid}
+            describedBy={marks('end').describedBy}
+          />
           <FieldErrors name="end" errors={errors} />
+          {draft.start !== null && draft.end !== null && crossesMidnight(draft.start, draft.end) && (
+            <p class="hint" role="status">
+              {t('form.overnight')}
+            </p>
+          )}
         </>
       ) : (
         <>

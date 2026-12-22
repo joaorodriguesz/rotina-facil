@@ -46,7 +46,7 @@ test.beforeEach(async ({ page, context }) => {
   });
   page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
   page.on('pageerror', (e) => problems.push(e.message));
-  await page.goto('/#/adicionar');
+  await page.goto('/#/itens');
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   page.on('request', (r) => requests.push(r.url()));
@@ -58,12 +58,14 @@ test.afterEach(() => {
 });
 
 test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repetido, sem rede', async ({ page }) => {
-  await link(page, 'Cadastrar por formulário').click();
-  await expect(heading(page)).toHaveText('Novo item');
+  await link(page, 'Adicionar').click();
+  await expect(heading(page)).toHaveText('Adicionar');
   await expect(page.getByRole('navigation')).toBeHidden();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   // salvar vazio mostra um erro em cada campo, ligado a ele
+  // passa a guarda de toque duplo (tap-guard.ts): o toque cai no mesmo ponto do anterior
+  await page.waitForTimeout(600);
   await button(page, 'Salvar').click();
   await expect(name(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(name(page)).toHaveAccessibleDescription('Dê um nome.');
@@ -75,15 +77,14 @@ test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repeti
 
   await name(page).fill('<b>Expediente</b>');
   await days(page).getByText('Seg', { exact: true }).click();
-  await page.getByLabel('Início').selectOption('600');
-  await page.getByLabel('Fim').selectOption('600');
+  await page.getByLabel('Início').fill('10:00');
+  await page.getByLabel('Fim').fill('10:00');
   await expect(page.getByLabel('Início')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByLabel('Fim')).toHaveAccessibleDescription(/O fim precisa ser depois do início/);
   await expect(button(page, 'Salvar')).toBeDisabled();
-  // só múltiplos de 15; o fim vai até 24:00
-  const values = await page.getByLabel('Fim').locator('option').evaluateAll((o) => o.map((x) => Number((x as HTMLOptionElement).value)));
-  expect(values.every((v) => v % 15 === 0)).toBe(true);
-  await page.getByLabel('Fim').selectOption({ label: '24:00' });
+  // passo de 15 min; 00:00 no fim é 24:00
+  await expect(page.getByLabel('Fim')).toHaveAttribute('step', '900');
+  await page.getByLabel('Fim').fill('00:00');
   await button(page, 'Salvar').click();
 
   await expect(heading(page)).toHaveText('Meus itens');
@@ -96,8 +97,8 @@ test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repeti
   await name(page).fill('Plantão');
   await days(page).getByText('Seg', { exact: true }).click();
   await days(page).getByText('Dom', { exact: true }).click();
-  await page.getByLabel('Início').selectOption('1320');
-  await page.getByLabel('Fim').selectOption('360');
+  await page.getByLabel('Início').fill('22:00');
+  await page.getByLabel('Fim').fill('06:00');
   await expect(page.getByText('Já existe um compromisso fixo nesse horário.')).toBeVisible();
   await check(page, 't035-12-conflito');
   await button(page, 'Salvar').click();
@@ -110,8 +111,8 @@ test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repeti
   await link(page, 'Novo item').click();
   await name(page).fill('Outro');
   await days(page).getByText('Seg', { exact: true }).click();
-  await page.getByLabel('Início').selectOption('600');
-  await page.getByLabel('Fim').selectOption({ label: '24:00' });
+  await page.getByLabel('Início').fill('10:00');
+  await page.getByLabel('Fim').fill('00:00');
   await expect(button(page, 'Salvar')).toBeDisabled();
   await page.getByText('Salvar o repetido mesmo assim').click();
   await expect(button(page, 'Salvar')).toBeEnabled();
@@ -124,7 +125,7 @@ test('atividade: criar, editar e remover com confirmação, sem rede', async ({ 
   await check(page, 't035-itens-vazio');
 
   await link(page, 'Novo item').click();
-  await page.getByText('Atividade a encaixar').click();
+  await page.getByText('Atividade a encaixar', { exact: true }).click();
   await button(page, 'Salvar').click();
   await expect(page.getByLabel('Duração de cada vez')).toHaveAccessibleDescription('Escolha a duração.');
   await expect(page.getByLabel('Vezes por semana')).toHaveAccessibleDescription('Escolha quantas vezes por semana.');
@@ -168,21 +169,21 @@ test('atividade: criar, editar e remover com confirmação, sem rede', async ({ 
 });
 
 test('fixo noturno: editar e remover valem para o par; limite de 40 atividades avisa sem gravar', async ({ page }) => {
-  await link(page, 'Cadastrar por formulário').click();
+  await link(page, 'Adicionar').click();
   await name(page).fill('Plantão');
   await days(page).getByText('Sex', { exact: true }).click();
-  await page.getByLabel('Início').selectOption('1320');
-  await page.getByLabel('Fim').selectOption('360');
+  await page.getByLabel('Início').fill('22:00');
+  await page.getByLabel('Fim').fill('06:00');
   await button(page, 'Salvar').click();
   await button(page, 'Editar Plantão').click();
-  await page.getByLabel('Início').selectOption('540');
-  await page.getByLabel('Fim').selectOption('600');
+  await page.getByLabel('Início').fill('09:00');
+  await page.getByLabel('Fim').fill('10:00');
   await button(page, 'Salvar').click();
   await expect(card(page, 'Plantão')).toContainText('Sex, 09:00–10:00');
   expect(await all(page, 'fixed')).toMatchObject([{ id: 1, days: [4], start: 540, end: 600, pairId: null }]);
   await button(page, 'Editar Plantão').click();
-  await page.getByLabel('Início').selectOption('1320');
-  await page.getByLabel('Fim').selectOption('360');
+  await page.getByLabel('Início').fill('22:00');
+  await page.getByLabel('Fim').fill('06:00');
   await button(page, 'Salvar').click();
   await expect(card(page, 'Plantão')).toContainText('vira dois blocos');
   await button(page, 'Remover Plantão').click();
@@ -213,7 +214,7 @@ test('fixo noturno: editar e remover valem para o par; limite de 40 atividades a
       }),
   );
   await link(page, 'Novo item').click();
-  await page.getByText('Atividade a encaixar').click();
+  await page.getByText('Atividade a encaixar', { exact: true }).click();
   await name(page).fill('Mais uma');
   await page.getByLabel('Duração de cada vez').selectOption('30');
   await page.getByLabel('Vezes por semana').selectOption('1');
