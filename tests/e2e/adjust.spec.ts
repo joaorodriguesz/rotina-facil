@@ -160,8 +160,19 @@ test('E-03: mover, mudar duração, adicionar e remover, com confirmações, err
   ).toBe(true);
   await shot(page, 't041-07-sobrepostas');
 
-  // remover e desfazer
+  // remover pede confirmação (RF-16, RN-61): "Cancelar" tem o foco e não grava
   await act(page, /2 itens: academia, Dom 27/, 'Remover');
+  const question = page.getByRole('alertdialog', { name: 'Remover sessão' });
+  await expect(question).toHaveAccessibleDescription(/^Remover “academia” de Dom 27, 15:00–/);
+  await expect(button(page, 'Cancelar')).toBeFocused();
+  await shot(page, 't041-11-remover');
+  await button(page, 'Cancelar').click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await week(page)).sessions).toHaveLength(2);
+
+  // confirmar remove, e ainda dá para desfazer
+  await act(page, /2 itens: academia, Dom 27/, 'Remover');
+  await question.getByRole('button', { name: 'Remover', exact: true }).click();
   await expect(status(page, 'Sessão removida.')).toBeVisible();
   expect((await week(page)).sessions).toHaveLength(1);
   await button(page, 'Desfazer').click();
@@ -198,6 +209,8 @@ test('só teclado: mover por Enter e desfazer com o foco no aviso', async ({ pag
   await expect(button(page, 'Desfazer')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(status(page, 'Desfeito.')).toBeVisible();
+  // o botão sai da tela e o foco vai para o título, não para o `body`
+  await expect(page.getByRole('heading', { level: 1, name: 'Semana' })).toBeFocused();
 
   await expect(button(page, 'academia, Dom 27, 15:00 a 16:00, sessão, travada')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^academia, Dom 27/ })).toHaveCount(0);
@@ -210,4 +223,25 @@ test('só teclado: mover por Enter e desfazer com o foco no aviso', async ({ pag
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
   expect((await week(page)).adjustments).toBe(0);
+
+  // remover: Enter no padrão ("Cancelar") não apaga; Tab leva a "Remover"
+  const askRemove = async () => {
+    await gym(page).focus();
+    await page.keyboard.press('Enter');
+    await dialog(page).getByRole('button', { name: /^Remover: / }).focus();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Cancelar')).toBeFocused();
+  };
+  await askRemove();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  expect((await week(page)).sessions).toHaveLength(1);
+  await askRemove();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await askRemove();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Desfazer')).toBeFocused();
+  expect((await week(page)).sessions).toHaveLength(0);
 });

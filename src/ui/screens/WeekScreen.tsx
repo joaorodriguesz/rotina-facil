@@ -123,9 +123,18 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
   );
 }
 
-type SheetState = { readonly kind: 'details'; readonly blocks: readonly WeekBlock[] } | AdjustMode;
+type SheetState =
+  | { readonly kind: 'details'; readonly blocks: readonly WeekBlock[] }
+  | { readonly kind: 'remove'; readonly block: WeekBlock }
+  | AdjustMode;
 
-const SHEET_TITLES = { details: 'week.details', move: 'adjust.moveTitle', duration: 'adjust.durationTitle', add: 'adjust.addSession' } as const;
+const SHEET_TITLES = {
+  details: 'week.details',
+  remove: 'adjust.removeTitle',
+  move: 'adjust.moveTitle',
+  duration: 'adjust.durationTitle',
+  add: 'adjust.addSession',
+} as const;
 
 interface SheetProps {
   readonly view: WeekView;
@@ -145,7 +154,9 @@ function Sheet({ view, state, onChange, onSaved, onClose }: SheetProps) {
     <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
       <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>
       {state.kind === 'details' ? (
-        <Details view={view} blocks={state.blocks} onChange={onChange} onSaved={onSaved} onClose={close} />
+        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} />
+      ) : state.kind === 'remove' ? (
+        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onCancel={close} />
       ) : (
         <AdjustForm key={state.kind} view={view} mode={state} onSaved={onSaved} onCancel={close} />
       )}
@@ -153,15 +164,19 @@ function Sheet({ view, state, onChange, onSaved, onClose }: SheetProps) {
   );
 }
 
-type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onSaved' | 'onClose'> & { readonly blocks: readonly WeekBlock[] };
+type RemoveProps = Pick<SheetProps, 'view' | 'onSaved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
 
-function Details({ view, blocks, onChange, onSaved, onClose }: DetailsProps) {
+/** RF-16, RN-61: remover pede confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
+function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
   const [error, setError] = useState<WeekErrorCode | null>(null);
   const busy = useRef(false);
-  const remove = (sessionId: Id) => {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  const day = view.days[block.column]!;
+  const remove = () => {
     if (busy.current) return;
     busy.current = true;
-    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId }).then(
+    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
       (outcome) => {
         busy.current = false;
         if (outcome.status === 'saved') onSaved('remove', outcome.undo);
@@ -173,7 +188,36 @@ function Details({ view, blocks, onChange, onSaved, onClose }: DetailsProps) {
       },
     );
   };
-  const action = (block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
+  return (
+    <div class="adjust" role="alertdialog" aria-labelledby="sheet-title" aria-describedby="remove-question">
+      <div id="remove-question">
+        <p>
+          {t('adjust.removeQuestion', {
+            title: titleOf(block),
+            day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
+            start: clockLabel(block.start),
+            end: clockLabel(block.end),
+          })}
+        </p>
+        <p class="hint">{t('adjust.removeHint')}</p>
+      </div>
+      {error !== null && <ErrorLine text={adjustError(error)} />}
+      <div class="confirm">
+        <button ref={cancel} type="button" class="btn" onClick={onCancel}>
+          {t('items.cancel')}
+        </button>
+        <button type="button" class="btn danger" onClick={remove}>
+          {t('adjust.remove')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose'> & { readonly blocks: readonly WeekBlock[] };
+
+function Details({ view, blocks, onChange, onClose }: DetailsProps) {
+  const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
     <button
       type="button"
       class={danger ? 'btn danger' : 'btn'}
@@ -220,7 +264,7 @@ function Details({ view, blocks, onChange, onSaved, onClose }: DetailsProps) {
                     {action(block, t('adjust.move'), () => onChange({ kind: 'move', block }))}
                     {action(block, t('adjust.changeDuration'), () => onChange({ kind: 'duration', block }))}
                     {view.canBuild && action(block, t('adjust.addAnother'), () => onChange({ kind: 'add', activityId: block.activityId }))}
-                    {action(block, t('adjust.remove'), () => remove(block.sessionId!), true)}
+                    {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
                   </div>
                 )}
               </div>
@@ -228,7 +272,6 @@ function Details({ view, blocks, onChange, onSaved, onClose }: DetailsProps) {
           );
         })}
       </ul>
-      {error !== null && <ErrorLine text={adjustError(error)} />}
       <button type="button" class="btn" autofocus onClick={onClose}>
         {t('week.close')}
       </button>
@@ -324,6 +367,7 @@ export function WeekScreen() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const latest = useRef(0);
+  const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
   const [outcome, setOutcome] = useState<BuildOutcome | 'busy' | null>(null);
 
@@ -381,7 +425,9 @@ export function WeekScreen() {
   return (
     <>
       <header class="top">
-        <h1>{t('week.title')}</h1>
+        <h1 ref={title} tabIndex={-1}>
+          {t('week.title')}
+        </h1>
       </header>
       <main class="week-main">
         {failed && (
@@ -468,7 +514,7 @@ export function WeekScreen() {
       </main>
       {view?.canBuild && (
         <div class="week-build">
-          <UndoNotice notice={notice} onUndone={load} />
+          <UndoNotice notice={notice} onUndone={load} onFocusLost={() => title.current?.focus({ preventScroll: true })} />
           <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
             {t('week.build')}
           </button>

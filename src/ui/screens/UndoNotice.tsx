@@ -17,7 +17,14 @@ const undoMessage = (code: WeekErrorCode): MessageKey => {
   return code === 'WEEK_FROZEN' ? 'undo.frozen' : 'undo.failed';
 };
 
-export function UndoNotice({ notice, onUndone }: { notice: Notice | null; onUndone: () => void }) {
+interface Props {
+  readonly notice: Notice | null;
+  readonly onUndone: () => void;
+  /** O botão vai sair da tela com o foco nele: quem chama leva o foco a um alvo estável, para não cair no `body`. */
+  readonly onFocusLost: () => void;
+}
+
+export function UndoNotice({ notice, onUndone, onFocusLost }: Props) {
   const [state, setState] = useState<{ readonly of: Notice; readonly result: MessageKey | 'gone' } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const expired = useRef(false);
@@ -31,7 +38,9 @@ export function UndoNotice({ notice, onUndone }: { notice: Notice | null; onUndo
     button.current?.focus();
     const timer = setTimeout(() => {
       expired.current = true;
-      if (!button.current?.matches(':focus-visible')) setState((s) => (s?.of === notice ? s : { of: notice, result: 'gone' }));
+      if (button.current?.matches(':focus-visible')) return;
+      if (button.current && document.activeElement === button.current) onFocusLost();
+      setState((s) => (s?.of === notice ? s : { of: notice, result: 'gone' }));
     }, UNDO_MS);
     return () => clearTimeout(timer);
   }, [notice]);
@@ -40,6 +49,11 @@ export function UndoNotice({ notice, onUndone }: { notice: Notice | null; onUndo
     if (!notice || busy.current) return;
     busy.current = true;
     void notice.undo().then((result) => {
+      // o toque pode não focar o botão: aí o foco já está no `body`
+      if (document.activeElement === button.current || document.activeElement === document.body) {
+        expired.current = false; // o `blur` da saída não pode apagar o resultado
+        onFocusLost();
+      }
       setState({ of: notice, result: result === 'undone' ? 'undo.done' : undoMessage(result) });
       onUndone();
     });
