@@ -1,16 +1,8 @@
 // Telas-esqueleto (T-030): título e estado vazio honesto. Cada uma ganha seu arquivo na tarefa que a implementa.
 import { EmptyState } from '../components/EmptyState';
 import { Screen } from '../components/Screen';
-import { faCalendarDay, faCalendarWeek, faListCheck } from '../icons/fa-solid';
+import { faCalendarDay, faListCheck } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
-
-export function WeekScreen() {
-  return (
-    <Screen title={t('week.title')}>
-      <EmptyState icon={faCalendarWeek} message={t('week.empty')} hint={t('week.emptyHint')} />
-    </Screen>
-  );
-}
 
 export function DayScreen() {
   return (

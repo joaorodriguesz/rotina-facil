@@ -75,7 +75,8 @@ test('E-02: horário ambíguo mostra a pergunta e segue com a resposta, sem rede
   // o texto continua lá ao voltar e ao trocar de tela
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
   await page.getByRole('link', { name: 'Semana' }).click();
-  await page.getByRole('link', { name: 'Adicionar' }).click();
+  // exact: a Semana vazia também tem o atalho "Adicionar compromissos" (T-037)
+  await page.getByRole('link', { name: 'Adicionar', exact: true }).click();
   await expect(field(page)).toHaveValue('academia às 6');
 });
 

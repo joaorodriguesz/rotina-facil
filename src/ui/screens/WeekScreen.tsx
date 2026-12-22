@@ -1,0 +1,255 @@
+// Visão da semana (tela 07; T-037; RF-13, RN-33, RN-08, RN-65). Só leitura: tocar num bloco abre os detalhes.
+// Nomes são dados da pessoa: só como texto (SEC-01). Marcas, filtro e "Montar semana" são das T-038 e T-039.
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { loadWeekView, neighborDate, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
+import type { DateStr } from '../../domain/time/calendar';
+import { Icon } from '../components/Icon';
+import { faChevronRight, faShapes } from '../icons/fa-solid';
+import { t, type MessageKey } from '../i18n/pt-BR';
+import { clockLabel } from './format';
+import { TYPE_ICONS } from './ItemFields';
+import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
+
+const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
+const monthName = (month: number): string => t(`month.${month}` as MessageKey);
+
+function rangeLabel(view: WeekView): string {
+  const first = view.days[0]!;
+  const last = view.days[6]!;
+  const ends = { from: first.dayOfMonth, to: last.dayOfMonth, fromMonth: monthName(first.month), toMonth: monthName(last.month) };
+  if (first.year !== last.year) return t('week.rangeYears', { ...ends, fromYear: first.year, toYear: last.year });
+  const range = first.month === last.month ? t('week.range', { ...ends, month: ends.toMonth }) : t('week.rangeMonths', ends);
+  return first.year === view.currentYear ? range : t('week.withYear', { range, year: first.year });
+}
+
+const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) => x.id === block.typeId);
+const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
+const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
+
+function blockLabel(view: WeekView, block: WeekBlock): string {
+  const day = view.days[block.column]!;
+  return t('week.blockLabel', {
+    title: titleOf(block),
+    day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
+    start: clockLabel(block.start),
+    end: clockLabel(block.end),
+    kind: t(block.kind === 'fixed' ? 'week.kind.fixed' : 'week.kind.session'),
+  });
+}
+
+/** Posição por propriedades de CSS postas via DOM: a CSP e o check:sinks não admitem atributo `style`. */
+const place =
+  (top: number, height: number) =>
+  (el: HTMLElement | null): void => {
+    el?.style.setProperty('--top', `${top}px`);
+    el?.style.setProperty('--height', `${height}px`);
+  };
+
+const titled = (x: Placed<WeekBlock>): boolean => x.height >= TITLE_MIN_PX;
+
+/** Posição do bloco no alvo, mais a camada e o recuo dos sobrepostos. */
+const layer = (x: Placed<WeekBlock>) => (el: HTMLElement | null) => {
+  place(x.top, x.height)(el);
+  el?.style.setProperty('--depth', `${x.depth}`);
+  el?.style.setProperty('--inset', `${x.inset}px`);
+};
+
+function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<WeekBlock>; onOpen: (blocks: readonly WeekBlock[]) => void }) {
+  const blocks = cluster.items.map((x) => x.item);
+  let label = blockLabel(view, blocks[0]!);
+  if (blocks.length > 1) {
+    label = t('week.groupLabel', { count: blocks.length, items: blocks.map((b) => blockLabel(view, b)).join('; ') });
+    // WCAG 2.5.3: o nome começa pelo texto visível, na mesma ordem
+    const titles = cluster.items.filter(titled).map((x) => titleOf(x.item));
+    if (titles.length > 0) label = t('week.groupNamed', { titles: titles.join(' '), group: label });
+  }
+  return (
+    <button type="button" class="slot" aria-label={label} ref={place(cluster.top, cluster.height)} onClick={() => onOpen(blocks)}>
+      {cluster.items.map((placed) => {
+        const { item, height, depth } = placed;
+        const size = `${height < TINY_PX ? ' tiny' : ''}${height < ICON_MIN_PX ? ' micro' : ''}${depth > 0 ? ' over' : ''}`;
+        return [
+          <span key={item.key} class={`blk ${item.kind}${size} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={layer(placed)}>
+            {height >= MICRO_ICON_PX && <Icon icon={iconOf(view, item)} />}
+            {titled(placed) && <span class="blk-title">{titleOf(item)}</span>}
+          </span>,
+          // separa os nomes no texto visível
+          ' ',
+        ];
+      })}
+    </button>
+  );
+}
+
+function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly WeekBlock[]; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
+      <h2 id="sheet-title">{t('week.details')}</h2>
+      <ul class="rows">
+        {blocks.map((block) => {
+          const type = typeOf(view, block);
+          const day = view.days[block.column]!;
+          return (
+            <li key={block.key} class="row">
+              <span class={`swatch c-${type?.colorId ?? 'slate'}`}>
+                <Icon icon={iconOf(view, block)} />
+              </span>
+              <div class="row-text">
+                <h3>{titleOf(block)}</h3>
+                <p>
+                  {t('week.detailTime', {
+                    day: dayName(day),
+                    date: day.dayOfMonth,
+                    start: clockLabel(block.start),
+                    end: clockLabel(block.end),
+                  })}
+                </p>
+                <p class="hint">{t(block.kind === 'fixed' ? 'week.detailKind.fixed' : 'week.detailKind.session')}</p>
+                {type && <p class="hint">{type.name}</p>}
+                {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
+                {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" class="btn" autofocus onClick={() => dialog.current?.close()}>
+        {t('week.close')}
+      </button>
+    </dialog>
+  );
+}
+
+function Grid({ view, range, onOpen }: { view: WeekView; range: Range; onOpen: (blocks: readonly WeekBlock[]) => void }) {
+  const height = gridHeight(range);
+  return (
+    <div class="week" role="group" aria-label={t('week.group', { range: rangeLabel(view) })}>
+      <span />
+      {view.days.map((day) => (
+        <div
+          key={day.date}
+          class={day.today ? 'week-day today' : 'week-day'}
+          role="heading"
+          aria-level={3}
+          aria-current={day.today ? 'date' : undefined}
+          aria-label={t(day.today ? 'week.today' : 'week.dayHeader', { day: dayName(day), date: day.dayOfMonth })}
+        >
+          <span>{dayName(day)}</span>
+          <span>{day.dayOfMonth}</span>
+        </div>
+      ))}
+      <div class="week-hours" aria-hidden="true" ref={place(0, height)}>
+        {hourMarks(range).map((mark) => (
+          <span key={mark.hour} ref={place(mark.top, 0)}>
+            {mark.hour}
+          </span>
+        ))}
+      </div>
+      {view.days.map((day, column) => (
+        <div key={day.date} class={day.today ? 'week-column today' : 'week-column'} ref={place(0, height)}>
+          {layoutDay(
+            view.blocks.filter((b) => b.column === column),
+            range,
+          ).map((cluster) => (
+            <Block key={cluster.items[0]!.item.key} view={view} cluster={cluster} onOpen={onOpen} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type Load = { readonly view: WeekView | null; readonly failed: boolean };
+
+export function WeekScreen() {
+  // `null` = semana de hoje.
+  const [date, setDate] = useState<DateStr | null>(null);
+  const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
+  const [open, setOpen] = useState<readonly WeekBlock[] | null>(null);
+  const latest = useRef(0);
+
+  const load = useCallback(() => {
+    const ticket = ++latest.current;
+    // só a leitura mais recente vale (toques rápidos em "próxima")
+    const done = (next: Load) => ticket === latest.current && setLoad(next);
+    loadWeekView(date).then(
+      (result) => done(result.ok ? { view: result.value, failed: false } : { view: null, failed: true }),
+      () => done({ view: null, failed: true }),
+    );
+  }, [date]);
+  useEffect(() => load(), [load]);
+  // app instalado que ficou aberto de um dia para o outro: "hoje" é relido ao voltar
+  useEffect(() => {
+    const refresh = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [load]);
+
+  const go = (direction: -1 | 1) => {
+    const next = view && neighborDate(view, direction);
+    if (next) setDate(next);
+  };
+
+  return (
+    <>
+      <header class="top">
+        <h1>{t('week.title')}</h1>
+      </header>
+      <main class="week-main">
+        {failed && (
+          <div class="stack">
+            <p class="error" role="alert">
+              {t('week.loadFailed')}
+            </p>
+            <button type="button" class="btn" onClick={load}>
+              {t('review.retry')}
+            </button>
+          </div>
+        )}
+        {!failed && !view && <p role="status">{t('week.loading')}</p>}
+        {view && (
+          <>
+            <div class="week-nav">
+              <button type="button" class="btn quiet" aria-label={t('week.previous')} onClick={() => go(-1)}>
+                <span class="flip">
+                  <Icon icon={faChevronRight} />
+                </span>
+              </button>
+              <h2 aria-live="polite">{rangeLabel(view)}</h2>
+              <button type="button" class="btn quiet" aria-label={t('week.next')} onClick={() => go(1)}>
+                <Icon icon={faChevronRight} />
+              </button>
+            </div>
+            {view.blocks.length === 0 && (
+              <div class="week-empty">
+                <p class="empty-message">{t('week.empty')}</p>
+                <p class="hint">{t('week.emptyHint')}</p>
+                <a class="btn primary" href="#/adicionar">
+                  {t('week.addLink')}
+                </a>
+              </div>
+            )}
+            {view.unscheduledActivities && <p class="hint">{t('week.unscheduled')}</p>}
+            <Grid view={view} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={setOpen} />
+            {view.blocks.length > 0 && (
+              <ul class="legend">
+                <li>
+                  <span class="key fixed" />
+                  {t('week.legendFixed')}
+                </li>
+                <li>
+                  <span class="key session" />
+                  {t('week.legendSession')}
+                </li>
+              </ul>
+            )}
+            {open && <Details view={view} blocks={open} onClose={() => setOpen(null)} />}
+          </>
+        )}
+      </main>
+    </>
+  );
+}

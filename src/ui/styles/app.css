@@ -550,3 +550,274 @@ a.btn.back {
 .window > .btn {
   grid-column: 1 / -1;
 }
+
+/* Visão da semana (tela 07). Largura: 360 px - 8 px de margem - 20 px das horas = 7 colunas de 47 px. */
+html {
+  scroll-padding-bottom: 80px;
+}
+
+main.week-main {
+  gap: 8px;
+  padding: 0 4px 16px;
+}
+
+.week-main > p,
+.week-main > .stack {
+  padding: 0 12px;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.week-nav h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+  text-align: center;
+}
+
+.week-nav .btn.quiet {
+  align-self: auto;
+}
+
+.flip {
+  display: flex;
+  transform: rotate(180deg);
+}
+
+.week-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  text-align: center;
+}
+
+.week-empty p {
+  margin: 0;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: 20px repeat(7, minmax(0, 1fr));
+  row-gap: 4px;
+}
+
+.week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Hoje: cabeçalho preenchido (forma) e coluna realçada. */
+.week-day.today {
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.week-hours,
+.week-column {
+  position: relative;
+  height: var(--height);
+}
+
+.week-hours span {
+  position: absolute;
+  top: var(--top);
+  right: 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+/* Uma linha a cada hora (44 px, como em week-geometry.ts). */
+.week-column {
+  border-left: 1px solid var(--line);
+  background: repeating-linear-gradient(transparent 0 43px, var(--line) 43px 44px);
+}
+
+.week-column.today {
+  background-color: #f0fdfa;
+}
+
+.slot {
+  position: absolute;
+  top: var(--top);
+  left: 1px;
+  right: 1px;
+  height: var(--height);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  isolation: isolate;
+}
+
+.blk {
+  position: absolute;
+  z-index: var(--depth);
+  top: var(--top);
+  left: var(--inset);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: var(--height);
+  overflow: hidden;
+  padding-top: 2px;
+  border: 2px solid var(--strong);
+  border-radius: 6px;
+}
+
+.blk .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.blk.tiny {
+  justify-content: center;
+  padding: 0;
+  border-width: 1px;
+}
+
+.blk.tiny .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* Uma linha com reticências: a coluna tem pouco mais de 40 px; o nome inteiro está nos detalhes. */
+.blk.micro .icon {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+/* sobrepostos: o de cima recua e ganha um contorno, para o de baixo aparecer */
+.blk.over {
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.blk-title {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 1px 0;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fixo sólido, sessão tracejada (D-34, RN-33). */
+.blk.fixed {
+  background: var(--strong);
+  color: var(--surface);
+}
+
+.blk.session {
+  border-style: dashed;
+  background: var(--soft);
+  color: var(--on-soft);
+}
+
+.blk.c-blue {
+  --strong: #1d4ed8;
+  --soft: #dbeafe;
+  --on-soft: #1e3a8a;
+}
+
+.blk.c-purple {
+  --strong: #6d28d9;
+  --soft: #ede9fe;
+  --on-soft: #4c1d95;
+}
+
+.blk.c-green {
+  --strong: #15803d;
+  --soft: #dcfce7;
+  --on-soft: #14532d;
+}
+
+.blk.c-orange {
+  --strong: #b45309;
+  --soft: #ffedd5;
+  --on-soft: #7c2d12;
+}
+
+.blk.c-slate {
+  --strong: #475569;
+  --soft: #e2e8f0;
+  --on-soft: #1e293b;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.key {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--muted);
+  border-radius: 3px;
+}
+
+.key.fixed {
+  background: var(--muted);
+}
+
+.key.session {
+  border-style: dashed;
+}
+
+/* Folha inferior com os detalhes. */
+.sheet {
+  width: 100%;
+  max-width: 430px;
+  max-height: 80dvh;
+  margin: auto auto 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sheet::backdrop {
+  background: rgb(15 23 42 / 0.45);
+}
+
+.sheet h2,
+.sheet h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.sheet .btn {
+  width: 100%;
+  margin-top: 12px;
+}
