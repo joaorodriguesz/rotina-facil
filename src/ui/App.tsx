@@ -16,7 +16,7 @@ export function App() {
   const route = useRoute();
   const { title, view: View } = SCREENS[route];
   useEffect(() => {
-    document.title = `${t(title)} · RotinaFácil`;
+    document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
   return (
     <div class="app">

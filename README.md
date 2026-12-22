@@ -23,7 +23,7 @@ npm run test:unit         # Vitest (tests/unit/**/*.test.ts)
 npm run test:unit-node    # node --test (tests/unit/**/*.test.mjs)
 npm run test:coverage     # Vitest + cobertura de linhas do núcleo (T-006, G7: registro, não bloqueio)
 npm run check:trace       # rastreabilidade RN -> teste (G6, D-56)
-npm run check:static      # check-layers + check-sinks + check-icons + check-trace
+npm run check:static      # check-layers + check-sinks + check-icons + check-i18n + check-trace
 npm run check:static:selftest   # roda as fixtures de violação e as limpas das verificações
 ```
 
@@ -91,7 +91,7 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 
 ## Shell da interface (T-030)
 - **Navegação:** barra inferior Semana, Dia, Adicionar, Tarefas e Mais (D-33), rota por hash (`#/semana`, `#/dia`, `#/adicionar`, `#/tarefas`, `#/mais`; hash desconhecido cai na semana) em `src/ui/routes.ts`. Coluna única de até 430 px, só tema claro (D-37).
-- **Textos:** todos em `src/ui/i18n/pt-BR.ts`; nenhum texto fixo em componente (a varredura automática é de T-031). Exceção: o nome do app no título do documento.
+- **Textos:** todos em `src/ui/i18n/pt-BR.ts`; nenhum texto fixo em componente. `npm run check:i18n` (`scripts/check-i18n.mjs`, parte de `check:static`, parser do TypeScript) reprova texto fixo em JSX (nós de texto, expressões, atributos visíveis e props de componente), em `document.title` e em escritas diretas no DOM, fora de `ui/i18n/`, e exige `lang="pt-BR"` no `index.html`. Não cobre: texto em constante importada de outro módulo, montado em tempo de execução, em propriedade criada depois da declaração, métodos de classe, `content:` no CSS, apelidos de `document`, o `<title>` do `index.html` e `public/` (dependem de revisão). Fixtures em `tests/fixtures/static/i18n/`.
 - **Anti-moldura (SEC-05):** em `src/main.tsx`, se `window.top !== window.self` (ou o acesso falhar) o app não monta a interface e marca `<html data-framed="true">`. Mitigação parcial: não substitui `frame-ancestors`.
 - **Acessibilidade:** toda tela nova deve chamar `expectAccessible(page)` (`tests/e2e/axe.ts`) no E2E; falha em violação `serious` ou `critical`. Não substitui teste manual com leitor de tela.
 - **Prints a 360 px:** o E2E grava em `test-results/shots/` (fora do Git).
