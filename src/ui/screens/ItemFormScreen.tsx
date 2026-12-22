@@ -1,6 +1,6 @@
 // Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
 // Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, type ItemRef, type Items } from '../../app/items';
 import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
 import { Icon } from '../components/Icon';
@@ -45,13 +45,14 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const alive = useRef(true);
 
   useEffect(() => {
-    let alive = true;
+    alive.current = true;
     const load = async () => {
       const db = await appDb();
       const loaded = db.ok ? await loadItems(db.value) : db;
-      if (!alive) return;
+      if (!alive.current) return;
       if (!loaded.ok) return setFailure('review.loadFailed');
       setItems(loaded.value);
       if (!editing) return setDraft(blankDraft(0, 'fixed', '', loaded.value.context.types));
@@ -60,9 +61,9 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
       if (found) setDraft(found);
       else toList();
     };
-    load().catch(() => alive && setFailure('review.loadFailed'));
+    load().catch(() => alive.current && setFailure('review.loadFailed'));
     return () => {
-      alive = false;
+      alive.current = false;
     };
   }, []);
 
@@ -106,6 +107,8 @@ function ItemForm({ editing }: { editing: ItemRef | null }) {
     setFailure(null);
     try {
       const saved = await saveItem(items, editing, draft);
+      // saiu da tela durante a gravação: não puxa a pessoa de volta
+      if (saved.ok && !alive.current) return;
       if (saved.ok) {
         setSavedNotice();
         return toList();

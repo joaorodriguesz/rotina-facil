@@ -217,6 +217,8 @@ function TypeForm({ editing }: { editing: number | null }) {
     setFailure(null);
     try {
       const saved = await saveType(types, editing, draft);
+      // saiu da tela durante a gravação: não puxa a pessoa de volta
+      if (saved.ok && !alive.current) return;
       if (saved.ok) {
         setTypeNotice('saved');
         return toList();
@@ -234,6 +236,7 @@ function TypeForm({ editing }: { editing: number | null }) {
     setFailure(null);
     try {
       const removed = await removeType(types, editing!, destination);
+      if (removed.ok && !alive.current) return;
       if (removed.ok) {
         setTypeNotice('removed');
         return toList();
