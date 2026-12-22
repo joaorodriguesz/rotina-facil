@@ -10,6 +10,7 @@ import type { Result } from '../domain/result';
 import type { DateStr } from '../domain/time/calendar';
 import { listActivities } from '../persistence/repositories/activities-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
+import type { DataDb } from '../persistence/db';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
 import { createStore } from './store';
@@ -17,10 +18,10 @@ import { buildSavedWeek, loadWeek, loadWeekContext, type WeekState } from './use
 import { explainPlan, WeekUseCaseError } from './usecases/week-use-cases';
 
 /** Semanas montadas nesta visita: sem nenhuma sessão colocada nada é gravado, e o selo precisa saber que houve tentativa. */
-const builtWeeks = new Set<DateStr>();
+const builtWeeks = new WeakMap<DataDb, Set<DateStr>>();
 
-export const wasBuilt = (state: WeekState): boolean =>
-  !state.frozen && (builtWeeks.has(state.weekStart) || state.plan.sessions.some((s) => !s.manual));
+const wasBuilt = (db: DataDb, state: WeekState): boolean =>
+  !state.frozen && (builtWeeks.get(db)?.has(state.weekStart) === true || state.plan.sessions.some((s) => !s.manual));
 
 // Semana que a pessoa estava vendo ao abrir "Não coube": a tela 09 mostra a mesma e "Voltar" retorna a ela.
 let focused: DateStr | null = null;
@@ -106,7 +107,7 @@ export async function loadNotFit(
   try {
     const { state, context } = await loadWeekContext({ db: db.value, clock }, date ?? clock.localNow().date);
     if (state.frozen) return ok({ status: 'past', items: [], pending: 0 });
-    if (!wasBuilt(state)) return ok({ status: 'not-built', items: [], pending: 0 });
+    if (!wasBuilt(db.value, state)) return ok({ status: 'not-built', items: [], pending: 0 });
     const activities = await listActivities(db.value);
     if (!activities.ok) return activities;
     let types: readonly RoutineType[] = [];
@@ -136,11 +137,12 @@ export async function loadNotFit(
 
 /** O selo da semana: quantas atividades não couberam e quantas esperam uma nova montagem. Sem sugestões (D-76). */
 export function weekSummary(
+  db: DataDb,
   state: WeekState,
   context: ProposalInput,
   activities: readonly Activity[],
 ): { readonly notFit: number; readonly pending: number } {
-  if (!wasBuilt(state)) return { notFit: 0, pending: 0 };
+  if (!wasBuilt(db, state)) return { notFit: 0, pending: 0 };
   try {
     const compared = compareWithPlan(explain(context, state, false), state.plan.sessions, activities);
     return { notFit: compared.notFit.length, pending: compared.pending };
@@ -161,7 +163,7 @@ export async function buildWeek(date: DateStr, clock: Clock = systemClock, open:
   try {
     const store = createStore(await loadWeek(deps, date));
     await store.execute(buildSavedWeek(deps));
-    builtWeeks.add(store.getState().weekStart);
+    builtWeeks.set(db.value, (builtWeeks.get(db.value) ?? new Set<DateStr>()).add(store.getState().weekStart));
     return 'built';
   } catch (e) {
     if (!(e instanceof WeekUseCaseError)) return 'failed';

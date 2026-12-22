@@ -166,7 +166,7 @@ export async function loadWeekView(
     }),
     types,
     canBuild: !week.frozen && activities.value.length > 0,
-    ...weekSummary(week, context, activities.value),
+    ...weekSummary(db.value, week, context, activities.value),
   });
 }
 
