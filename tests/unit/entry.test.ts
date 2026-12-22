@@ -1,6 +1,9 @@
 // T-032: entrada por texto na camada app (RF-01, RN-73). Frases fictícias.
 import { describe, expect, it } from 'vitest';
-import { checkInputText, countCharacters, excerptAt, interpretEntry, INPUT_TEXT_MAX, ITEMS_MAX } from '../../src/app/entry';
+import {
+  checkInputText, countCharacters, EMPTY_ENTRY, excerptAt, getEntry, interpretEntry, INPUT_TEXT_MAX, ITEMS_MAX, saveEntry, setEntry,
+  subscribeEntry,
+} from '../../src/app/entry';
 import { segmentsOf } from '../../src/interpreter';
 import { createFakeClock } from '../../src/platform/clock';
 
@@ -70,5 +73,34 @@ describe('entrada por texto', () => {
     expect(excerptAt(text, [text.indexOf('6'), text.indexOf('6') + 1])).toBe('academia às 6');
     expect(excerptAt('aula seg. 9h. academia às 6.', [14, 22])).toBe('academia às 6');
     expect(excerptAt('a'.repeat(200), [0, 200])).toBe(`${'a'.repeat(80)}…`);
+  });
+});
+
+describe('gravação fora da tela', () => {
+  it('uma por vez: confirmar de novo durante uma lenta não grava outra; o resultado fica no estado', async () => {
+    setEntry({ ...EMPTY_ENTRY, step: 'review' });
+    let finish!: () => void;
+    let calls = 0;
+    const slow = () => {
+      calls += 1;
+      return new Promise<{ ok: true; value: number }>((resolve) => (finish = () => resolve({ ok: true, value: 1 })));
+    };
+    const first = saveEntry(slow);
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeEntry((next) => seen.push(next.saving)); // a tela remontada
+    expect(getEntry().saving).toBe(true);
+    await saveEntry(slow);
+    expect(calls).toBe(1);
+    finish();
+    await first;
+    unsubscribe();
+    expect(seen).toEqual([false]);
+    expect(getEntry()).toMatchObject({ step: 'saved', savedCount: 1, saving: false, review: null });
+  });
+
+  it('falha fica no estado e libera nova tentativa', async () => {
+    setEntry({ ...EMPTY_ENTRY, step: 'review' });
+    await saveEntry(() => Promise.reject(new Error('x')));
+    expect(getEntry()).toMatchObject({ step: 'review', saving: false, saveFailure: { code: 'UNEXPECTED' } });
   });
 });

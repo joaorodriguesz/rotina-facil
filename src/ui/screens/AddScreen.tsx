@@ -1,15 +1,17 @@
-// Tela "+ Adicionar" (T-032; telas 03 e 05; RF-01, RN-73). O texto vai ao interpretador LOCAL pela camada app; nada é
-// gravado nem enviado. O resultado fica em memória para a revisão (T-033). Texto da pessoa só como texto (SEC-01).
-import { useState } from 'preact/hooks';
+// Tela "+ Adicionar" (T-032, T-033; telas 03, 05 e 06; RF-01, RF-05, RN-73). O texto vai ao interpretador LOCAL pela camada
+// app; só a revisão grava, e só ao "Confirmar". Texto da pessoa só como texto (SEC-01).
+import { useEffect, useState } from 'preact/hooks';
 import {
   answerEntry,
   countCharacters,
-  excerptAt,
+  EMPTY_ENTRY,
   getEntry,
   interpretEntry,
   INPUT_TEXT_MAX,
   ITEMS_MAX,
+  saveEntry,
   setEntry,
+  subscribeEntry,
   type EntryState,
   type InputProblem,
 } from '../../app/entry';
@@ -18,6 +20,7 @@ import { Screen } from '../components/Screen';
 import { faCircleCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { Questions } from './Questions';
+import { ReviewScreen } from './ReviewScreen';
 
 type Problem = InputProblem | 'not-understood' | 'failed';
 
@@ -29,38 +32,22 @@ const PROBLEMS: Record<Problem, MessageKey> = {
   failed: 'add.error.failed',
 };
 
-/** Quantos trechos não entendidos são repetidos na tela; a contagem mostra o total. */
-const EXCERPTS_MAX = 5;
-
-function Excerpts({ text, entry }: { text: string; entry: EntryState }) {
-  const unparsed = entry.base?.unparsed ?? [];
-  if (unparsed.length === 0) return null;
-  return (
-    <div class="unparsed">
-      <p>{t('done.unparsed', { count: unparsed.length })}</p>
-      <ul>
-        {unparsed.slice(0, EXCERPTS_MAX).map((u) => (
-          <li key={u.span[0]}>{excerptAt(text, u.span)}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 export function AddScreen() {
   const [entry, setState] = useState<EntryState>(getEntry);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  const update = (next: EntryState) => {
-    setEntry(next);
-    setState(next);
-  };
+  useEffect(() => {
+    const unsubscribe = subscribeEntry(setState);
+    setState(getEntry()); // a gravação pode ter terminado entre o desenho e a inscrição
+    return unsubscribe;
+  }, []);
+  const update = setEntry;
 
   const count = countCharacters(entry.text);
   const shownProblem: Problem | null = count > INPUT_TEXT_MAX ? 'too-long' : problem;
   const edit = (text: string) => {
     setProblem(null);
-    update({ text, base: null, answers: {}, step: 'input' });
+    update({ ...EMPTY_ENTRY, text });
   };
 
   const understand = async () => {
@@ -73,9 +60,11 @@ export function AddScreen() {
         return;
       }
       const base = out.result;
-      const step = base.items.length === 0 ? 'input' : base.questions.length > 0 ? 'questions' : 'done';
-      if (base.items.length === 0) setProblem('not-understood');
-      update({ text: entry.text, base, answers: {}, step });
+      // só trechos não entendidos também vão à revisão: lá há o cadastro manual (RF-06)
+      const nothing = base.items.length === 0 && base.unparsed.length === 0;
+      const step = nothing ? 'input' : base.questions.length > 0 ? 'questions' : 'review';
+      if (nothing) setProblem('not-understood');
+      update({ ...EMPTY_ENTRY, text: entry.text, base, step });
     } catch {
       setProblem('failed');
     } finally {
@@ -83,7 +72,7 @@ export function AddScreen() {
     }
   };
 
-  const back = () => update({ ...entry, step: 'input' });
+  const back = () => update({ ...entry, step: 'input', review: null });
   const example = (sentence: string) => (
     <button type="button" onClick={() => edit(sentence)}>
       {sentence}
@@ -101,24 +90,41 @@ export function AddScreen() {
           answers={entry.answers}
           onAnswers={(answers) => update({ ...entry, answers })}
           onBack={back}
-          onContinue={() => update({ ...entry, step: 'done' })}
+          onContinue={() => update({ ...entry, step: 'review', review: null })}
         />
       </Screen>
     );
   }
 
-  if (entry.step === 'done' && base) {
+  if (entry.step === 'review' && base) {
+    return (
+      <Screen title={t('review.title')}>
+        <ReviewScreen
+          text={entry.text}
+          answers={entry.answers}
+          review={entry.review}
+          onReview={(review) => update({ ...getEntry(), review, saveFailure: null })}
+          onBack={back}
+          onDiscard={() => update(EMPTY_ENTRY)}
+          saving={entry.saving}
+          failure={entry.saveFailure}
+          onConfirm={(save) => void saveEntry(save)}
+        />
+      </Screen>
+    );
+  }
+
+  if (entry.step === 'saved') {
     return (
       <Screen title={t('add.title')}>
         <div class="stack done">
           <p class="success" role="status">
             <Icon icon={faCircleCheck} />
-            <span>{t('done.items', { count: base.items.length })}</span>
+            <span>{entry.savedCount === 1 ? t('saved.one') : t('saved.many', { count: entry.savedCount })}</span>
           </p>
-          <Excerpts text={entry.text} entry={entry} />
-          <p class="hint">{t('done.notSaved')}</p>
-          <button type="button" class="btn" onClick={back}>
-            {t('ask.back')}
+          <p class="hint">{t('saved.hint')}</p>
+          <button type="button" class="btn" onClick={() => update(EMPTY_ENTRY)}>
+            {t('saved.more')}
           </button>
         </div>
       </Screen>
@@ -154,7 +160,6 @@ export function AddScreen() {
             <span>{t(PROBLEMS[shownProblem], { max: INPUT_TEXT_MAX, items: ITEMS_MAX })}</span>
           </p>
         )}
-        {problem === 'not-understood' && <Excerpts text={entry.text} entry={entry} />}
         <button type="button" class="btn primary" disabled={busy} onClick={() => void understand()}>
           {busy ? t('add.busy') : t('add.submit')}
         </button>

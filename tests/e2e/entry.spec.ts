@@ -1,4 +1,4 @@
-// T-032: telas 03 e 05 a 360 px, com a rede cortada pelo navegador depois de carregar (RF-01, RN-34, RN-73, E-02,
+// T-032 (e T-033: depois das perguntas vem a revisão): telas 03 e 05 a 360 px, com a rede cortada pelo navegador depois de carregar (RF-01, RN-34, RN-73, E-02,
 // SEC-01). Simula rede cortada, não o service worker (T-065). Frases fictícias.
 import { test, expect, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
@@ -8,6 +8,8 @@ const submit = (page: Page) => page.getByRole('button', { name: 'Entender' });
 const next = (page: Page) => page.getByRole('button', { name: 'Continuar' });
 const group = (page: Page, name: string) => page.getByRole('group', { name });
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png`, fullPage: true });
+const reviewing = (page: Page, items: number, unparsed = 0) =>
+  expect(page.getByText(`Itens para revisar: ${items}. Trechos não entendidos: ${unparsed}.`)).toBeVisible();
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -68,10 +70,7 @@ test('E-02: horário ambíguo mostra a pergunta e segue com a resposta, sem rede
   await shot(page, 't032-05-pergunta');
 
   await next(page).click();
-  await expect(page.getByRole('status')).toHaveText('Itens lidos: 1 — revisão em breve');
-  await expect(page.getByRole('navigation')).toBeVisible();
-  await expectAccessible(page);
-  await shot(page, 't032-resumo');
+  await reviewing(page, 1);
 
   // o texto continua lá ao voltar e ao trocar de tela
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
@@ -103,21 +102,20 @@ test('texto vazio, 2000 caracteres, 50 itens e texto não entendido', async ({ p
   await expect(page.getByRole('alert')).toHaveText('Há mais de 50 itens no texto. Envie em partes.');
   await field(page).fill(lines(50));
   await submit(page).click();
-  await expect(page.getByRole('status')).toHaveText('Itens lidos: 50 — revisão em breve');
+  await reviewing(page, 50);
 
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
-  await field(page).fill('preciso ver mais a minha mãe');
+  await field(page).fill('. ;');
   await submit(page).click();
   await expect(page.getByRole('alert')).toContainText('Não entendi nenhum item');
-  await expect(page.getByRole('listitem')).toHaveText(['preciso ver mais a minha mãe']);
 });
 
 test('SEC-01: marcação digitada aparece como texto e nenhum elemento é criado', async ({ page }) => {
   const hostile = '<img src=x onerror=alert(1)>';
   await field(page).fill(`seg 9 às 18 aula; ${hostile}`);
   await submit(page).click();
-  await expect(page.getByRole('status')).toHaveText('Itens lidos: 1 — revisão em breve');
-  await expect(page.getByRole('listitem')).toHaveText([hostile]);
+  await reviewing(page, 1, 1);
+  await expect(page.locator('.unparsed mark')).toHaveText([hostile]);
   await expect(page.locator('#app img')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
@@ -131,7 +129,7 @@ test('exemplos preenchem o campo e a duração dita que não cabe vira pergunta'
   await page.getByRole('button', { name: 'estudar 2h por semana' }).click();
   await expect(field(page)).toHaveValue('estudar 2h por semana');
   await submit(page).click();
-  await expect(page.getByRole('status')).toHaveText('Itens lidos: 1 — revisão em breve');
+  await reviewing(page, 1);
 
   await page.getByRole('button', { name: 'Voltar ao texto' }).click();
   await field(page).fill('plantão sexta às 10 por 16 horas');
@@ -175,7 +173,7 @@ test('pergunta que nasce de uma resposta continua visível e trocável, só pelo
   await expect(next(page)).toBeEnabled();
 });
 
-test('duplo toque em "Continuar" não navega para outra tela', async ({ page }) => {
+test('duplo toque em "Continuar" não navega nem confirma', async ({ page }) => {
   await field(page).fill('academia às 6');
   await submit(page).click();
   await group(page, 'Em quais dias?').getByText('Seg', { exact: true }).click();
@@ -186,15 +184,14 @@ test('duplo toque em "Continuar" não navega para outra tela', async ({ page }) 
   if (!box) throw new Error('sem botão');
   const [x, y] = [box.x + 12, box.y + box.height / 2];
   await page.mouse.click(x, y);
-  await expect(page.getByRole('status')).toBeVisible();
+  await reviewing(page, 1);
   await page.mouse.click(x, y);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Adicionar');
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Revisar');
+  await expect(page.getByRole('button', { name: 'Confirmar 1 item' })).toBeVisible();
 });
 
 test('a frase de exemplo do mockup 03 vira dois itens', async ({ page }) => {
   await field(page).fill('Trabalho de segunda a sexta, 9h às 18h. Academia 1h, 3 vezes por semana, à noite.');
   await submit(page).click();
-  await expect(page.getByRole('status')).toHaveText('Itens lidos: 2 — revisão em breve');
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await reviewing(page, 2);
 });

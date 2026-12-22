@@ -329,3 +329,118 @@ textarea.text-input {
 .field + .hint {
   padding-top: 6px;
 }
+
+/* Revisão (tela 06). As cores repetem type-palette.ts (conferido em tests/unit/type-palette.test.mjs). */
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.card h2,
+.unparsed h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.swatch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--surface);
+}
+
+.swatch.c-blue {
+  background: #1d4ed8;
+}
+
+.swatch.c-purple {
+  background: #6d28d9;
+}
+
+.swatch.c-green {
+  background: #15803d;
+}
+
+.swatch.c-orange {
+  background: #b45309;
+}
+
+.swatch.c-slate {
+  background: #475569;
+}
+
+.card .warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #78350f;
+  font-size: 0.8125rem;
+}
+
+.card mark,
+.unparsed mark {
+  border-radius: 4px;
+  background: #fde68a;
+  padding: 0 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor label.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.editor select {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border: 2px solid #64748b;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+/* O segundo toque de "Entender" ou "Continuar" não pode cair em "Confirmar". */
+.flow.review {
+  animation: arm 0s linear 0.6s backwards;
+}
+
+@keyframes arm {
+  from {
+    pointer-events: none;
+  }
+}

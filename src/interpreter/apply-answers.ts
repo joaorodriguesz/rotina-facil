@@ -19,12 +19,14 @@ export const FIXED_DURATION_MAX = DAY_MINUTES - GRID;
 const BROKEN = /[\p{Cc}\p{Cs}]/u;
 /** Pelo menos um caractere que aparece na tela (espaço, U+200B, U+202E e afins não contam). */
 const VISIBLE = /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
+/** Regra única de "nome que aparece na tela": vale para as respostas e para a revisão. */
+export const hasVisibleChar = (value: string): boolean => VISIBLE.test(value);
 
 function titleFrom(answer: Answer, span: Span): Field<string> | undefined {
   if (typeof answer !== 'string') return undefined;
   const value = answer.trim();
   const length = [...value].length;
-  if (length < 1 || length > TITLE_MAX || BROKEN.test(value) || !VISIBLE.test(value)) return undefined;
+  if (length < 1 || length > TITLE_MAX || BROKEN.test(value) || !hasVisibleChar(value)) return undefined;
   return { value, origin: 'explicit', span };
 }
 
