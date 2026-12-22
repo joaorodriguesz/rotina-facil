@@ -7,6 +7,7 @@ import {
   EMPTY_ENTRY,
   getEntry,
   interpretEntry,
+  presentedQuestions,
   INPUT_TEXT_MAX,
   ITEMS_MAX,
   saveEntry,
@@ -15,6 +16,7 @@ import {
   type EntryState,
   type InputProblem,
 } from '../../app/entry';
+import { discardEntry } from '../../app/review';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faCircleCheck, faTriangleExclamation } from '../icons/fa-solid';
@@ -102,10 +104,11 @@ export function AddScreen() {
         <ReviewScreen
           text={entry.text}
           answers={entry.answers}
+          questionsAsked={presentedQuestions(base, entry.answers).length}
           review={entry.review}
           onReview={(review) => update({ ...getEntry(), review, saveFailure: null })}
           onBack={back}
-          onDiscard={() => update(EMPTY_ENTRY)}
+          onDiscard={() => void discardEntry()}
           saving={entry.saving}
           failure={entry.saveFailure}
           onConfirm={(save) => void saveEntry(save)}

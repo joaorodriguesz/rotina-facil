@@ -6,7 +6,7 @@ import {
   appDb,
   blankDraft,
   buildReview,
-  confirmDrafts,
+  confirmEntry,
   draftErrors,
   loadReviewContext,
   needsAcceptance,
@@ -23,13 +23,15 @@ import { DraftCard } from './DraftCard';
 export interface ReviewScreenProps {
   readonly text: string;
   readonly answers: Answers;
+  /** Quantas perguntas a pessoa viu nesta entrada (marcador de RN-35c). */
+  readonly questionsAsked: number;
   readonly review: Review | null;
   readonly onReview: (review: Review) => void;
   readonly onBack: () => void;
   readonly onDiscard: () => void;
   readonly saving: boolean;
   readonly failure: SaveFailure | null;
-  readonly onConfirm: (save: () => ReturnType<typeof confirmDrafts>) => void;
+  readonly onConfirm: (save: () => ReturnType<typeof confirmEntry>) => void;
 }
 
 function failureKey({ code, store }: SaveFailure): MessageKey {
@@ -68,7 +70,7 @@ function Unknown({ item, disabled, onManual, onDiscard }: { item: NotUnderstood;
   );
 }
 
-export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscard, saving: busy, failure, onConfirm }: ReviewScreenProps) {
+export function ReviewScreen({ text, answers, questionsAsked, review, onReview, onBack, onDiscard, saving: busy, failure, onConfirm }: ReviewScreenProps) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
@@ -140,7 +142,7 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
   const confirm = () =>
     onConfirm(async () => {
       const db = await appDb();
-      return db.ok ? confirmDrafts(db.value, context, drafts) : db;
+      return db.ok ? confirmEntry(db.value, review, questionsAsked) : db;
     });
 
   return (

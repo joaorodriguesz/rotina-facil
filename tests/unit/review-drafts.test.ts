@@ -2,12 +2,13 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  blankDraft, buildReview, cleanTitle, confirmDrafts, draftErrors, editDraft, loadReviewContext, needsAcceptance, overlapWarnings,
+  blankDraft, buildReview, cleanTitle, confirmDrafts, confirmEntry, discardEntry, phraseUnderstood, draftErrors, editDraft, loadReviewContext, needsAcceptance, overlapWarnings,
   splitMismatch, toReviewedItem,
   type Draft, type Review, type ReviewContext,
 } from '../../src/app/review';
+import { EMPTY_ENTRY, getEntry, setEntry } from '../../src/app/entry';
 import { openDb, runTransaction, type DataDb } from '../../src/persistence/db';
-import { createFixed, loadItemsState, loadTypesState, seedInitialTypes, updateType } from '../../src/persistence/repositories';
+import { createFixed, getUsage, loadItemsState, loadTypesState, seedInitialTypes, updateType } from '../../src/persistence/repositories';
 import { createFakeClock } from '../../src/platform/clock';
 import { T0 } from './data-fixtures';
 
@@ -150,5 +151,58 @@ describe('confirmar', () => {
     const out = await confirmDrafts(db, r.context, r.drafts, clock);
     expect(out.ok === false && [out.error.code, out.error.store]).toEqual(['LIMIT_REACHED', 'activities']);
     expect(await count('activities')).toBe(0);
+  });
+});
+
+describe('marcador entendida / não entendida (RF-23, D-36)', () => {
+  const usage = () => must(getUsage(db));
+
+  it('RN-35c: entendida só com até 1 pergunta, sem "Não entendi" e sem editar ou descartar item', async () => {
+    const r = await review('academia 1h 3 vezes por semana; ler 30 min 2 vezes por semana');
+    const [first, second] = r.drafts as [Draft, Draft];
+    expect([phraseUnderstood(r, 0), phraseUnderstood(r, 1), phraseUnderstood(r, 2)]).toEqual([true, true, false]);
+    expect(phraseUnderstood({ ...r, drafts: [editDraft(first, { minutes: 75 }), second] }, 0)).toBe(false);
+    // editar e voltar ao valor lido não é edição
+    expect(phraseUnderstood({ ...r, drafts: [editDraft(editDraft(first, { minutes: 75 }), { minutes: 60 }), second] }, 0)).toBe(true);
+    expect(phraseUnderstood({ ...r, drafts: [first] }, 0)).toBe(false);
+    const partial = await review('academia 1h 3 vezes por semana; preciso ver a minha mãe');
+    expect(phraseUnderstood({ ...partial, unparsed: [] }, 0)).toBe(false);
+  });
+
+  it('RN-35c: aceitar a divisão do total não é editar', async () => {
+    const r = await review('estudar 105 min por semana');
+    expect(phraseUnderstood({ ...r, drafts: [editDraft(r.drafts[0]!, { splitAccepted: true })] }, 0)).toBe(true);
+  });
+
+  it('confirmar conta uma vez; gravação recusada não conta', async () => {
+    const r = await review('academia 1h 3 vezes por semana');
+    expect(await confirmEntry(db, r, 0, clock)).toEqual({ ok: true, value: 1 });
+    await expect.poll(usage).toEqual({ phrasesTotal: 1, phrasesUnderstood: 1 });
+    const broken = { ...r, drafts: [editDraft(r.drafts[0]!, { typeId: 999 })] };
+    const stored = { ...broken, context: await context() };
+    expect((await confirmEntry(db, stored, 0, clock)).ok).toBe(false);
+    expect(await usage()).toEqual({ phrasesTotal: 1, phrasesUnderstood: 1 });
+  });
+
+  it('contador que falha não impede a confirmação', async () => {
+    const r = await review('academia 1h 3 vezes por semana');
+    await new Promise<void>((resolve) => {
+      const tx = db.idb.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ phrasesTotal: 'x' }, 'usage');
+      tx.oncomplete = () => resolve();
+    });
+    expect(await confirmEntry(db, r, 0, clock)).toEqual({ ok: true, value: 1 });
+    expect(await count('activities')).toBe(1);
+  });
+
+  it('descartar conta como não entendida, uma vez só; fora da revisão não conta', async () => {
+    const open = async () => ({ ok: true as const, value: db });
+    setEntry({ ...EMPTY_ENTRY, text: 'x', step: 'review' });
+    await Promise.all([discardEntry(open), discardEntry(open)]);
+    expect(getEntry()).toEqual(EMPTY_ENTRY);
+    await discardEntry(open);
+    expect(await usage()).toEqual({ phrasesTotal: 1, phrasesUnderstood: 0 });
+    setEntry({ ...EMPTY_ENTRY, step: 'review' });
+    await expect(discardEntry(() => Promise.reject(new Error('sem banco')))).resolves.toBeUndefined();
   });
 });

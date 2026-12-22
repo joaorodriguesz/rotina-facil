@@ -16,9 +16,10 @@ import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixe
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
 import { openDb, type DataDb } from '../persistence/db';
 import { getSettings } from '../persistence/repositories/settings-repository';
+import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
-import { excerptAt, type Answers } from './entry';
+import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
 export interface ReviewContext {
@@ -87,6 +88,8 @@ export interface Review {
   readonly unparsed: readonly NotUnderstood[];
   /** Próxima chave livre para o cadastro manual. */
   readonly nextKey: number;
+  /** A leitura como saiu do interpretador, antes de qualquer edição: base do marcador de RN-35c. Só em memória. */
+  readonly read: { readonly drafts: readonly Draft[]; readonly unparsed: number };
 }
 
 let opened: DataDb | null = null;
@@ -148,7 +151,8 @@ export function reviewFrom(text: string, result: InterpretResult, context: Revie
     drafts.push(draftFrom(item, index, span ? excerptAt(text, span) : '', context.types));
   });
   const unparsed = result.unparsed.map((u, i) => ({ key: result.items.length + i, excerpt: excerptAt(text, u.span) }));
-  return { context, drafts, unparsed, nextKey: result.items.length + result.unparsed.length };
+  const read = { drafts, unparsed: unparsed.length };
+  return { context, drafts, unparsed, nextKey: result.items.length + result.unparsed.length, read };
 }
 
 function roundedNote(field: 'start' | 'end' | 'minutes', f: Field<unknown> | undefined, to: number): DraftNote[] {
@@ -358,4 +362,48 @@ export async function confirmDrafts(
     throw e;
   }
   return ok(items.length);
+}
+
+/** Valores do rascunho, sem os avisos e sem o aceite da divisão (aceitar não é editar). */
+const draftValues = (d: Draft): string => JSON.stringify({ ...d, title: cleanTitle(d.title), notes: null, splitAccepted: null });
+
+/**
+ * "Entendida" (RN-35c, D-36), decidida sem perguntar à pessoa, uma frase = uma entrada: no máximo 1 pergunta, nenhum
+ * trecho "Não entendi" e todos os itens confirmados como foram lidos (editar ou descartar um item = não entendida).
+ */
+export function phraseUnderstood(review: Review, questionsAsked: number): boolean {
+  const { drafts, read } = review;
+  if (questionsAsked > 1 || read.unparsed > 0 || drafts.length !== read.drafts.length) return false;
+  const original = new Map(read.drafts.map((d) => [d.key, draftValues(d)]));
+  return drafts.every((d) => original.get(d.key) === draftValues(d));
+}
+
+/** Contador local (RF-23; RN-70, SEC-30). Melhor esforço: a falha não chega a quem chama e nada é consertado. */
+async function markPhrase(open: typeof appDb, understood: boolean): Promise<void> {
+  try {
+    const db = await open();
+    if (db.ok) await recordPhrase(db.value, understood);
+  } catch {
+    // o contador nunca atrapalha a pessoa
+  }
+}
+
+/** "Confirmar" com o marcador: conta só depois de gravar, sem esperar pelo contador. */
+export async function confirmEntry(
+  db: DataDb,
+  review: Review,
+  questionsAsked: number,
+  clock: Clock = systemClock,
+): Promise<Result<number, DataError>> {
+  const saved = await confirmDrafts(db, review.context, review.drafts, clock);
+  if (saved.ok) void markPhrase(async () => ok(db), phraseUnderstood(review, questionsAsked));
+  return saved;
+}
+
+/** "Descartar tudo": conta como não entendida. Só a primeira chamada vale (a entrada deixa de estar em revisão). */
+export function discardEntry(open: typeof appDb = appDb): Promise<void> {
+  const { step, saving } = getEntry();
+  if (step !== 'review' || saving) return Promise.resolve();
+  setEntry(EMPTY_ENTRY);
+  return markPhrase(open, false);
 }
