@@ -5,7 +5,8 @@
 // passada, cada gravação renova a cópia; passada (relógio injetado), a semana está congelada: nenhum caso de uso a altera
 // (a única exceção é o rótulo de tipo, ao remover um tipo, D-49, em `types-repository.ts`).
 // Inverso (RF-17): devolve o registro como estava dentro da transação do passo (ou apaga a semana que o passo criou), com os
-// mesmos carimbos; o contador de IDs de sessão só cresce (I-09).
+// mesmos carimbos; o contador de IDs de sessão só cresce (I-09). O inverso age SÓ na semana que o passo afetou, mesmo que o
+// estado atual seja de outra semana (nesse caso o estado devolvido é o atual, sem mudança).
 // O `run` não chama `store.execute` da mesma store (o `execute` é serializado; aguardá-lo de dentro do `run` travaria a fila).
 import type { UseCase } from '../use-case';
 import {
@@ -216,12 +217,14 @@ interface Change {
  * tem a sua caixa: a store chama `inverse` antes de `run`, então repetir o mesmo caso de uso não altera inversos já entregues.
  */
 interface Undo {
+  /** Semana afetada pelo passo; `null` = o passo não rodou com esta caixa e o inverso recusa (não há o que restaurar). */
+  weekStart: DateStr | null;
   record: Week | null;
   unplaced: WeekPlan['unplaced'];
   delta: number;
 }
 
-const emptyUndo = (): Undo => ({ record: null, unplaced: [], delta: 0 });
+const emptyUndo = (): Undo => ({ weekStart: null, record: null, unplaced: [], delta: 0 });
 
 function undoSlot() {
   let pending: Undo | null = null;
@@ -235,7 +238,7 @@ function undoSlot() {
   };
 }
 
-/** Leva a semana ao `target` (registro anterior ou `null` = apagar o que o passo criou). Semana passada não se altera. */
+/** Leva a semana do passo ao `target.record` (registro anterior ou `null` = apagar o que o passo criou). Semana passada não se altera. */
 function restoreSavedWeek(deps: SavedWeekDeps, target: Undo): UseCase<WeekState> {
   const slot = undoSlot();
   return {
@@ -246,20 +249,25 @@ function restoreSavedWeek(deps: SavedWeekDeps, target: Undo): UseCase<WeekState>
     run: (state) => {
       const undo = slot.forRun();
       return transact(deps, 'readwrite', async (tx) => {
+        const { weekStart } = target;
+        if (weekStart === null) throw new WeekUseCaseError('INVALID_INPUT');
         const now = deps.clock.localNow();
-        if (isPastWeek(state.weekStart, now.date)) throw new WeekUseCaseError('WEEK_FROZEN');
-        const current = await tx.get('weeks', state.weekStart);
+        if (isPastWeek(weekStart, now.date)) throw new WeekUseCaseError('WEEK_FROZEN');
+        const current = await tx.get('weeks', weekStart);
         if (!current.ok) return current;
-        Object.assign(undo, { record: current.value, unplaced: state.plan.unplaced, delta: 0 - target.delta });
+        const shown = state.weekStart === weekStart;
+        // "Não coube" é só memória: fora da semana afetada não há o que guardar.
+        Object.assign(undo, { weekStart, record: current.value, unplaced: shown ? state.plan.unplaced : [], delta: 0 - target.delta });
         if (target.record === null) {
-          const deleted = await tx.delete('weeks', state.weekStart);
+          const deleted = await tx.delete('weeks', weekStart);
           if (!deleted.ok) return deleted;
         } else {
           const saved = await saveWeekIn(tx, target.record);
           if (!saved.ok) return saved;
         }
-        const loaded = await load(tx, state.weekStart, now);
-        return loaded.ok ? ok(stateOf(state.weekStart, state.weekStartDay, loaded.value, now, target.unplaced)) : loaded;
+        if (!shown) return ok(state);
+        const loaded = await load(tx, weekStart, now);
+        return loaded.ok ? ok(stateOf(weekStart, state.weekStartDay, loaded.value, now, target.unplaced)) : loaded;
       });
     },
     inverse: () => restoreSavedWeek(deps, slot.forInverse()),
@@ -318,7 +326,7 @@ function weekStep(deps: SavedWeekDeps, name: string, edit: (plan: WeekPlan, cont
           if (!saved.ok) return saved;
         }
         delta = adjustments - plan.adjustments;
-        Object.assign(undo, { record, unplaced: state.plan.unplaced, delta });
+        Object.assign(undo, { weekStart, record, unplaced: state.plan.unplaced, delta });
         const after = await load(tx, weekStart, now);
         return after.ok ? ok(stateOf(weekStart, weekStartDay, after.value, now, next.unplaced)) : after;
       });

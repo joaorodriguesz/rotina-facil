@@ -347,6 +347,105 @@ describe('inverso exato (RF-17, RN-64a)', () => {
   });
 });
 
+describe('inverso age só na semana afetada (RF-17, RN-65a)', () => {
+  const NEXT = '2026-12-28';
+  type Step = (sessionId: number) => UseCase<WeekState>;
+  // [nome, precisa de proposta antes, passo sobre a semana do estado]
+  const steps: ReadonlyArray<[string, boolean, Step]> = [
+    ['montar', false, () => buildSavedWeek(deps)],
+    ['propor de novo', true, () => reproposeSavedWeek(deps)],
+    ['travar', true, (id) => lockSavedSession(deps, id, true)],
+    ['mover', true, (id) => moveSavedSession(deps, id, 5, h(10))],
+    ['duração', true, (id) => changeSavedDuration(deps, id, 90)],
+    ['remover', true, (id) => removeSavedSession(deps, id)],
+    ['adicionar', true, () => addSavedSession(deps, 2, 6, h(10), 30)],
+    ['aceitar', true, () => acceptWeek(deps)],
+  ];
+  const prepare = async (date: string, built: boolean): Promise<Store<WeekState>> => {
+    const store = await boot(date);
+    if (built) await store.execute(buildSavedWeek(deps));
+    return store;
+  };
+  const run = (store: Store<WeekState>, make: Step) => store.execute(make(store.getState().plan.sessions[0]?.id ?? 0));
+  /** A semana B, montada e aceita, numa store própria (a pessoa olhando outra semana). */
+  const acceptedNext = async (): Promise<Store<WeekState>> => {
+    const store = await prepare(NEXT, true);
+    await store.execute(acceptWeek(deps));
+    return store;
+  };
+
+  for (const [name, built, make] of steps) {
+    it(`RN-65a: ${name} em A, desfazer e refazer com o estado em B já aceita só mexe em A`, async () => {
+      await seedRoutine();
+      const a = await prepare(MONDAY, built);
+      const before = await stored();
+      clock.advance(60);
+      const done = await run(a, make);
+      const after = await stored();
+      const b = await acceptedNext();
+      const other = await stored(NEXT);
+      const shown = b.getState();
+
+      const undone = await b.execute(done.inverse);
+      expect(undone.adjustDelta).toBe(0 - done.adjustDelta);
+      expect(await stored()).toEqual(before);
+      expect(await stored(NEXT)).toEqual(other);
+      expect(b.getState()).toEqual(shown);
+
+      await b.execute(undone.inverse);
+      expect(await stored()).toEqual(after);
+      expect(await stored(NEXT)).toEqual(other);
+      expect(b.getState()).toEqual(shown);
+    });
+
+    it(`RN-65a: ${name} em A já passada, desfazer com o estado em B = WEEK_FROZEN e nada muda`, async () => {
+      await seedRoutine();
+      const a = await prepare(MONDAY, built);
+      const done = await run(a, make);
+      const b = await acceptedNext();
+      const weeks = await must(listWeeks(db));
+      clock.set(at(NEXT));
+      expect(await codeOf(b.execute(done.inverse))).toBe('WEEK_FROZEN');
+      expect(await must(listWeeks(db))).toEqual(weeks);
+    });
+
+    it(`RN-64a: ${name} alternado em A e B, cada inverso volta só a sua semana`, async () => {
+      await seedRoutine();
+      const a = await prepare(MONDAY, built);
+      const b = await prepare(NEXT, built);
+      const [beforeA, beforeB] = [await stored(), await stored(NEXT)];
+      clock.advance(60);
+      const doneA = await run(a, make);
+      const doneB = await run(b, make);
+      const [afterA, afterB] = [await stored(), await stored(NEXT)];
+
+      const undoneA = await b.execute(doneA.inverse);
+      expect(await stored()).toEqual(beforeA);
+      expect(await stored(NEXT)).toEqual(afterB);
+      const undoneB = await a.execute(doneB.inverse);
+      expect(await stored()).toEqual(beforeA);
+      expect(await stored(NEXT)).toEqual(beforeB);
+
+      await a.execute(undoneB.inverse);
+      expect(await stored()).toEqual(beforeA);
+      expect(await stored(NEXT)).toEqual(afterB);
+      await b.execute(undoneA.inverse);
+      expect(await stored()).toEqual(afterA);
+      expect(await stored(NEXT)).toEqual(afterB);
+    });
+  }
+
+  it('RN-64a: inverso pedido depois do passo (caixa vazia) é recusado e não apaga a semana', async () => {
+    await seedRoutine();
+    const store = await prepare(MONDAY, true);
+    const remove = removeSavedSession(deps, 1);
+    await store.execute(remove);
+    const after = await stored();
+    expect(await codeOf(store.execute(remove.inverse(store.getState())))).toBe('INVALID_INPUT');
+    expect(await stored()).toEqual(after);
+  });
+});
+
 describe('remover tipo reatribui as cópias das semanas (RN-42a, D-49)', () => {
   it('RN-42a: cópias de semanas passadas e atuais trocam só o typeId; o inverso devolve tudo e o refazer repete', async () => {
     await seedRoutine();
