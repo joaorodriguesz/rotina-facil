@@ -278,7 +278,7 @@ describe('semanas passadas congeladas (RN-65)', () => {
   });
 });
 
-describe('inverso exato (RF-17, RN-64)', () => {
+describe('inverso exato (RF-17, RN-64a)', () => {
   const table: ReadonlyArray<[string, number, () => UseCase<WeekState>]> = [
     ['propor de novo', 0, () => reproposeSavedWeek(deps)],
     ['travar', 0, () => lockSavedSession(deps, 2, true)],
@@ -347,7 +347,7 @@ describe('inverso exato (RF-17, RN-64)', () => {
   });
 });
 
-describe('remover tipo reatribui as cópias das semanas (RN-42, D-49)', () => {
+describe('remover tipo reatribui as cópias das semanas (RN-42a, D-49)', () => {
   it('RN-42a: cópias de semanas passadas e atuais trocam só o typeId; o inverso devolve tudo e o refazer repete', async () => {
     await seedRoutine();
     await must(createFixed(db, { title: 'Curso', typeId: 2, days: [5], start: h(8), end: h(10) }, clock.nowSeconds()));
@@ -395,7 +395,7 @@ describe('remover tipo reatribui as cópias das semanas (RN-42, D-49)', () => {
   });
 });
 
-describe('atomicidade e limite (RN-73, RN-75)', () => {
+describe('atomicidade e limite (RN-73, RN-75a)', () => {
   it('RN-75a: falha ao gravar a semana não deixa semana nem avança o contador de sessões', async () => {
     await seedRoutine();
     const store = await boot();
