@@ -15,8 +15,8 @@ import { UNSUPPORTED_TIME_RE } from './vocab/pt-BR/unsupported-time';
 export const TITLE_MAX = 80;
 export const GRID = 15;
 /** Travessia da meia-noite (D-73): início a partir das 17:00, fim até 12:00 e duração até 24 h (plantão, RN-66); fora disso é "Não entendi" (D-22). */
-const OVERNIGHT_START_MIN = 1020;
-const OVERNIGHT_END_MAX = 720;
+export const OVERNIGHT_START_MIN = 1020;
+export const OVERNIGHT_END_MAX = 720;
 const DAY_MINUTES = 1440;
 /** Durações sugeridas quando falta o fim (RN-31). */
 export const DURATION_SUGGESTIONS: readonly number[] = [30, 60, 120];
