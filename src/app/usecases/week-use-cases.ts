@@ -260,7 +260,11 @@ export function changeDurationUseCase(deps: WeekDeps, sessionId: Id, minutes: nu
     if (s.minutes === minutes) fail('NO_CHANGE');
     requirePlacement(deps, state, { sessionId, day: s.day, start: s.start, minutes }, options);
     checkCounter(state, 1);
-    return replaceSession(state, { ...s, minutes, locked: true, manual: true, needsReadjust: false, reason: 'ajuste_manual' }, 1);
+    // quem já estava "fora da preferência" continua marcada enquanto a nova duração não couber numa janela (RN-13)
+    const windows = deps.context().activities.find((a) => a.id === s.activityId)?.windows ?? [];
+    const outside = s.reason === 'fora_da_janela' && !windows.some((w) => s.start >= w.start && s.start + minutes <= w.end);
+    const reason = outside ? 'fora_da_janela' : 'ajuste_manual';
+    return replaceSession(state, { ...s, minutes, locked: true, manual: true, needsReadjust: false, reason }, 1);
   });
 }
 
