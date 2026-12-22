@@ -1,5 +1,6 @@
 // Ajuste por toque na tela (T-041; RF-10, RF-17, RN-05..07, D-25). Sem DOM. Gravar e desfazer só pelos casos de uso da
 // semana gravada; a avaliação antes de salvar usa `assessSessionPlacement`, sem gravar.
+// Travar, propor de novo e aceitar (T-042; RF-11, RN-25..27) seguem o mesmo caminho de um passo com inverso.
 import type { DataError } from '../domain/model/data-error';
 import type { Activity, Id, Session } from '../domain/model/types';
 import { err, ok } from '../domain/result';
@@ -13,12 +14,15 @@ import { appDb } from './review';
 import { createStore } from './store';
 import type { UseCase } from './use-case';
 import {
+  acceptWeek,
   addSavedSession,
   changeSavedDuration,
   loadWeek,
   loadWeekContext,
+  lockSavedSession,
   moveSavedSession,
   removeSavedSession,
+  reproposeSavedWeek,
   type SavedWeekDeps,
   type WeekState,
 } from './usecases/saved-week-use-cases';
@@ -95,7 +99,10 @@ export type AdjustChange =
   | { readonly kind: 'move'; readonly sessionId: Id; readonly day: DayOfWeek; readonly start: number }
   | { readonly kind: 'duration'; readonly sessionId: Id; readonly minutes: number }
   | { readonly kind: 'remove'; readonly sessionId: Id }
-  | { readonly kind: 'add'; readonly activityId: Id; readonly day: DayOfWeek; readonly start: number; readonly minutes: number };
+  | { readonly kind: 'add'; readonly activityId: Id; readonly day: DayOfWeek; readonly start: number; readonly minutes: number }
+  | { readonly kind: 'lock'; readonly sessionId: Id; readonly locked: boolean }
+  | { readonly kind: 'repropose' }
+  | { readonly kind: 'accept' };
 
 export type UndoStep = () => Promise<'undone' | WeekErrorCode>;
 
@@ -115,12 +122,18 @@ function useCaseFor(deps: SavedWeekDeps, change: AdjustChange, confirmed: readon
       return removeSavedSession(deps, change.sessionId);
     case 'add':
       return addSavedSession(deps, change.activityId, change.day, change.start, change.minutes, options);
+    case 'lock':
+      return lockSavedSession(deps, change.sessionId, change.locked);
+    case 'repropose':
+      return reproposeSavedWeek(deps);
+    case 'accept':
+      return acceptWeek(deps);
   }
 }
 
 const codeOf = (e: unknown): WeekErrorCode => (e instanceof WeekUseCaseError ? e.code : 'DATA_ERROR');
 
-/** Um ajuste confirmado = um passo (D-25). `date` é um dia da semana mostrada. */
+/** Uma ação confirmada = um passo (D-25, RN-64). `date` é um dia da semana mostrada. */
 export async function applyAdjust(
   date: DateStr,
   change: AdjustChange,
