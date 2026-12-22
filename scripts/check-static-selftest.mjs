@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { checkLayers, RULES as LAYER_RULES } from './check-layers.mjs';
 import { checkSinks, RULES as SINK_RULES } from './check-sinks.mjs';
 import { checkIcons, RULES as ICON_RULES } from './check-icons.mjs';
+import { checkI18n, RULES as I18N_RULES } from './check-i18n.mjs';
 import { checkTrace, RULES as TRACE_RULES } from './lib/trace.mjs';
 import { walkSources } from './lib/static-common.mjs';
 
@@ -17,6 +18,7 @@ const suites = [
   { name: 'layers', rules: LAYER_RULES, run: (dir) => checkLayers(dir) },
   { name: 'sinks', rules: SINK_RULES, run: (dir) => checkSinks([dir]) },
   { name: 'icons', rules: ICON_RULES, run: (dir) => checkIcons({ iconsDir: dir, scan: [dir] }) },
+  { name: 'i18n', rules: I18N_RULES.filter((r) => r !== 'html-lang'), run: (dir) => checkI18n(dir) },
 ];
 
 // Rastreabilidade (T-005): cada pasta violation/ e clean/ é um mini-projeto com business-rules.md, tests/ e trace-pending.json.
@@ -71,9 +73,17 @@ for (const rule of TRACE_RULES) {
   else for (const e of clean.errors) fail(`${label}: clean/ foi reprovado [${e.rule}] ${e.message}`);
 }
 
+// lang do index.html (T-031): as fixtures são HTML, fora de walkSources.
+for (const [kind, expected] of [['violation', 1], ['clean', 0]]) {
+  const dir = resolve(base, 'i18n', 'html-lang', kind);
+  const { violations } = checkI18n(dir, resolve(dir, 'index.html'));
+  if (violations.filter((v) => v.rule === 'html-lang').length === expected) passed += 1;
+  else fail(`i18n/html-lang: ${kind}/ não teve o resultado esperado`);
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`FALHA  ${f}`);
   console.error(`check-static-selftest: FALHOU (${failures.length} falha(s), ${passed} verificação(ões) ok)`);
   process.exit(1);
 }
-console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length + ICON_RULES.length + TRACE_RULES.length} regras)`);
+console.log(`check-static-selftest: OK (${passed} verificações em ${LAYER_RULES.length + SINK_RULES.length + ICON_RULES.length + I18N_RULES.length + TRACE_RULES.length} regras)`);

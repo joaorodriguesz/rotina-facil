@@ -1,6 +1,7 @@
 // Catálogo de textos da interface (NFR-13, ARCHITECTURE seção 12). Idioma único: pt-BR.
 // Nenhum texto fixo em componente. Sem emojis.
 export const ptBR = {
+  'app.name': 'RotinaFácil',
   'nav.label': 'Navegação principal',
   'nav.week': 'Semana',
   'nav.day': 'Dia',
