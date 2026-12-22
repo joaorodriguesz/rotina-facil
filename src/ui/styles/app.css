@@ -683,13 +683,26 @@ main.week-main {
   height: 0.875rem;
 }
 
+.blk.tiny {
+  justify-content: center;
+  padding: 0;
+  border-width: 1px;
+}
+
+.blk.tiny .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* Uma linha com reticências: a coluna tem pouco mais de 40 px; o nome inteiro está nos detalhes. */
 .blk-title {
   max-width: 100%;
   overflow: hidden;
   padding: 2px 1px 0;
   font-size: 0.75rem;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Fixo sólido, sessão tracejada (D-34, RN-33). */

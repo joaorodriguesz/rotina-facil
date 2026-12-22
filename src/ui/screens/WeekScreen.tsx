@@ -8,7 +8,7 @@ import { faChevronRight, faShapes } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
-import { ICON_MIN_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Range } from './week-geometry';
+import { ICON_MIN_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Range } from './week-geometry';
 
 const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 const monthName = (month: number): string => t(`month.${month}` as MessageKey);
@@ -54,7 +54,7 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
   return (
     <button type="button" class="slot" aria-label={label} ref={place(cluster.top, cluster.height)} onClick={() => onOpen(blocks)}>
       {cluster.items.map(({ item, top, height }) => (
-        <span key={item.key} class={`blk ${item.kind} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={place(top, height)}>
+        <span key={item.key} class={`blk ${item.kind}${height < TINY_PX ? ' tiny' : ''} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={place(top, height)}>
           {height >= ICON_MIN_PX && <Icon icon={iconOf(view, item)} />}
           {height >= TITLE_MIN_PX && <span class="blk-title">{titleOf(item)}</span>}
         </span>

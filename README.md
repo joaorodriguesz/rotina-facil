@@ -5,7 +5,7 @@
 **Estado:** desenvolvimento iniciado (T-001). Existe só o **esqueleto**: Vite, Preact e TypeScript
 com as camadas em `src/`. Há o núcleo sem tela (domínio, interpretador, persistência e casos de uso) e o **shell da interface** (T-030):
 barra inferior, telas-esqueleto com estado vazio, a entrada por texto com perguntas (T-032), a revisão (T-033) o cadastro manual com a lista de
-itens (T-035): fixos e atividades podem ser criados, editados e removidos, e a tela Tipos (T-036). Semana, Dia e Tarefas ainda não mostram dados.
+itens (T-035): fixos e atividades podem ser criados, editados e removidos, e a tela Tipos (T-036). A tela Semana (T-037) mostra os fixos e as sessões já gravadas; montar a semana, Dia e Tarefas ainda não existem.
 Testes: Vitest 5.1.2 (T-005) para o núcleo; os testes anteriores seguem em `node --test`.
 
 ## Como rodar
@@ -122,6 +122,10 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 - **Limites (RN-73):** 60 registros de fixo (o noturno conta 2) e 40 atividades, com mensagem; nada é gravado.
 - **Fica para T-047/T-048:** "só esta ocorrência"; editar ou remover fixo não renova a cópia das semanas gravadas nem marca "precisa reajustar" (RN-62); decidir a remoção de atividade usada por semana passada (hoje é bloqueada, sem saída na interface). Nenhuma tela cria semana ainda.
 - **Fora:** "total semanal" como campo (o formulário pede duração e vezes, como a revisão); aviso "Salvo · Desfazer".
+
+## Visão da semana (T-037)
+
+Tela 07, em `#/semana` (RF-13). Grade de 7 dias, só leitura: `src/app/week-view.ts` monta os blocos (fixos menos supressões, sessões da semana gravada, par noturno; semana passada gravada usa a cópia dela), `src/ui/screens/week-geometry.ts` é a geometria pura (44 px por hora, alvo mínimo de 24 px, blocos que se tocariam viram um alvo só) e `WeekScreen.tsx` desenha. Fixo sólido, sessão tracejada, hoje destacado, setas entre semanas; o início é o da semana gravada ou o configurado (D-66). Tocar num bloco abre os detalhes. Ainda não existe: "Montar semana" (T-039), marcas e filtro por tipo (T-038), ajuste (T-041), tela do Dia. Testes: `tests/unit/week-view.test.ts` e `tests/e2e/week.spec.ts` (360 px, axe, rede cortada, teclado, navegação, par noturno).
 
 ## Tipos de rotina na interface (T-036)
 Tela 14 em `#/tipos`, a partir de "Mais"; criar e editar em `#/novo-tipo` e `#/editar-tipo` (`src/ui/screens/TypesScreen.tsx` e `TypeFormScreen.tsx`; a validação por campo fica em `src/app/routine-types.ts`, sobre as regras de T-019). Abrir a tela pela primeira vez grava os cinco tipos iniciais (I-12). "Em uso" (exige destino) é a mesma regra da remoção: fixos, atividades, tarefas e cópias das semanas.

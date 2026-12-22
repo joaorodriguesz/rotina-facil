@@ -6,8 +6,10 @@ export const PX_PER_HOUR = 44;
 export const MIN_BLOCK_PX = 24;
 /** A partir daqui o bloco mostra o nome além do ícone. */
 export const TITLE_MIN_PX = 44;
-/** Abaixo disto nem o ícone cabe no desenho (o rótulo e os detalhes continuam dizendo tudo). */
-export const ICON_MIN_PX = 16;
+/** Menor desenho em que o ícone ainda se lê. */
+export const ICON_MIN_PX = 14;
+/** Abaixo disto o desenho usa borda fina e ícone menor. */
+export const TINY_PX = 22;
 
 export interface Span {
   readonly start: number;
@@ -74,10 +76,11 @@ export function layoutDay<T extends Span>(spans: readonly T[], range: Range): re
   return groups.map((group) => {
     const top = Math.min(...group.map((b) => b.top));
     const height = Math.max(...group.map((b) => b.bottom)) - top;
-    const items =
-      group.length === 1
-        ? [{ item: group[0]!.item, top: 0, height }]
-        : group.map((b) => {
+    // um só, ou um punhado de curtos sem lugar para ícone na posição real: dividem o alvo por igual
+    const even = group.length === 1 || group.every((b) => b.real < ICON_MIN_PX);
+    const items = even
+      ? group.map((b, i) => ({ item: b.item, top: (i * height) / group.length, height: height / group.length }))
+      : group.map((b) => {
             const itemTop = Math.max(0, px(b.item.start - range.from) - top);
             return { item: b.item, top: itemTop, height: Math.min(b.real, height - itemTop) };
           });

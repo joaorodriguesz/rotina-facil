@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { weekBlocks } from '../../src/app/week-view';
 import type { Activity, FixedCopy, Session } from '../../src/domain/model/types';
-import { MIN_BLOCK_PX, PX_PER_HOUR, gridHeight, gridRange, hourMarks, layoutDay } from '../../src/ui/screens/week-geometry';
+import { ICON_MIN_PX, MIN_BLOCK_PX, PX_PER_HOUR, gridHeight, gridRange, hourMarks, layoutDay } from '../../src/ui/screens/week-geometry';
 
 const fixed = (id: number, days: FixedCopy['days'], start: number, end: number, pairId: number | null = null): FixedCopy => ({
   id, title: `F${id}`, typeId: 1, days, start, end, pairId,
@@ -65,6 +65,13 @@ describe('RN-33a: geometria da grade', () => {
       expect(clusters[0]!.items).toHaveLength(2);
       for (const item of clusters[0]!.items) expect(item.top + item.height).toBeLessThanOrEqual(clusters[0]!.height);
     }
+  });
+
+  it('curtos agrupados sem lugar para o ícone dividem o alvo por igual', () => {
+    const [cluster] = layoutDay([span(720, 735), span(735, 750)], { from: 360, to: 1320 });
+    const half = cluster!.height / 2;
+    expect(cluster!.items.map((i) => [i.top, i.height])).toEqual([[0, half], [half, half]]);
+    expect(half).toBeGreaterThanOrEqual(ICON_MIN_PX);
   });
 
   it('nenhum alvo passa do fim da grade nem cruza outro', () => {
