@@ -1,0 +1,45 @@
+{
+  "name": "rotina-facil",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RotinaFácil: esqueleto do projeto (sem funcionalidade).",
+  "engines": {
+    "node": ">=22.18",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "build:f0v": "node scripts/build.mjs --f0v",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:layers": "node scripts/check-layers.mjs",
+    "check:sinks": "node scripts/check-sinks.mjs",
+    "check:static": "npm run check:layers && npm run check:sinks && npm run check:icons && npm run check:i18n && npm run check:trace",
+    "check:ux": "node scripts/check-ux-phrases.mjs",
+    "check:static:selftest": "node scripts/check-static-selftest.mjs",
+    "check:icons": "node scripts/check-icons.mjs",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "test:unit-node": "node --test \"tests/unit/**/*.test.mjs\"",
+    "check:trace": "node scripts/check-trace.mjs",
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "check:size": "node scripts/check-size.mjs",
+    "measure:proposal": "node scripts/measure-proposal.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "axe-core": "4.14.1",
+    "fake-indexeddb": "6.2.9",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

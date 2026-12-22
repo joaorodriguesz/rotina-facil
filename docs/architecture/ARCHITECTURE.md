@@ -23,7 +23,7 @@ Monólito modular front-end only. Regra de dependência (só aponta para dentro)
 
 | Camada | Responsabilidade | Pode usar | Não pode usar |
 |---|---|---|---|
-| `domain` | Modelos, calendário próprio (seção 5), grade de 15 min, regras RN-xx, proposta (RN-21/27), política de lembretes (RN-80), formato, validação, canonicalização e migração em memória do arquivo de exportação (`domain/exchange`) | só TypeScript | DOM, `Date`, `Math.random`, IndexedDB, rede |
+| `domain` | Modelos, calendário próprio (seção 5), grade de 15 min, regras RN-xx, proposta (RN-21/27), política de lembretes (RN-80), formato, validação, canonicalização e migração em memória do arquivo de exportação (regras puras, sem I/O; o validador de arquivo fica em `persistence/exchange`, D-68) | só TypeScript | DOM, `Date`, `Math.random`, IndexedDB, rede |
 | `interpreter` | Texto pt-BR → itens, perguntas e "não entendido" (RN-01, 15, 31, 34, 35, 79) | `domain` (tipos) | DOM, relógio, armazenamento |
 | `persistence` | Repositórios sobre IndexedDB, transações, migração do banco, cópia de segurança, leitura e substituição atômicas do estado completo (`persistence/exchange`), apagar tudo | `domain` | UI, interpretador |
 | `platform` | Adaptadores: relógio, voz, notificações, badge, `storage.persist`, instalação, escritor único (abas), arquivo (baixar, escolher, compartilhar) | APIs do navegador | regras de negócio |
@@ -31,7 +31,7 @@ Monólito modular front-end only. Regra de dependência (só aponta para dentro)
 | `ui` | 24 telas, componentes, i18n pt-BR, ícones, estilos | `app`; `import type` de `domain` | gravar em `domain`/`persistence` |
 | `pwa` | Service worker, registro, fluxo de atualização, recuperação, manifesto | Cache Storage | dados da pessoa (o SW nunca lê IndexedDB) |
 
-**Quem faz o quê na exportação (M4):** `domain/exchange` é puro: tipos do formato, `validate(unknown) → resultado`, `canonicalize(estado) → texto`, cadeia `migrateBackup`. `persistence/exchange` só lê o estado completo (uma transação) e o substitui (uma transação) em termos de tipos do domínio. `platform` entrega e recebe o arquivo. `app` orquestra os passos da seção 9.
+**Quem faz o quê na exportação (M4, D-68):** `persistence/exchange` contém `validate(unknown) → resultado` (chama os decodificadores de `persistence/decoders`), `canonicalize(estado) → texto` e a cadeia `migrateBackup`, e também lê o estado completo (uma transação) e o substitui (uma transação) em termos de tipos do domínio. `domain` só guarda regras puras do arquivo sem I/O (tamanho, versão de esquema). `platform` entrega e recebe o arquivo. `app` orquestra os passos da seção 9.
 
 Relógio e semente são **injetados** (NFR-15): o domínio recebe `now` e `seed` como parâmetro; os carimbos de criação/edição (seção 8) vêm do relógio injetado nos casos de uso, nunca do domínio.
 
@@ -58,7 +58,7 @@ As 8 perguntas da política de simplicidade estão nos ADRs 0001 a 0004.
 ```
 rotina-facil/
   src/
-    domain/        model/ time/(calendar.ts) rules/ proposal/ reminders/ exchange/   (puro)
+    domain/        model/ time/(calendar.ts) rules/ proposal/ reminders/   (puro; o validador de importação fica em persistence/exchange, D-68)
     interpreter/   Interpreter.ts  rule-based/  vocab/pt-BR/
     persistence/   db.ts  repositories/  decoders/  migrations/  backup.ts  exchange/  delete-all.ts
     platform/      clock.ts speech.ts notifications.ts badge.ts storage-persist.ts install.ts single-writer.ts file-io.ts
@@ -78,7 +78,7 @@ rotina-facil/
 
 | Módulo | Responsabilidade | Dados que possui | Depende de |
 |---|---|---|---|
-| Calendário (M8) | Aritmética de `AAAA-MM-DD` própria: data real (bissexto), dia da semana, soma de dias, segunda-feira da semana, comparação. Nada de `Date` no domínio | nada (funções) | — |
+| Calendário (M8) | Aritmética de `AAAA-MM-DD` própria: data real (bissexto), dia da semana, soma de dias, primeiro dia da semana (segundo `weekStartDay`, 0=segunda..6=domingo, padrão 0), comparação. Aceita anos 1970..2100; os decodificadores de dados gravados (T-017) restringem a 2000..2100. Nada de `Date` no domínio | nada (funções) | — |
 | Tipos e subrotina | Tipos (cor, ícone, janelas), itens de checklist, ordem, limite 30 (RN-40..42, 77..78, 84) | `types`, `subroutine_items` | domain |
 | Agenda | Fixos, atividades, sessões, semanas materializadas, travas, supressões (RN-01..14, 60..66) | `fixed`, `activities`, `weeks` | Calendário |
 | Proposta | `propose()` puro (RN-20..27) | nada (função) | Agenda (tipos) |
@@ -141,11 +141,11 @@ Corpus: `tests/fixtures/interpreter-corpus.pt-BR.json` (60 ou mais frases, D-26)
 
 Determinismo garantido por: só inteiros; ordenações com desempate total (ID); nenhum `Math.random`, `Date` nem iteração de coleção sem ordem; embaralhar a ordem de entrada não muda a saída (teste). **Testes que citam o texto das RN** (além do ID): (i) dois dias empatados em distância ao dia-alvo e com cargas diferentes escolhem o mais cedo, não o menos carregado; (ii) semente s escolhe o índice `s mod m` na ordem de início, com m candidatos de horários diferentes no mesmo dia.
 
-**Custo (M6):** por tentativa, no máximo 40 atividades × 7 sessões × 7 dias × 64 inícios ≈ 125 mil candidatos (conta conferida). "Propor de novo" repete até 10 tentativas (RN-27): **até ~1,25 milhão de candidatos** no pior caso. **Hipótese** de caber em 1 s (NFR-02, não bloqueante): não medido; medir com fixture de máximo; se falhar, mover para Web Worker (viável: função pura) ou podar candidatos (como (b) fixa o dia, basta o melhor início por dia-alvo; mesma saída, menos custo, a provar por teste de equivalência).
+**Custo (M6):** por tentativa, no máximo 40 atividades × 7 sessões × 7 dias × 64 inícios ≈ 125 mil candidatos (conta conferida). "Propor de novo" repete até 10 tentativas (RN-27): **até ~1,25 milhão de candidatos** no pior caso. **Hipótese** de caber em 1 s (NFR-02, não bloqueante). Medido em T-028 nesta máquina de desenvolvimento, Edge com CPU limitada a 4x e 6x (**não** no aparelho de referência): `propose` e "propor de novo" abaixo de 1 s (pior 485 ms); `explainProposal` com sugestões acima (até 8,2 s); ver `docs/quality/PROPOSAL_PERFORMANCE.md` e ADR-0005 (proposto). Saída prevista se falhar: mover para Web Worker (viável: função pura) ou podar candidatos (como (b) fixa o dia, basta o melhor início por dia-alvo; mesma saída, menos custo, a provar por teste de equivalência).
 
 ## 8. Armazenamento, esquema e migração
 
-**Nomes (R13, seção 13):** banco principal `rf-rotinafacil`; cópia `rf-rotinafacil-backup`; caches `rf-<idDoBuild>`; canal `rf-channel`; lock `rf-writer`; qualquer chave de `localStorage`/`sessionStorage` começa com `rf.` e está listada em um único arquivo (`storage-keys.ts`). A versão numérica do banco é a versão do esquema (1 no MVP).
+**Nomes (R13, seção 13):** banco principal `rf-rotinafacil`; cópia `rf-rotinafacil-backup`; caches `rf-<idDoBuild>`; canal `rf-channel`; lock `rf-writer`; qualquer chave de `localStorage`/`sessionStorage` começa com `rf-` (prefixo único, D-67) e está listada em um único arquivo (`storage-keys.ts`). A versão numérica do banco é a versão do esquema (1 no MVP).
 
 **Stores e campos (G6).** Campos mínimos derivados das RN; a lista final fica em `docs/data/DATA_MODEL.md` e no código, mas é **fechada** (lista de permissão) e muda só com `schemaVersion`. Todo registro editável tem `createdAt` e `updatedAt`: **inteiros, segundos desde 1970 UTC**, fornecidos pelo relógio injetado do caso de uso (o domínio não lê relógio).
 
@@ -154,10 +154,10 @@ Determinismo garantido por: só inteiros; ordenações com desempate total (ID);
 | `types` | `id` | `name`, `colorId`, `iconId` (enumerações do catálogo D-34/D-40), `isDefault` (exatamente um: o tipo protegido "Outros"), `windows[]` (início/fim em minutos), carimbos |
 | `fixed` | `id` | `title`, `typeId`, `days[]` (0 a 6, crescente, sem repetição), `start`, `end`, `pairId` ou nulo (RN-66), carimbos |
 | `activities` | `id` | `title`, `typeId`, `sessions` (1 a 7), `sessionMinutes`, `priority` (`alta`/`media`/`baixa`), `window` ou nulo, `windowStrict` (RN-12/13), carimbos |
-| `weeks` | `weekStart` (segunda, `AAAA-MM-DD`) | `seed`, `accepted`, `adjustments` (RN-28), `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos com `typeId` e `pairId`, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`, `needsReadjust` (RN-62), `reason` (RN-24, código de lista fechada); ordenada por `id`), carimbos |
+| `weeks` | `weekStart` (primeiro dia da semana segundo `weekStartDay`, `AAAA-MM-DD`) | `weekStartDay` (0..6, o início com que a semana foi gravada; `Settings.weekStartDay`, padrão 0, só vale para semanas ainda não gravadas, D-66 pendente), `seed`, `accepted`, `adjustments` (RN-28), `adjustmentsAtAcceptance`, `fixedCopy[]` (cópia dos fixos com `typeId` e `pairId`, ordenada por `id`), `suppressed[]` (ordenada por `fixedId`), `sessions[]` (`id`, `activityId`, `day`, `start`, `minutes`, `locked`, `manual`, `needsReadjust` (RN-62), `reason` (RN-24, código de lista fechada); ordenada por `id`), carimbos |
 | `tasks` | `id` | `title` (até 80), `date`, `typeId` ou nulo, `start`/`minutes` ou nulos, `position` (RN-52), `done`, `doneAt` ou nulo, carimbos |
 | `subroutine_items` | `id` (índice por `typeId`) | `typeId`, `text`, `position` (1 a 30, define a ordem, RN-84), `done`, carimbos |
-| `kv/settings` | — | dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
+| `kv/settings` | — | `weekStartDay` (0..6, padrão 0), dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
 | `kv/usage` | — | contadores de "Meu uso" (RF-23): conjunto fechado de chaves inteiras >= 0 |
 | `kv/meta` | — | **`counters`**: último ID por entidade (`type`, `fixed`, `activity`, `session`, `task`, `subroutineItem`) |
 | `kv/device` | — | **estado deste aparelho, fora da exportação**: `lastExportAt`, `reminderState`, aceite do aviso de voz, resultado de `persist()` |
@@ -200,7 +200,7 @@ Só a aba escritora executa; em aba somente leitura o botão fica desativado com
 3. `deleteDatabase('rf-rotinafacil')` e depois `deleteDatabase('rf-rotinafacil-backup')`. **Fato (MDN, 2026-12-20):** se uma conexão não fechar em resposta a `versionchange`, a remoção fica **bloqueada**, o `success` não dispara e dispara `blocked`; a remoção fica pendente. Em `blocked`: aguardar até 5 s mostrando "fechando outras janelas"; se persistir, **erro honesto** ("não foi possível apagar tudo; feche as outras janelas do app e toque de novo"), sem dizer que apagou. Se só um dos bancos foi apagado, a mensagem diz o que já foi apagado; repetir é seguro e o app não reabre o banco principal até os dois serem verificados vazios.
 4. **Verificação:** reabrir cada nome e conferir `oldVersion === 0` (banco vazio recém-criado), então apagá-lo de novo. Só depois mostrar sucesso.
 5. **Estado em memória:** descartar store, histórico de desfazer, `reminderState`, resultados do interpretador e qualquer rascunho; recarregar na tela de boas-vindas.
-6. **Outros armazenamentos:** o app não guarda dado da pessoa em `localStorage`/`sessionStorage`; as chaves `rf.*` existentes (se houver) são removidas. O Cache Storage só contém arquivos do app: regra **testada** (teste lista as entradas `rf-*` e afirma que cada URL está na lista de pré-cache).
+6. **Outros armazenamentos:** o app não guarda dado da pessoa em `localStorage`/`sessionStorage`; as chaves `rf-*` existentes (se houver) são removidas. O Cache Storage só contém arquivos do app: regra **testada** (teste lista as entradas `rf-*` e afirma que cada URL está na lista de pré-cache).
 7. **Avisos e badge:** `clearAppBadge()` se existir; fechar notificações abertas (`registration.getNotifications()`); nada fica agendado (não há agendamento local).
 8. **O que o app não consegue fazer** (a tela 24 deve dizer, alinhamento com a Área 3): revogar permissão de notificação ou de microfone (a pessoa faz nas configurações do navegador), nem apagar **arquivos de exportação já baixados** ou cópias em nuvem do aparelho.
 9. Teste E2E "apagar com duas abas abertas" (e com uma terceira que não responde), e unidade da verificação.
@@ -424,7 +424,7 @@ Ver `docs/architecture/adr/`. Principais trade-offs: (a) sem backend = sem sincr
 | R6 | Plano da conta, Actions ou permissões diferentes | Não publica | Verificar no primeiro uso; fallback local (D-07) |
 | R7 | Interpretador não cobre as frases reais (H3) | Produto frustrante | Corpus + frases reais fora do Git; interface trocável; "Não entendi" + cadastro manual |
 | R8 | Guloso deixa "Não coube" algo que caberia | Proposta pior que a possível | Limitação aceita (RN-21(5)) |
-| R9 | Desempenho em aparelho de entrada (não medido); até ~1,25 milhão de candidatos | Lentidão | Núcleo puro movível a Web Worker; poda; metas não bloqueantes |
+| R9 | Desempenho em aparelho de entrada (não medido; só CPU limitada por software em T-028, `docs/quality/PROPOSAL_PERFORMANCE.md`); até ~1,25 milhão de candidatos | Lentidão | Núcleo puro movível a Web Worker; poda; metas não bloqueantes |
 | R10 | Cadeia de suprimentos npm e Actions | Código malicioso, licença | Lista mínima e "sim" (D-42); lockfile; `npm ci --ignore-scripts`; audit; Dependabot; ações por SHA; permissões mínimas |
 | R11 | Playwright WebKit difere do Safari iPhone | Falso conforto | Aparelho real |
 | R12 | Web Locks e demais APIs podem faltar em algum alvo | Duas abas gravando | Alternativa `BroadcastChannel`; teste nos alvos |

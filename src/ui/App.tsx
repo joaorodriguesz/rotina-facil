@@ -1,0 +1,41 @@
+import { useEffect } from 'preact/hooks';
+import { BottomNav } from './components/BottomNav';
+import { t, type MessageKey } from './i18n/pt-BR';
+import { useRoute, type Route } from './routes';
+import { AddScreen } from './screens/AddScreen';
+import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
+import { ItemsScreen } from './screens/ItemsScreen';
+import { NotFitScreen } from './screens/NotFitScreen';
+import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
+import { TypesScreen } from './screens/TypesScreen';
+import { DayScreen, MoreScreen, TasksScreen } from './screens/skeletons';
+import { WeekScreen } from './screens/WeekScreen';
+
+const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
+  semana: { title: 'week.title', view: WeekScreen },
+  dia: { title: 'day.title', view: DayScreen },
+  adicionar: { title: 'add.title', view: AddScreen },
+  tarefas: { title: 'tasks.title', view: TasksScreen },
+  mais: { title: 'more.title', view: MoreScreen },
+  itens: { title: 'items.title', view: ItemsScreen },
+  novo: { title: 'form.newTitle', view: NewItemScreen },
+  editar: { title: 'form.editTitle', view: EditItemScreen },
+  tipos: { title: 'types.title', view: TypesScreen },
+  'novo-tipo': { title: 'types.newTitle', view: NewTypeScreen },
+  'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
+  'nao-coube': { title: 'notFit.title', view: NotFitScreen },
+};
+
+export function App() {
+  const route = useRoute();
+  const { title, view: View } = SCREENS[route];
+  useEffect(() => {
+    document.title = `${t(title)} · ${t('app.name')}`;
+  }, [title]);
+  return (
+    <div class="app">
+      <View />
+      <BottomNav route={route} />
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ CLAUDE.local.md
 # Build e dependências
 node_modules/
 dist/
+dist-f0v/
 target/
 build/
 .angular/
@@ -22,3 +23,12 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# RotinaFácil (ARCHITECTURE seção 4)
+rotinafacil-*.json
+!tests/fixtures/**
+test-results/
+playwright-report/
+
+# Configuração local (ARCHITECTURE seção 4, SEC-26)
+local/

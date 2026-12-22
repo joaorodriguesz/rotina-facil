@@ -1,0 +1,25 @@
+// Regras de texto gravado (T-017; DATA_MODEL "Convenções" > Texto). Tabela única: a futura `sanitizeText` e o validador
+// de importação usam esta mesma lista de caracteres proibidos. Puro: sem DOM nem localidade.
+import { codePointLength } from './limits';
+
+/** Controle C0/C1, U+200E/200F, U+2028/2029, U+202A..202E, U+2066..2069, U+061C e U+FEFF. */
+const FORBIDDEN = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/u;
+
+export function hasForbiddenChars(text: string): boolean {
+  return FORBIDDEN.test(text);
+}
+
+/** O que é gravado já está em NFC e aparado; a leitura e a importação rejeitam o resto em vez de corrigir. */
+export function isNormalizedText(text: string): boolean {
+  return text === text.normalize('NFC') && text === text.trim();
+}
+
+export type TextProblem = 'CONTROL_CHARS' | 'TEXT_NOT_NORMALIZED' | 'OUT_OF_RANGE';
+
+/** Primeiro problema do texto (comprimento em pontos de código `min..max`), ou `null` se estiver válido. */
+export function textProblem(text: string, min: number, max: number): TextProblem | null {
+  if (hasForbiddenChars(text)) return 'CONTROL_CHARS';
+  if (!isNormalizedText(text)) return 'TEXT_NOT_NORMALIZED';
+  const n = codePointLength(text);
+  return n < min || n > max ? 'OUT_OF_RANGE' : null;
+}
