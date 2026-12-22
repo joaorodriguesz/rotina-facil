@@ -73,7 +73,7 @@ test.afterEach(() => {
 });
 
 async function enter(page: Page, text: string, items: number) {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill(text);
   await button(page, 'Entender').click();
   await button(page, `Confirmar ${items} itens`).click();
@@ -180,7 +180,7 @@ test('tudo travado: "Propor de novo" avisa que é a única disposição e nada m
 
 for (const gap of [80, 200, 350]) {
   test(`toque duplo em "Montar semana" (${gap} ms) monta e não aceita`, async ({ page }) => {
-    await nav(page, 'Adicionar').click();
+    await page.evaluate(() => void (location.hash = '#/texto'));
     await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 1h, 3 vezes por semana, à noite');
     await button(page, 'Entender').click();
     await button(page, 'Confirmar 1 item').click();
@@ -198,7 +198,7 @@ for (const gap of [80, 200, 350]) {
 }
 
 test('montar pelo teclado leva o foco ao título, e um segundo Enter não aceita', async ({ page }) => {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 1h, 3 vezes por semana, à noite');
   await button(page, 'Entender').click();
   await button(page, 'Confirmar 1 item').click();

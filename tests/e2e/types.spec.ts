@@ -138,7 +138,7 @@ test('remover em uso exige destino e reatribui; sem uso só confirma', async ({ 
   await link(page, 'Mais').first().click();
   await link(page, 'Meus itens').click();
   await link(page, 'Novo item').click();
-  await page.getByText('Atividade a encaixar').click();
+  await page.getByText('Atividade a encaixar', { exact: true }).click();
   await name(page).fill('Academia');
   await page.getByLabel('Tipo').selectOption({ label: 'Treino' });
   await page.getByLabel('Duração de cada vez').selectOption('60');
