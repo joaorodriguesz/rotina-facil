@@ -165,6 +165,17 @@ main {
   display: none;
 }
 
+/* A barra só volta depois de um instante: o segundo toque de "Continuar" não pode cair nela. */
+.app:has(.done) .nav {
+  animation: nav-return 0s linear 0.6s backwards;
+}
+
+@keyframes nav-return {
+  from {
+    visibility: hidden;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;

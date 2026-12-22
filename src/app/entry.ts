@@ -2,9 +2,9 @@
 // memória, para a revisão (T-033). Nada é gravado, lido do banco ou enviado pela rede.
 import { LIMITS, codePointLength } from '../domain/limits';
 import { DEFAULT_SETTINGS } from '../domain/model/settings';
-import { applyAnswers, createRulesInterpreter } from '../interpreter';
+import { applyAnswers, createRulesInterpreter, segmentsOf } from '../interpreter';
 export { FIXED_DURATION_MAX } from '../interpreter';
-import type { InterpretInput, InterpretResult, Interpreter, Span } from '../interpreter/types';
+import type { InterpretInput, InterpretResult, Interpreter, Question, Span } from '../interpreter/types';
 import { systemClock, type Clock } from '../platform/clock';
 
 export const INPUT_TEXT_MAX = LIMITS.inputTextMax;
@@ -52,12 +52,32 @@ export type Answers = NonNullable<InterpretInput['answers']>;
 
 export const answerEntry = (base: InterpretResult, answers: Answers): InterpretResult => applyAnswers(base, answers);
 
-/** Trecho de uma linha do texto em volta de `span`, truncado (SEC-14). Devolve texto puro. */
+/**
+ * Perguntas que ficam na tela: as da leitura, as pendentes e as respondidas que nasceram de outra resposta (a duração
+ * que não cabe no início escolhido), para a pessoa ver e trocar o que respondeu.
+ */
+export function presentedQuestions(base: InterpretResult, answers: Answers): readonly Question[] {
+  const later = new Map<string, Question>();
+  const keep = (q: Question): void => {
+    if (!base.questions.some((b) => b.id === q.id)) later.set(q.id, q);
+  };
+  applyAnswers(base, answers).questions.forEach(keep);
+  for (const id of Object.keys(answers)) {
+    const { [id]: _removed, ...others } = answers;
+    // sem esta resposta a pergunta voltaria: ela continua valendo
+    applyAnswers(base, others)
+      .questions.filter((q) => q.id === id)
+      .forEach(keep);
+  }
+  return [...base.questions, ...later.values()].sort((a, b) => a.itemIndex - b.itemIndex);
+}
+
+/** Trecho (o item, como o interpretador separa) em volta de `span`, truncado (SEC-14). Devolve texto puro. */
 export function excerptAt(text: string, span: Span, max = 80): string {
-  const before = text.slice(0, span[0]);
-  const from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('\n'), before.lastIndexOf('\r')) + 1;
-  const after = text.slice(span[0]).search(/[;\n\r]/);
-  const segment = text.slice(from, after < 0 ? text.length : span[0] + after).trim();
+  const [from, to] = segmentsOf(text)
+    .filter(([start]) => start <= span[0])
+    .pop() ?? [0, text.length];
+  const segment = text.slice(from, to).trim();
   const points = [...segment];
   return points.length > max ? `${points.slice(0, max).join('')}…` : segment;
 }

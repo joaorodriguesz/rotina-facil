@@ -1,6 +1,6 @@
 // Tela 05, "Falta um detalhe" (T-032; RN-31, RN-34, E-02). O texto da pessoa só aparece como nó de texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { excerptAt, FIXED_DURATION_MAX, type Answers } from '../../app/entry';
+import { excerptAt, FIXED_DURATION_MAX, presentedQuestions, type Answers } from '../../app/entry';
 import type { InterpretResult, Question } from '../../interpreter/types';
 import { Icon } from '../components/Icon';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
@@ -150,9 +150,7 @@ export function Questions({ text, base, result, answers, onAnswers, onBack, onCo
   useEffect(() => first.current?.focus(), []);
   const pending = new Set(result.questions.map((q) => q.id));
   // as respondidas continuam na tela (para mudar de ideia); uma pergunta nova entra junto do seu item
-  const shown = [...base.questions, ...result.questions.filter((q) => !base.questions.some((b) => b.id === q.id))].sort(
-    (a, b) => a.itemIndex - b.itemIndex,
-  );
+  const shown = presentedQuestions(base, answers);
   const answer = (id: string, value: number | string | undefined) => {
     const { [id]: _previous, ...rest } = answers;
     onAnswers(value === undefined ? rest : { ...rest, [id]: value });

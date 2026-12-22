@@ -1,5 +1,6 @@
 // T-032: respostas às perguntas de campo faltante ou ambíguo (RN-31, RN-34, E-02). Frases fictícias.
 import { describe, expect, it } from 'vitest';
+import { presentedQuestions } from '../../src/app/entry';
 import { applyAnswers, createRulesInterpreter, type InterpretInput, type InterpretResult } from '../../src/interpreter';
 
 const context: InterpretInput['context'] = { today: '2026-12-22', weekStart: 0, types: [], activeDay: { start: 360, end: 1320 } };
@@ -7,6 +8,30 @@ const read = (text: string): Promise<InterpretResult> => createRulesInterpreter(
 const ids = (r: InterpretResult) => r.questions.map((q) => q.id);
 
 describe('applyAnswers', () => {
+  it('a pergunta que nasce de uma resposta continua apresentada depois de respondida', async () => {
+    const base = await read('plantão sexta às 10 por 16 horas');
+    const shown = (answers: Record<string, number>) => presentedQuestions(base, answers).map((q) => q.id);
+    expect(shown({})).toEqual(['0:start']);
+    expect(shown({ '0:start': 600 })).toEqual(['0:start', '0:duration']);
+    expect(shown({ '0:start': 600, '0:duration': 60 })).toEqual(['0:start', '0:duration']);
+    expect(shown({ '0:start': 600, '0:duration': 1425 })).toEqual(['0:start', '0:duration']);
+  });
+
+  it.each([
+    ['só U+200B', '\u200B\u200B'],
+    ['U+202E', '\u202E'],
+    ['surrogate solto', 'a\uD800'],
+    ['preenchimento invisível', '\u3164'],
+  ])('nome sem caractere visível é recusado: %s', async (_name, title) => {
+    const base = await read('seg 9 às 18');
+    expect(ids(applyAnswers(base, { '0:title': title }))).toEqual(['0:title']);
+  });
+
+  it('nome com acento decomposto ou emoji é aceito', async () => {
+    const base = await read('seg 9 às 18');
+    for (const title of ['e\u0301', '\u{1F3CB}\uFE0F']) expect(ids(applyAnswers(base, { '0:title': title }))).toEqual([]);
+  });
+
   it('RN-34a: "academia às 6" pergunta o período e segue com a resposta', async () => {
     const base = await read('academia às 6');
     expect(ids(base)).toEqual(['0:days', '0:start', '0:duration']);

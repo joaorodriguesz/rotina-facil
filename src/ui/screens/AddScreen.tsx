@@ -110,7 +110,7 @@ export function AddScreen() {
   if (entry.step === 'done' && base) {
     return (
       <Screen title={t('add.title')}>
-        <div class="stack">
+        <div class="stack done">
           <p class="success" role="status">
             <Icon icon={faCircleCheck} />
             <span>{t('done.items', { count: base.items.length })}</span>

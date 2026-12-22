@@ -142,3 +142,59 @@ test('exemplos preenchem o campo e a duração dita que não cabe vira pergunta'
   await group(page, 'Quanto tempo dura?').getByText('1 h', { exact: true }).click();
   await expect(next(page)).toBeEnabled();
 });
+
+test('pergunta que nasce de uma resposta continua visível e trocável, só pelo teclado', async ({ page }) => {
+  await field(page).fill('plantão sexta às 10 por 16 horas');
+  await submit(page).press('Enter');
+  await expect(group(page, 'A que horas começa?')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  const duration = group(page, 'Quanto tempo dura?');
+  await expect(duration).toBeVisible();
+  await page.keyboard.press('Tab');
+  // a primeira seta já marca uma opção: o grupo fica, com o foco nele
+  const option = (name: string) => duration.getByRole('radio', { name, exact: true });
+  for (const [key, name] of [['ArrowRight', '1 h'], ['ArrowRight', '2 h'], ['ArrowLeft', '1 h']] as const) {
+    await page.keyboard.press(key);
+    await expect(option(name)).toBeChecked();
+    await expect(option(name)).toBeFocused();
+    await expect(next(page)).toBeEnabled();
+  }
+
+  // "Outro": escolher no seletor também não tira o grupo nem o foco
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(option('Outro')).toBeChecked();
+  const other = page.getByLabel('Outra duração');
+  await page.keyboard.press('Tab');
+  await expect(other).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(other).toHaveValue('15');
+  await expect(other).toBeFocused();
+  await expect(duration).toBeVisible();
+  await expect(next(page)).toBeEnabled();
+});
+
+test('duplo toque em "Continuar" não navega para outra tela', async ({ page }) => {
+  await field(page).fill('academia às 6');
+  await submit(page).click();
+  await group(page, 'Em quais dias?').getByText('Seg', { exact: true }).click();
+  await group(page, 'A que horas começa?').getByText('18:00 (noite)').click();
+  await group(page, 'Quanto tempo dura?').getByText('1 h', { exact: true }).click();
+  await next(page).scrollIntoViewIfNeeded();
+  const box = await next(page).boundingBox();
+  if (!box) throw new Error('sem botão');
+  const [x, y] = [box.x + 12, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('status')).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Adicionar');
+  await expect(page.getByRole('navigation')).toBeVisible();
+});
+
+test('a frase de exemplo do mockup 03 vira dois itens', async ({ page }) => {
+  await field(page).fill('Trabalho de segunda a sexta, 9h às 18h. Academia 1h, 3 vezes por semana, à noite.');
+  await submit(page).click();
+  await expect(page.getByRole('status')).toHaveText('Itens lidos: 2 — revisão em breve');
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+});
