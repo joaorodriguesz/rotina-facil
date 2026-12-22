@@ -3,6 +3,7 @@
 import { LIMITS, codePointLength } from '../domain/limits';
 import { DEFAULT_SETTINGS } from '../domain/model/settings';
 import { applyAnswers, createRulesInterpreter } from '../interpreter';
+export { FIXED_DURATION_MAX } from '../interpreter';
 import type { InterpretInput, InterpretResult, Interpreter, Span } from '../interpreter/types';
 import { systemClock, type Clock } from '../platform/clock';
 
