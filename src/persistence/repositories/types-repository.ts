@@ -7,7 +7,7 @@
 import { buildInitialTypes, checkTypeRemoval, createRoutineType, INITIAL_TYPE_COUNT, reassignType, updateRoutineType } from '../../domain/rules/routine-types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { DataError } from '../../domain/model/data-error';
-import type { Activity, FixedItem, Id, ReminderSetting, RoutineType, Task, Timestamp } from '../../domain/model/types';
+import type { Activity, FixedItem, Id, ReminderSetting, RoutineType, Task, Timestamp, Week } from '../../domain/model/types';
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { runTransaction } from '../db';
@@ -65,6 +65,28 @@ async function readState(tx: Tx): Promise<Result<TypesState, DataError>> {
     activities: byId(activities.value),
     tasks: byId(tasks.value),
     reminders: settings.value.reminders,
+  });
+}
+
+/** RN-42 e D-49: algum fixo, atividade, tarefa ou cópia de fixo de semana aponta para o tipo? (regra única de "em uso") */
+function isTypeInUse(state: TypesState, weeks: readonly Week[], id: Id): boolean {
+  return (
+    state.fixed.some((f) => f.typeId === id) ||
+    state.activities.some((a) => a.typeId === id) ||
+    state.tasks.some((t) => t.typeId === id) ||
+    weeks.some((w) => w.fixedCopy.some((c) => c.typeId === id))
+  );
+}
+
+/** Estado dos tipos e quais deles estão em uso, ou seja, só podem ser removidos com destino (leitura). */
+export function loadTypesUsage(db: DataDb): Promise<Result<{ readonly state: TypesState; readonly used: ReadonlySet<Id> }, DataError>> {
+  return runTransaction(db, STORES, 'readonly', async (tx) => {
+    const state = await readState(tx);
+    if (!state.ok) return state;
+    const weeks = await tx.getAll(STORE.weeks);
+    if (!weeks.ok) return weeks;
+    const used = new Set(state.value.types.map((t) => t.id).filter((id) => isTypeInUse(state.value, weeks.value, id)));
+    return ok({ state: state.value, used });
   });
 }
 
@@ -148,11 +170,7 @@ export function removeType(
     const { types, fixed, activities, tasks } = state.value;
     const weeks = await tx.getAll(STORE.weeks);
     if (!weeks.ok) return weeks;
-    const inUse =
-      fixed.some((f) => f.typeId === id) ||
-      activities.some((a) => a.typeId === id) ||
-      tasks.some((t) => t.typeId === id) ||
-      weeks.value.some((w) => w.fixedCopy.some((c) => c.typeId === id));
+    const inUse = isTypeInUse(state.value, weeks.value, id);
     const plan = checkTypeRemoval(types, id, destinationId, inUse);
     if (!plan.ok) return plan;
     const other = await unhandledReference(tx, id);
