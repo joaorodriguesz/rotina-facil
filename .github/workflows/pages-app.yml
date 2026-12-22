@@ -39,6 +39,14 @@ jobs:
       - name: Verificar o pacote
         run: npm run check:bundle
 
+      # App instalável e uso sem internet (T-094): o pacote publicado precisa levar estes arquivos.
+      - name: Conferir os arquivos do app instalável
+        run: |
+          for f in sw.js manifest.webmanifest icons/icon-192.png icons/icon-512.png icons/icon-maskable-192.png icons/icon-maskable-512.png; do
+            test -s "dist/$f" || { echo "falta dist/$f"; exit 1; }
+          done
+          if grep -q '__RF_' dist/sw.js; then echo "sw.js sem pré-cache"; exit 1; fi
+
       # actions/upload-pages-artifact v5.0.1
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
