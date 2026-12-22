@@ -15,6 +15,9 @@ import { loadWeekContext } from './usecases/saved-week-use-cases';
 import { WeekUseCaseError } from './usecases/week-use-cases';
 import { weekSummary } from './week-build';
 
+/** Marcas além da cor (RN-33, RN-05, RN-62), na ordem em que são mostradas. */
+export type BlockMark = 'conflict' | 'readjust' | 'locked' | 'outside';
+
 export interface WeekBlock {
   /** Único na semana (tipo, registro e coluna). */
   readonly key: string;
@@ -31,6 +34,7 @@ export interface WeekBlock {
   readonly continued: { readonly from: number } | null;
   /** Só em sessão (RN-24). `text` `null`: ajuste manual, ou a janela mudou depois da montagem. */
   readonly reason: { readonly manual: boolean; readonly text: string | null } | null;
+  readonly marks: readonly BlockMark[];
 }
 
 export interface WeekDay {
@@ -48,6 +52,8 @@ export interface WeekView {
   readonly activeStart: number;
   readonly activeEnd: number;
   readonly blocks: readonly WeekBlock[];
+  /** Minutos livres do dia ativo em cada coluna, contando todos os tipos (RN-09, RN-43). */
+  readonly free: readonly number[];
   readonly types: readonly RoutineType[];
   /** Semana não passada e com atividades cadastradas. */
   readonly canBuild: boolean;
@@ -79,7 +85,8 @@ export function weekBlocks(input: {
   readonly activities: readonly Activity[];
   readonly types?: readonly RoutineType[];
 }): readonly WeekBlock[] {
-  const out: WeekBlock[] = [];
+  const out: Omit<WeekBlock, 'marks'>[] = [];
+  const marks = new Map<string, readonly BlockMark[]>();
   for (const f of input.fixed) {
     const other = f.pairId === null ? undefined : input.fixed.find((o) => o.pairId === f.pairId && o.id !== f.id);
     for (const day of f.days) {
@@ -100,6 +107,11 @@ export function weekBlocks(input: {
   }
   for (const s of input.sessions) {
     const activity = input.activities.find((a) => a.id === s.activityId);
+    const own: BlockMark[] = [];
+    if (s.needsReadjust) own.push('readjust');
+    if (s.locked) own.push('locked');
+    if (s.reason === 'fora_da_janela') own.push('outside');
+    marks.set(`s${s.id}`, own);
     out.push({
       key: `s${s.id}`,
       kind: 'session',
@@ -113,7 +125,33 @@ export function weekBlocks(input: {
       reason: reasonFor(s, activity, input.types ?? []),
     });
   }
-  return out.sort((a, b) => a.column - b.column || a.start - b.start || a.end - b.end || a.key.localeCompare(b.key));
+  // conflito (RN-05): dois blocos que se cruzam no mesmo dia; encostar não é cruzar
+  const crosses = (a: (typeof out)[number]): boolean =>
+    out.some((b) => b !== a && b.column === a.column && a.start < b.end && b.start < a.end);
+  return out
+    .map((b) => ({ ...b, marks: [...(crosses(b) ? (['conflict'] as const) : []), ...(marks.get(b.key) ?? [])] }))
+    .sort((a, b) => a.column - b.column || a.start - b.start || a.end - b.end || a.key.localeCompare(b.key));
+}
+
+/** Filtro por tipo (RF-12): só esconde; marcas e horas livres continuam as da semana inteira (RN-43). */
+export const filterBlocks = (blocks: readonly WeekBlock[], typeId: Id | null): readonly WeekBlock[] =>
+  typeId === null ? blocks : blocks.filter((b) => b.typeId === typeId);
+
+/** Minutos do dia ativo que nenhum bloco ocupa, por coluna (sobrepostos contam uma vez). */
+export function freeMinutes(
+  blocks: readonly Pick<WeekBlock, 'column' | 'start' | 'end'>[],
+  activeStart: number,
+  activeEnd: number,
+): readonly number[] {
+  return Array.from({ length: 7 }, (_, column) => {
+    let covered = activeStart;
+    let free = 0;
+    for (const b of blocks.filter((x) => x.column === column).sort((a, z) => a.start - z.start)) {
+      free += Math.max(0, Math.min(b.start, activeEnd) - covered);
+      covered = Math.max(covered, b.end);
+    }
+    return free + Math.max(0, activeEnd - covered);
+  });
 }
 
 /** A semana que contém `date` (`null` = hoje). Semana gravada mantém o início dela (D-66). */
@@ -151,19 +189,21 @@ export async function loadWeekView(
     const [year, month, dayOfMonth] = current.split('-').map(Number) as [number, number, number];
     days.push({ date: current, day: ((week.weekStartDay + column) % 7) as DayOfWeek, dayOfMonth, month, year, today: diffDays(today, current) === 0 });
   }
+  const blocks = weekBlocks({
+    weekStartDay: week.weekStartDay,
+    fixed: week.fixed,
+    suppressed: week.record?.suppressed ?? [],
+    sessions: week.plan.sessions,
+    activities: activities.value,
+    types,
+  });
   return ok({
     days,
     currentYear: Number(today.slice(0, 4)),
     activeStart: settings.value.activeStart,
     activeEnd: settings.value.activeEnd,
-    blocks: weekBlocks({
-      weekStartDay: week.weekStartDay,
-      fixed: week.fixed,
-      suppressed: week.record?.suppressed ?? [],
-      sessions: week.plan.sessions,
-      activities: activities.value,
-      types,
-    }),
+    blocks,
+    free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd),
     types,
     canBuild: !week.frozen && activities.value.length > 0,
     ...weekSummary(db.value, week, context, activities.value),
