@@ -6,6 +6,7 @@
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildPrecache } from './build-precache.mjs';
 import { checkBundle } from './check-bundle.mjs';
 import { injectCsp } from './lib/csp.mjs';
 
@@ -26,4 +27,9 @@ if (f0v) {
 const file = path.join(outDir, 'index.html');
 await writeFile(file, injectCsp(await readFile(file, 'utf8')));
 console.log(`build: CSP injetada em ${path.relative(root, file)}`);
+// Depois da CSP: a versão do pré-cache é o hash do conteúdo final (T-094).
+if (!f0v) {
+  const { build, files } = await buildPrecache(outDir);
+  console.log(`build: pré-cache ${build} com ${files.length} arquivos em sw.js`);
+}
 if (!(await checkBundle(outDir))) process.exit(1);
