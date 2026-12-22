@@ -29,8 +29,14 @@ for (const { hash, nav } of SCREENS) {
     await page.goto(`/#/${hash}`);
 
     await expect(page.getByRole('heading', { level: 1, name: nav })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: nav })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[aria-current="page"]')).toHaveCount(1);
+    if (hash === 'adicionar') {
+      // D-81: abre direto o formulário, fluxo sem a barra inferior
+      await expect(page.getByRole('radio', { name: 'Compromisso fixo' })).toBeVisible();
+      await expect(page.getByRole('navigation')).toBeHidden();
+    } else {
+      await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: nav })).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('[aria-current="page"]')).toHaveCount(1);
+    }
 
     expect(await noHorizontalScroll(page)).toBe(true);
     for (const link of await page.getByRole('link').all()) {
@@ -60,6 +66,8 @@ test('barra inferior: ordem, navegação por toque, voltar do navegador e hash d
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(nav);
     await expect(page).toHaveURL(new RegExp(`#/${hash}$`));
     await expect(page).toHaveTitle(`${nav} · RotinaFácil`);
+    // o formulário esconde a barra; sai por "Meus itens"
+    if (hash === 'adicionar') await page.getByRole('link', { name: 'Meus itens' }).click();
   }
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarefas');

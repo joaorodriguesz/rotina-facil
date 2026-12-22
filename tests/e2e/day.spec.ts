@@ -9,7 +9,7 @@ const heading = (page: Page) => page.getByRole('heading', { level: 2 }).first();
 const dialog = (page: Page) => page.getByRole('dialog');
 const gap = (page: Page, from: string, to: string) => button(page, new RegExp(`^Livre, ${from} a ${to} .*Adicionar aqui$`));
 const now = (page: Page) => page.locator('.day-now, .day-now-row');
-const select = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true });
+const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
 
 async function check(page: Page, file: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -46,7 +46,7 @@ test.afterEach(() => {
 });
 
 async function enter(page: Page, text: string, items: number) {
-  await nav(page, 'Adicionar').click();
+  await page.evaluate(() => void (location.hash = '#/texto'));
   await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill(text);
   await button(page, 'Entender').click();
   await button(page, `Confirmar ${items} itens`).click();
@@ -116,12 +116,12 @@ test('E-04: "Adicionar aqui" abre o formulário preenchido e volta ao mesmo dia'
   await expect(page).toHaveURL(/#\/novo$/);
   await expect(page.getByRole('checkbox', { name: 'Qua' })).toBeChecked();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1);
-  await expect(select(page, 'Início')).toHaveValue('1080');
-  await expect(select(page, 'Fim')).toHaveValue('1140');
+  await expect(field(page, 'Início')).toHaveValue('18:00');
+  await expect(field(page, 'Fim')).toHaveValue('19:00');
   // trocar o tipo de item e voltar não perde o preenchimento
   await page.getByRole('radio', { name: 'Atividade a encaixar' }).check();
   await page.getByRole('radio', { name: 'Compromisso fixo' }).check();
-  await expect(select(page, 'Início')).toHaveValue('1080');
+  await expect(field(page, 'Início')).toHaveValue('18:00');
   await page.getByRole('textbox', { name: 'Nome' }).fill('inglês');
   await button(page, 'Salvar').click();
 
@@ -137,7 +137,7 @@ test('E-04: "Adicionar aqui" abre o formulário preenchido e volta ao mesmo dia'
   await page.getByRole('main').getByRole('link', { name: 'Dia', exact: true }).click();
   await expect(heading(page)).toHaveText('Quarta, 23 dezembro');
   await page.goto('/#/novo');
-  await expect(select(page, 'Início')).toHaveValue('');
+  await expect(field(page, 'Início')).toHaveValue('');
 });
 
 test('sessão: detalhes, travar, mover, desfazer e semana passada só para consulta', async ({ page }) => {

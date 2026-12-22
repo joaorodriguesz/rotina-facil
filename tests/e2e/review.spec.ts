@@ -72,7 +72,7 @@ test.beforeEach(async ({ page, context }) => {
   });
   page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(`${m.text()} ${m.location().url}`));
   page.on('pageerror', (e) => problems.push(e.message));
-  await page.goto('/#/adicionar');
+  await page.goto('/#/texto');
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   page.on('request', (r) => requests.push(r.url()));
@@ -189,11 +189,11 @@ test('RF-06: fixo manual com erro por campo, noturno em dois blocos e repetido s
   await draft.getByRole('textbox', { name: 'Nome' }).fill('<b>Plantão</b>');
   const item = card(page, '<b>Plantão</b>');
   await item.getByRole('group', { name: 'Dias' }).getByText('Sex', { exact: true }).click();
-  await item.getByLabel('Início').selectOption('600');
-  await item.getByLabel('Fim').selectOption('540');
+  await item.getByLabel('Início').fill('10:00');
+  await item.getByLabel('Fim').fill('09:00');
   await expect(item).toContainText('O fim precisa ser depois do início.');
-  await item.getByLabel('Início').selectOption('1320');
-  await item.getByLabel('Fim').selectOption('360');
+  await item.getByLabel('Início').fill('22:00');
+  await item.getByLabel('Fim').fill('06:00');
   await expect(item).toContainText('termina no dia seguinte: vira dois blocos');
   await expect(page.locator('#app b')).toHaveCount(0);
   await expectAccessible(page);
@@ -335,7 +335,7 @@ test('T-036: remover o tipo usado com a revisão aberta manda o item a "Outros",
   await button(page, 'Sim, remover').click();
   await expect(page.getByRole('status')).toHaveText('Tipo removido.');
 
-  await go(page, '#/adicionar', 'Revisar');
+  await go(page, '#/texto', 'Revisar');
   const item = card(page, 'academia');
   await expect(item).toContainText('Outros · atividade');
   await expect(item).toContainText('Tipo deduzido: Outros. Confira.');
@@ -348,7 +348,7 @@ test('T-036: remover o tipo usado com a revisão aberta manda o item a "Outros",
 test('T-036: tipo removido por fora com a revisão na tela: "Confirmar" avisa, ajusta e grava na segunda vez', async ({ page }) => {
   await go(page, '#/tipos', 'Tipos');
   await expect(page.getByRole('listitem')).toHaveCount(5);
-  await go(page, '#/adicionar', 'Adicionar');
+  await go(page, '#/texto', 'Adicionar');
   await field(page).fill('academia 1h 3 vezes por semana');
   await submit(page).click();
   await expect(card(page, 'academia')).toContainText('Treino · atividade');
