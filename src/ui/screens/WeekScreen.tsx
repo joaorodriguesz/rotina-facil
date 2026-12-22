@@ -13,13 +13,14 @@ import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
 import { faCheck, faChevronRight, faCircleCheck, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
-import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
+import { armTapGuard } from '../tap-guard';
+import type { AdjustKind } from './AdjustForm';
+import { dayName, iconOf, markIcons, Sheet, titleOf, typeOf, type Option, type SheetState } from './BlockSheet';
 import { clockLabel, hoursLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { UndoNotice, type Notice } from './UndoNotice';
 import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
-const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 const monthName = (month: number): string => t(`month.${month}` as MessageKey);
 
 function rangeLabel(view: WeekView): string {
@@ -30,15 +31,6 @@ function rangeLabel(view: WeekView): string {
   const range = first.month === last.month ? t('week.range', { ...ends, month: ends.toMonth }) : t('week.rangeMonths', ends);
   return first.year === view.currentYear ? range : t('week.withYear', { range, year: first.year });
 }
-
-const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) => x.id === block.typeId);
-const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
-const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
-
-const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock } as const;
-
-/** Um ícone por símbolo: conflito e reajuste usam o mesmo triângulo. */
-const markIcons = (marks: readonly BlockMark[]) => [...new Set(marks.map((m) => MARK_ICONS[m]))];
 
 function blockLabel(view: WeekView, block: WeekBlock): string {
   const day = view.days[block.column]!;
@@ -122,209 +114,6 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
         </span>
       )}
     </button>
-  );
-}
-
-type SheetState =
-  | { readonly kind: 'details'; readonly blocks: readonly WeekBlock[] }
-  | { readonly kind: 'remove'; readonly block: WeekBlock }
-  | { readonly kind: 'options' }
-  | AdjustMode;
-
-const SHEET_TITLES = {
-  details: 'week.details',
-  remove: 'adjust.removeTitle',
-  move: 'adjust.moveTitle',
-  duration: 'adjust.durationTitle',
-  add: 'adjust.addSession',
-  options: 'week.optionsTitle',
-} as const;
-
-interface SheetProps {
-  readonly view: WeekView;
-  readonly state: SheetState;
-  readonly onChange: (state: SheetState) => void;
-  readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
-  readonly onClose: () => void;
-  readonly onLock: (block: WeekBlock) => void;
-  readonly options: readonly Option[];
-}
-
-interface Option {
-  readonly label: MessageKey;
-  readonly hint: MessageKey;
-  readonly run: () => void;
-}
-
-/** Uma só folha (diálogo): detalhes e, a partir deles, o ajuste; ou as opções da semana. */
-function Sheet({ view, state, options, onChange, onSaved, onClose, onLock }: SheetProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
-  useEffect(() => dialog.current?.showModal(), []);
-  const close = () => dialog.current?.close();
-  return (
-    <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
-      <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>
-      {state.kind === 'details' ? (
-        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} onLock={onLock} />
-      ) : state.kind === 'options' ? (
-        <Options options={options} onClose={close} />
-      ) : state.kind === 'remove' ? (
-        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onCancel={close} />
-      ) : (
-        <AdjustForm key={state.kind} view={view} mode={state} onSaved={onSaved} onCancel={close} />
-      )}
-    </dialog>
-  );
-}
-
-type RemoveProps = Pick<SheetProps, 'view' | 'onSaved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
-
-/** RF-16, RN-61: remover pede confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
-function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
-  const [error, setError] = useState<WeekErrorCode | null>(null);
-  const busy = useRef(false);
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancel.current?.focus(), []);
-  const day = view.days[block.column]!;
-  const remove = () => {
-    if (busy.current) return;
-    busy.current = true;
-    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
-      (outcome) => {
-        busy.current = false;
-        if (outcome.status === 'saved') onSaved('remove', outcome.undo);
-        else if (outcome.status === 'error') setError(outcome.code);
-      },
-      () => {
-        busy.current = false;
-        setError('DATA_ERROR');
-      },
-    );
-  };
-  return (
-    <div class="adjust" role="alertdialog" aria-labelledby="sheet-title" aria-describedby="remove-question">
-      <div id="remove-question">
-        <p>
-          {t('adjust.removeQuestion', {
-            title: titleOf(block),
-            day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
-            start: clockLabel(block.start),
-            end: clockLabel(block.end),
-          })}
-        </p>
-        <p class="hint">{t('adjust.removeHint')}</p>
-      </div>
-      {error !== null && <ErrorLine text={adjustError(error)} />}
-      <div class="confirm">
-        <button ref={cancel} type="button" class="btn" onClick={onCancel}>
-          {t('items.cancel')}
-        </button>
-        <button type="button" class="btn danger" onClick={remove}>
-          {t('adjust.remove')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Fechar antes de agir devolve o foco ao botão que abriu; depois o aviso com "Desfazer" o recebe. */
-function Options({ options, onClose }: { options: readonly Option[]; onClose: () => void }) {
-  return (
-    <>
-      <ul class="sheet-options">
-        {options.map((option) => (
-          <li key={option.label}>
-            <button
-              type="button"
-              class="btn"
-              aria-describedby={`${option.label}-hint`}
-              onClick={() => {
-                onClose();
-                option.run();
-              }}
-            >
-              {t(option.label)}
-            </button>
-            <p class="hint" id={`${option.label}-hint`}>
-              {t(option.hint)}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <button type="button" class="btn" autofocus onClick={onClose}>
-        {t('week.close')}
-      </button>
-    </>
-  );
-}
-
-type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose' | 'onLock'> & { readonly blocks: readonly WeekBlock[] };
-
-function Details({ view, blocks, onChange, onClose, onLock }: DetailsProps) {
-  const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
-    <button
-      type="button"
-      class={danger ? 'btn danger' : 'btn'}
-      aria-label={t('adjust.actionLabel', { action: label, title: titleOf(block), time: clockLabel(block.start) })}
-      onClick={run}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <>
-      <ul class="rows">
-        {blocks.map((block) => {
-          const type = typeOf(view, block);
-          const day = view.days[block.column]!;
-          return (
-            <li key={block.key} class="row">
-              <span class={`swatch c-${type?.colorId ?? 'slate'}`}>
-                <Icon icon={iconOf(view, block)} />
-              </span>
-              <div class="row-text">
-                <h3>{titleOf(block)}</h3>
-                <p>
-                  {t('week.detailTime', {
-                    day: dayName(day),
-                    date: day.dayOfMonth,
-                    start: clockLabel(block.start),
-                    end: clockLabel(block.end),
-                  })}
-                </p>
-                <p class="hint">{t(block.kind === 'fixed' ? 'week.detailKind.fixed' : 'week.detailKind.session')}</p>
-                {block.reason && <p class="hint">{block.reason.text ?? t(block.reason.manual ? 'week.reasonManual' : 'week.reasonWindow')}</p>}
-                {type && <p class="hint">{type.name}</p>}
-                {block.marks.map((mark) => (
-                  <p key={mark} class="mark-line">
-                    <Icon icon={MARK_ICONS[mark]} />
-                    {t(`week.markDetail.${mark}`)}
-                  </p>
-                ))}
-                {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
-                {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
-                {block.sessionId !== null && !view.frozen && (
-                  <div class="actions">
-                    {action(block, t(block.marks.includes('locked') ? 'adjust.unlock' : 'adjust.lock'), () => {
-                      onClose();
-                      onLock(block);
-                    })}
-                    {action(block, t('adjust.move'), () => onChange({ kind: 'move', block }))}
-                    {action(block, t('adjust.changeDuration'), () => onChange({ kind: 'duration', block }))}
-                    {view.canBuild && action(block, t('adjust.addAnother'), () => onChange({ kind: 'add', activityId: block.activityId }))}
-                    {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" class="btn" autofocus onClick={onClose}>
-        {t('week.close')}
-      </button>
-    </>
   );
 }
 
@@ -414,9 +203,6 @@ type Status = { readonly text: MessageKey; readonly error: boolean } | null;
 
 const BUSY: Status = { text: 'week.build.busy', error: false };
 
-/** Tempo em que a barra ignora toques depois de trocar de botão: o segundo toque de um toque duplo não aceita a semana. */
-const SWAP_GUARD_MS = 500;
-
 const stepStatus = (change: AdjustChange['kind'], code: WeekErrorCode): Status => {
   // não é falha: não há outra disposição (RN-27)
   if (code === 'ONLY_ARRANGEMENT') return { text: 'week.onlyArrangement', error: false };
@@ -438,7 +224,6 @@ export function WeekScreen() {
   const running = useRef(false);
   // última semana pedida: a navegação parte dela, e não da que ainda está na tela
   const asked = useRef<DateStr | null>(null);
-  const [settling, setSettling] = useState(false);
   const bar = useRef<{ week: DateStr | undefined; primary: string | null }>({ week: undefined, primary: null });
 
   const load = useCallback(() => {
@@ -542,16 +327,8 @@ export function WeekScreen() {
     if (!built && !(before.primary === 'accept' && primary === null)) return;
     // o botão focado saiu da tela: o foco vai para o título, onde um segundo Enter não faz nada
     if (built && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
-    setSettling(true);
+    armTapGuard();
   }, [week, primary]);
-  useEffect(() => {
-    if (!settling) return;
-    const timer = setTimeout(() => setSettling(false), SWAP_GUARD_MS);
-    return () => clearTimeout(timer);
-  }, [settling]);
-  const unlessSettling = (run: () => void) => () => {
-    if (!settling) run();
-  };
 
   return (
     <>
@@ -670,8 +447,8 @@ export function WeekScreen() {
                 key={primary}
                 type="button"
                 class="btn primary"
-                aria-disabled={settling || status === BUSY}
-                onClick={unlessSettling(primary === 'build' ? build : accept)}
+                aria-disabled={status === BUSY}
+                onClick={primary === 'build' ? build : accept}
               >
                 {t(primary === 'build' ? 'week.build' : 'week.accept')}
               </button>
@@ -681,8 +458,7 @@ export function WeekScreen() {
                 type="button"
                 class="btn"
                 aria-label={t('week.optionsTitle')}
-                aria-disabled={settling}
-                onClick={unlessSettling(() => setSheet({ kind: 'options' }))}
+                onClick={() => setSheet({ kind: 'options' })}
               >
                 {t('week.options')}
               </button>

@@ -733,31 +733,36 @@ main.week-main {
   color: var(--on-soft);
 }
 
-.blk.c-blue {
+.blk.c-blue,
+.blk-day.c-blue {
   --strong: #1d4ed8;
   --soft: #dbeafe;
   --on-soft: #1e3a8a;
 }
 
-.blk.c-purple {
+.blk.c-purple,
+.blk-day.c-purple {
   --strong: #6d28d9;
   --soft: #ede9fe;
   --on-soft: #4c1d95;
 }
 
-.blk.c-green {
+.blk.c-green,
+.blk-day.c-green {
   --strong: #15803d;
   --soft: #dcfce7;
   --on-soft: #14532d;
 }
 
-.blk.c-orange {
+.blk.c-orange,
+.blk-day.c-orange {
   --strong: #b45309;
   --soft: #ffedd5;
   --on-soft: #7c2d12;
 }
 
-.blk.c-slate {
+.blk.c-slate,
+.blk-day.c-slate {
   --strong: #475569;
   --soft: #e2e8f0;
   --on-soft: #1e293b;
@@ -1187,4 +1192,155 @@ html:has(.week-build) {
 .notice p {
   margin: 0;
   font-weight: 600;
+}
+
+/* Visão do dia (tela 08, T-043). A altura de cada linha acompanha a duração; o mínimo de 44 px é o do alvo. */
+.day-main {
+  gap: 8px;
+}
+
+.day-main > p {
+  margin: 0;
+}
+
+.day-today {
+  align-self: center;
+}
+
+.day-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  min-height: max(44px, var(--height));
+}
+
+.day-hour {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.day-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 2px solid var(--strong, #64748b);
+  border-radius: 10px;
+  font: inherit;
+  text-align: left;
+}
+
+button.day-card {
+  cursor: pointer;
+}
+
+.day-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.day-title {
+  font-weight: 600;
+}
+
+.day-detail {
+  font-size: 0.8125rem;
+}
+
+.day-icons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.day-card.gap {
+  border: 2px dashed #94a3b8;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.day-add {
+  flex: none;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* Fixo sólido, sessão tracejada (D-34, RN-33), com as cores da grade. */
+.blk-day.fixed {
+  background: var(--strong);
+  color: var(--surface);
+}
+
+.blk-day.session {
+  border-style: dashed;
+  background: var(--soft);
+  color: var(--on-soft);
+}
+
+.blk-day.session.locked {
+  border-style: solid;
+}
+
+.day-now,
+.day-now-row {
+  border-top: 2px solid #b91c1c;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* não atrapalha o toque no cartão que está por baixo */
+.day-now {
+  position: absolute;
+  top: var(--now);
+  right: 0;
+  left: 40px;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.day-now span {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface);
+  line-height: 1.2;
+}
+
+.day-now-row {
+  text-align: right;
+}
+
+.day-notice {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 1px);
+  padding: 0 16px;
+  background: var(--surface);
+}
+
+.day-notice .notice.on {
+  padding-top: 8px;
+}
+
+html:has(.day-notice .notice.on) {
+  scroll-padding-bottom: calc(var(--nav-height) + 80px);
 }
