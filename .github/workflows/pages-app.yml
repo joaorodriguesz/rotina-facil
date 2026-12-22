@@ -1,0 +1,60 @@
+# Publica o app (dist/) no GitHub Pages para teste com DADOS FICTÍCIOS. SÓ MANUAL, só da main.
+# Risco SEC-06 (origem compartilhada) aceito em 2026-12-22: docs/infrastructure/F0V_PAGES_RUNBOOK.md
+# Sem secrets. Não roda os testes (são do ci.yml): conferir o CI verde do commit antes de disparar.
+name: Pages app (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+
+      - name: Instalar dependências (sem scripts de instalação)
+        run: npm ci --ignore-scripts
+
+      # base './' (vite.config.ts): os recursos resolvem sob /rotina-facil/.
+      - name: Build
+        run: npm run build
+
+      - name: Verificar o pacote
+        run: npm run check:bundle
+
+      # actions/upload-pages-artifact v5.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # actions/deploy-pages v5.0.1
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
