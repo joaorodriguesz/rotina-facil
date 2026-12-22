@@ -1,5 +1,6 @@
 // Itens cadastrados e o formulário manual (T-035; RF-06, RF-16). O formulário usa o MESMO rascunho, a mesma validação e a
 // mesma conversão da revisão (`review.ts`); aqui só se carrega, grava e remove. Mensagens saem como códigos (a UI traduz).
+import type { Prefill } from './day-view';
 import type { DataError } from '../domain/model/data-error';
 import type { Activity, FixedItem, Id } from '../domain/model/types';
 import { err, ok } from '../domain/result';
@@ -142,6 +143,15 @@ export async function removeItem(item: ItemRef, clock: Clock = systemClock, open
 // Passagem entre a lista e o formulário: só em memória (o hash não leva dado, SEC-01).
 let editTarget: ItemRef | null = null;
 let notice: 'saved' | null = null;
+
+// "Adicionar aqui" (T-043): o formulário novo abre com o dia e o horário da lacuna. Vale uma vez.
+let prefill: Prefill | null = null;
+export const setNewPrefill = (value: Prefill): void => void (prefill = value);
+export const takeNewPrefill = (): Prefill | null => {
+  const value = prefill;
+  prefill = null;
+  return value;
+};
 
 export const setEditTarget = (item: ItemRef): void => void (editTarget = item);
 export const getEditTarget = (): ItemRef | null => editTarget;
