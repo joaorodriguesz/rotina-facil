@@ -5,8 +5,16 @@ import type { Route } from '../routes';
 import { Icon } from './Icon';
 
 export function BottomNav({ route }: { route: Route }) {
-  // a lista e o formulário pertencem a "Adicionar"
-  const shown: Route = route === 'itens' || route === 'novo' || route === 'editar' ? 'adicionar' : route;
+  // a lista e o formulário de itens pertencem a "Adicionar"; os tipos, a "Mais"
+  const parent: Partial<Record<Route, Route>> = {
+    itens: 'adicionar',
+    novo: 'adicionar',
+    editar: 'adicionar',
+    tipos: 'mais',
+    'novo-tipo': 'mais',
+    'editar-tipo': 'mais',
+  };
+  const shown: Route = parent[route] ?? route;
   const current = (target: Route) => (shown === target ? 'page' : undefined);
   return (
     <nav class="nav" aria-label={t('nav.label')}>

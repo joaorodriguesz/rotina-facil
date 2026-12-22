@@ -493,3 +493,60 @@ a.btn.back {
   border-color: #b91c1c;
   color: #b91c1c;
 }
+
+.btn[aria-disabled="true"] {
+  border-color: #64748b;
+  background: var(--line);
+  color: var(--muted);
+}
+
+/* Tipos de rotina (tela 14). */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chip .swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.chip .swatch .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.window {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.window > .error,
+.window > .btn {
+  grid-column: 1 / -1;
+}
