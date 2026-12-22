@@ -37,3 +37,12 @@ export {
   reproposeSavedWeek,
 } from './saved-week-use-cases';
 export type { SavedWeekDeps, WeekState } from './saved-week-use-cases';
+export {
+  loadManageState,
+  removeActivityUseCase,
+  removeFixedUseCase,
+  restoreManaged,
+  updateActivityUseCase,
+  updateFixedUseCase,
+} from './item-use-cases';
+export type { ItemDeps, ManageState } from './item-use-cases';
