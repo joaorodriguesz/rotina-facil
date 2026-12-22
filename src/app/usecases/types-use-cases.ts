@@ -45,15 +45,12 @@ async function settle(result: Promise<Result<TypesState, DataError>>): Promise<T
  * `weekRefs` são as cópias de semana que o passo reatribuiu (D-49); a lista é lida só quando o inverso roda.
  */
 export function restoreTypes(deps: TypesDeps, before: TypesState, weekRefs: readonly WeekTypeRef[] = []): UseCase<TypesState> {
-  const replaced: WeekTypeRef[] = [];
+  let replaced: WeekTypeRef[] = []; // uma lista por execução (a store chama `inverse` antes de `run`)
   return {
     name: 'types.restore',
     adjustDelta: 0 - ADJUST_DELTA,
-    run: () => {
-      replaced.length = 0;
-      return settle(restoreTypesState(deps.db, before, weekRefs, replaced));
-    },
-    inverse: (current) => restoreTypes(deps, current, replaced),
+    run: () => settle(restoreTypesState(deps.db, before, weekRefs, replaced)),
+    inverse: (current) => restoreTypes(deps, current, (replaced = [])),
   };
 }
 
@@ -90,14 +87,11 @@ export const setTypeAppearance = (deps: TypesDeps, id: Id, colorId: ColorId, ico
  * Premissa do inverso (RF-17): o desfazer vale em ordem inversa (pilha); fora de ordem, `restoreTypes` poderia apagar tipo ainda usado.
  */
 export function removeTypeUseCase(deps: TypesDeps, id: Id, destinationId?: Id): UseCase<TypesState> {
-  const replaced: WeekTypeRef[] = [];
+  let replaced: WeekTypeRef[] = [];
   return {
     name: 'types.remove',
     adjustDelta: ADJUST_DELTA,
-    run: () => {
-      replaced.length = 0;
-      return settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds(), replaced));
-    },
-    inverse: (before) => restoreTypes(deps, before, replaced),
+    run: () => settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds(), replaced)),
+    inverse: (before) => restoreTypes(deps, before, (replaced = [])),
   };
 }

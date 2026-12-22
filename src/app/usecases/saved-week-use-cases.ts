@@ -211,23 +211,41 @@ interface Change {
   readonly accept?: boolean;
 }
 
-/** O que o passo encontrou no banco, para o inverso (preenchido dentro do `run`, lido quando o inverso roda). */
+/**
+ * O que o passo encontrou no banco, para o inverso (preenchido dentro do `run`, lido quando o inverso roda). Cada execução
+ * tem a sua caixa: a store chama `inverse` antes de `run`, então repetir o mesmo caso de uso não altera inversos já entregues.
+ */
 interface Undo {
   record: Week | null;
   unplaced: WeekPlan['unplaced'];
   delta: number;
 }
 
+const emptyUndo = (): Undo => ({ record: null, unplaced: [], delta: 0 });
+
+function undoSlot() {
+  let pending: Undo | null = null;
+  return {
+    forInverse: (): Undo => (pending = emptyUndo()),
+    forRun: (): Undo => {
+      const box = pending ?? emptyUndo();
+      pending = null;
+      return box;
+    },
+  };
+}
+
 /** Leva a semana ao `target` (registro anterior ou `null` = apagar o que o passo criou). Semana passada não se altera. */
 function restoreSavedWeek(deps: SavedWeekDeps, target: Undo): UseCase<WeekState> {
-  const undo: Undo = { record: null, unplaced: [], delta: 0 };
+  const slot = undoSlot();
   return {
     name: 'week.saved.restore',
     get adjustDelta() {
       return 0 - target.delta;
     },
-    run: (state) =>
-      transact(deps, 'readwrite', async (tx) => {
+    run: (state) => {
+      const undo = slot.forRun();
+      return transact(deps, 'readwrite', async (tx) => {
         const now = deps.clock.localNow();
         if (isPastWeek(state.weekStart, now.date)) throw new WeekUseCaseError('WEEK_FROZEN');
         const current = await tx.get('weeks', state.weekStart);
@@ -242,21 +260,24 @@ function restoreSavedWeek(deps: SavedWeekDeps, target: Undo): UseCase<WeekState>
         }
         const loaded = await load(tx, state.weekStart, now);
         return loaded.ok ? ok(stateOf(state.weekStart, state.weekStartDay, loaded.value, now, target.unplaced)) : loaded;
-      }),
-    inverse: () => restoreSavedWeek(deps, undo),
+      });
+    },
+    inverse: () => restoreSavedWeek(deps, slot.forInverse()),
   };
 }
 
 /** Um passo sobre a semana gravada: lê, aplica `edit`, grava e guarda o que havia antes. */
 function weekStep(deps: SavedWeekDeps, name: string, edit: (plan: WeekPlan, context: WeekDeps, record: Week | null) => Change): UseCase<WeekState> {
-  const undo: Undo = { record: null, unplaced: [], delta: 0 };
+  const slot = undoSlot();
+  let delta = 0;
   return {
     name,
     get adjustDelta() {
-      return undo.delta;
+      return delta;
     },
-    run: (state) =>
-      transact(deps, 'readwrite', async (tx) => {
+    run: (state) => {
+      const undo = slot.forRun();
+      return transact(deps, 'readwrite', async (tx) => {
         const now = deps.clock.localNow();
         const { weekStart } = state;
         if (isPastWeek(weekStart, now.date)) throw new WeekUseCaseError('WEEK_FROZEN');
@@ -296,11 +317,13 @@ function weekStep(deps: SavedWeekDeps, name: string, edit: (plan: WeekPlan, cont
           const saved = await saveWeekIn(tx, week);
           if (!saved.ok) return saved;
         }
-        Object.assign(undo, { record, unplaced: state.plan.unplaced, delta: adjustments - plan.adjustments });
+        delta = adjustments - plan.adjustments;
+        Object.assign(undo, { record, unplaced: state.plan.unplaced, delta });
         const after = await load(tx, weekStart, now);
         return after.ok ? ok(stateOf(weekStart, weekStartDay, after.value, now, next.unplaced)) : after;
-      }),
-    inverse: () => restoreSavedWeek(deps, undo),
+      });
+    },
+    inverse: () => restoreSavedWeek(deps, slot.forInverse()),
   };
 }
 
