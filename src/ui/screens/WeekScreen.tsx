@@ -1,13 +1,15 @@
 // Visão da semana (tela 07; T-037, T-039; RF-08, RF-09, RF-13, RN-33, RN-08, RN-65). Tocar num bloco abre os detalhes.
-// Nomes são dados da pessoa: só como texto (SEC-01). Marcas e filtro são da T-038.
+// Nomes são dados da pessoa: só como texto (SEC-01). Marcas, filtro por tipo e horas livres (T-038; RF-12, RF-13, RN-33,
+// RN-43, D-34): toda marca tem ícone e texto (no nome do bloco, na legenda e nos detalhes); o filtro só esconde.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
-import { loadWeekView, neighborDate, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
+import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
+import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
-import { faChevronRight, faShapes, faTriangleExclamation } from '../icons/fa-solid';
+import { faCheck, faChevronRight, faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
-import { clockLabel } from './format';
+import { clockLabel, hoursLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
@@ -27,15 +29,21 @@ const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) => x.id
 const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
 const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
 
+const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock } as const;
+
+/** Um ícone por símbolo: conflito e reajuste usam o mesmo triângulo. */
+const markIcons = (marks: readonly BlockMark[]) => [...new Set(marks.map((m) => MARK_ICONS[m]))];
+
 function blockLabel(view: WeekView, block: WeekBlock): string {
   const day = view.days[block.column]!;
-  return t('week.blockLabel', {
+  const label = t('week.blockLabel', {
     title: titleOf(block),
     day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
     start: clockLabel(block.start),
     end: clockLabel(block.end),
     kind: t(block.kind === 'fixed' ? 'week.kind.fixed' : 'week.kind.session'),
   });
+  return [label, ...block.marks.map((m) => t(`week.mark.${m}`))].join(', ');
 }
 
 /** Posição por propriedades de CSS postas via DOM: a CSP e o check:sinks não admitem atributo `style`. */
@@ -64,20 +72,41 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
     const titles = cluster.items.filter(titled).map((x) => titleOf(x.item));
     if (titles.length > 0) label = t('week.groupNamed', { titles: titles.join(' '), group: label });
   }
+  // bloco baixo demais para desenhar as próprias marcas: elas vão para o canto do alvo
+  const hidden = markIcons(cluster.items.filter((x) => x.height < MICRO_ICON_PX).flatMap((x) => x.item.marks));
   return (
     <button type="button" class="slot" aria-label={label} ref={place(cluster.top, cluster.height)} onClick={() => onOpen(blocks)}>
       {cluster.items.map((placed) => {
         const { item, height, depth } = placed;
-        const size = `${height < TINY_PX ? ' tiny' : ''}${height < ICON_MIN_PX ? ' micro' : ''}${depth > 0 ? ' over' : ''}`;
+        const marks = markIcons(item.marks);
+        const size = `${item.marks.includes('locked') ? ' locked' : ''}${height < TINY_PX ? ' tiny' : ''}${height < ICON_MIN_PX ? ' micro' : ''}${depth > 0 ? ' over' : ''}`;
         return [
           <span key={item.key} class={`blk ${item.kind}${size} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={layer(placed)}>
-            {height >= MICRO_ICON_PX && <Icon icon={iconOf(view, item)} />}
+            {height >= MICRO_ICON_PX && (
+              <span class={marks.length > 0 ? 'blk-icons marked' : 'blk-icons'}>
+                {marks.map((icon) => (
+                  <span key={icon.name} class="mark" data-mark={icon.name}>
+                    <Icon icon={icon} />
+                  </span>
+                ))}
+                <Icon icon={iconOf(view, item)} />
+              </span>
+            )}
             {titled(placed) && <span class="blk-title">{titleOf(item)}</span>}
           </span>,
           // separa os nomes no texto visível
           ' ',
         ];
       })}
+      {hidden.length > 0 && (
+        <span class="slot-marks">
+          {hidden.map((icon) => (
+            <span key={icon.name} class="mark" data-mark={icon.name}>
+              <Icon icon={icon} />
+            </span>
+          ))}
+        </span>
+      )}
     </button>
   );
 }
@@ -111,6 +140,12 @@ function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly W
                 <p class="hint">{t(block.kind === 'fixed' ? 'week.detailKind.fixed' : 'week.detailKind.session')}</p>
                 {block.reason && <p class="hint">{block.reason.text ?? t(block.reason.manual ? 'week.reasonManual' : 'week.reasonWindow')}</p>}
                 {type && <p class="hint">{type.name}</p>}
+                {block.marks.map((mark) => (
+                  <p key={mark} class="mark-line">
+                    <Icon icon={MARK_ICONS[mark]} />
+                    {t(`week.markDetail.${mark}`)}
+                  </p>
+                ))}
                 {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
                 {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
               </div>
@@ -125,7 +160,37 @@ function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly W
   );
 }
 
-function Grid({ view, range, onOpen }: { view: WeekView; range: Range; onOpen: (blocks: readonly WeekBlock[]) => void }) {
+/** Filtro por tipo (RF-12): o ligado se distingue também pelo visto e por `aria-pressed`. */
+function Filter({ types, selected, onSelect }: { types: readonly RoutineType[]; selected: Id | null; onSelect: (id: Id | null) => void }) {
+  const chip = (id: Id | null, name: string, type?: RoutineType) => (
+    <button
+      key={id ?? 0}
+      type="button"
+      class={`chip filter c-${type?.colorId ?? 'all'}`}
+      aria-pressed={selected === id}
+      onClick={() => onSelect(id)}
+    >
+      {selected === id && <Icon icon={faCheck} />}
+      {type && <Icon icon={TYPE_ICONS[type.iconId] ?? faShapes} />}
+      <span>{name}</span>
+    </button>
+  );
+  return (
+    <div class="filters" role="group" aria-label={t('week.filter')}>
+      {chip(null, t('week.filterAll'))}
+      {types.map((type) => chip(type.id, type.name, type))}
+    </div>
+  );
+}
+
+interface GridProps {
+  readonly view: WeekView;
+  readonly blocks: readonly WeekBlock[];
+  readonly range: Range;
+  readonly onOpen: (blocks: readonly WeekBlock[]) => void;
+}
+
+function Grid({ view, blocks, range, onOpen }: GridProps) {
   const height = gridHeight(range);
   return (
     <div class="week" role="group" aria-label={t('week.group', { range: rangeLabel(view) })}>
@@ -143,6 +208,16 @@ function Grid({ view, range, onOpen }: { view: WeekView; range: Range; onOpen: (
           <span>{day.dayOfMonth}</span>
         </div>
       ))}
+      <span />
+      {view.days.map((day, column) => (
+        <p key={day.date} class="week-free">
+          <span aria-hidden="true">{hoursLabel(view.free[column]!)}</span>
+          <span aria-hidden="true">{t('week.freeWord')}</span>
+          <span class="sr-only">
+            {t('week.freeLabel', { day: dayName(day), date: day.dayOfMonth, time: hoursLabel(view.free[column]!) })}
+          </span>
+        </p>
+      ))}
       <div class="week-hours" aria-hidden="true" ref={place(0, height)}>
         {hourMarks(range).map((mark) => (
           <span key={mark.hour} ref={place(mark.top, 0)}>
@@ -153,7 +228,7 @@ function Grid({ view, range, onOpen }: { view: WeekView; range: Range; onOpen: (
       {view.days.map((day, column) => (
         <div key={day.date} class={day.today ? 'week-column today' : 'week-column'} ref={place(0, height)}>
           {layoutDay(
-            view.blocks.filter((b) => b.column === column),
+            blocks.filter((b) => b.column === column),
             range,
           ).map((cluster) => (
             <Block key={cluster.items[0]!.item.key} view={view} cluster={cluster} onOpen={onOpen} />
@@ -172,6 +247,7 @@ export function WeekScreen() {
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
   const [open, setOpen] = useState<readonly WeekBlock[] | null>(null);
   const latest = useRef(0);
+  const [filter, setFilter] = useState<Id | null>(null);
   const [outcome, setOutcome] = useState<BuildOutcome | 'busy' | null>(null);
 
   const load = useCallback(() => {
@@ -211,6 +287,11 @@ export function WeekScreen() {
       () => setOutcome('failed'),
     );
   };
+
+  const shown = view ? filterBlocks(view.blocks, filter) : [];
+  // só os tipos presentes na semana (e o escolhido, para poder desligar em outra semana)
+  const types = view?.types.filter((x) => x.id === filter || view.blocks.some((b) => b.typeId === x.id)) ?? [];
+  const filtered = types.find((x) => x.id === filter);
 
   return (
     <>
@@ -252,7 +333,12 @@ export function WeekScreen() {
               </div>
             )}
             {view.canBuild && view.pending > 0 && <p class="hint">{t('week.pending')}</p>}
-            <Grid view={view} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={setOpen} />
+            {types.length > 0 && <Filter types={types} selected={filter} onSelect={setFilter} />}
+            <p class="hint filter-status" role="status">
+              {filtered &&
+                t(shown.length > 0 ? 'week.filtered' : 'week.filteredEmpty', { type: filtered.name })}
+            </p>
+            <Grid view={view} blocks={shown} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={setOpen} />
             {view.blocks.length > 0 && (
               <ul class="legend">
                 <li>
@@ -262,6 +348,18 @@ export function WeekScreen() {
                 <li>
                   <span class="key session" />
                   {t('week.legendSession')}
+                </li>
+                <li>
+                  <Icon icon={faLock} />
+                  {t('week.legendLocked')}
+                </li>
+                <li>
+                  <Icon icon={faTriangleExclamation} />
+                  {t('week.legendConflict')}
+                </li>
+                <li>
+                  <Icon icon={faClock} />
+                  {t('week.legendOutside')}
                 </li>
               </ul>
             )}
