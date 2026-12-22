@@ -163,6 +163,8 @@ test('tudo travado: "Propor de novo" avisa que é a única disposição e nada m
   await expect(button(page, 'Desfazer')).toBeFocused();
   const before = await week(page);
 
+  // a barra ignora acionamentos logo depois de montar
+  await expect(button(page, 'Opções da semana')).toBeEnabled();
   await button(page, 'Opções da semana').focus();
   await page.keyboard.press('Enter');
   await dialog(page).getByRole('button', { name: 'Propor de novo', exact: true }).focus();
@@ -172,4 +174,48 @@ test('tudo travado: "Propor de novo" avisa que é a única disposição e nada m
   await expect(button(page, 'Opções da semana')).toBeFocused();
   expect(await week(page)).toEqual(before);
   await shot(page, 't042-07-unica');
+});
+
+for (const gap of [80, 200, 350]) {
+  test(`toque duplo em "Montar semana" (${gap} ms) monta e não aceita`, async ({ page }) => {
+    await nav(page, 'Adicionar').click();
+    await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 1h, 3 vezes por semana, à noite');
+    await button(page, 'Entender').click();
+    await button(page, 'Confirmar 1 item').click();
+    await nav(page, 'Semana').click();
+    const box = (await button(page, 'Montar semana').boundingBox())!;
+    // no mesmo ponto da tela, como o dedo
+    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    await page.waitForTimeout(gap);
+    await tap();
+    await expect(status(page, 'Semana montada.')).toBeVisible();
+    await expect(button(page, 'Aceitar semana')).toBeEnabled();
+    expect(await week(page)).toMatchObject({ accepted: null, adjustmentsAtAcceptance: null });
+  });
+}
+
+test('montar pelo teclado leva o foco ao título, e um segundo Enter não aceita', async ({ page }) => {
+  await nav(page, 'Adicionar').click();
+  await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 1h, 3 vezes por semana, à noite');
+  await button(page, 'Entender').click();
+  await button(page, 'Confirmar 1 item').click();
+  await nav(page, 'Semana').click();
+  await button(page, 'Montar semana').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Semana' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Aceitar semana')).toBeEnabled();
+  expect(await week(page)).toMatchObject({ accepted: null });
+});
+
+test('dois toques seguidos em "Próxima semana" avançam duas', async ({ page }) => {
+  const range = page.getByRole('heading', { level: 2 });
+  await expect(range).toHaveText('21–27 dezembro');
+  // sem dar tempo à tela entre os dois
+  await button(page, 'Próxima semana').evaluate((el: HTMLElement) => {
+    el.click();
+    el.click();
+  });
+  await expect(range).toHaveText('4–10 janeiro 2027');
 });

@@ -4,7 +4,7 @@
 // Ajuste (T-041): os detalhes da sessão levam a mover, mudar a duração, remover e adicionar (`AdjustForm`), com "Desfazer".
 // Proposta (T-042; RF-11, RN-25..27): travar e destravar nos detalhes; "Aceitar semana" é a ação principal depois de montada;
 // "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
@@ -414,6 +414,9 @@ type Status = { readonly text: MessageKey; readonly error: boolean } | null;
 
 const BUSY: Status = { text: 'week.build.busy', error: false };
 
+/** Tempo em que a barra ignora toques depois de trocar de botão: o segundo toque de um toque duplo não aceita a semana. */
+const SWAP_GUARD_MS = 500;
+
 const stepStatus = (change: AdjustChange['kind'], code: WeekErrorCode): Status => {
   // não é falha: não há outra disposição (RN-27)
   if (code === 'ONLY_ARRANGEMENT') return { text: 'week.onlyArrangement', error: false };
@@ -433,6 +436,10 @@ export function WeekScreen() {
   const [filter, setFilter] = useState<Id | null>(null);
   const [status, setStatus] = useState<Status>(null);
   const running = useRef(false);
+  // última semana pedida: a navegação parte dela, e não da que ainda está na tela
+  const asked = useRef<DateStr | null>(null);
+  const [settling, setSettling] = useState(false);
+  const bar = useRef<{ week: DateStr | undefined; primary: string | null }>({ week: undefined, primary: null });
 
   const load = useCallback(() => {
     const ticket = ++latest.current;
@@ -453,10 +460,11 @@ export function WeekScreen() {
   }, [load]);
 
   const go = (direction: -1 | 1) => {
-    const next = view && neighborDate(view, direction);
+    const next = view && neighborDate(view, direction, asked.current);
     if (!next) return;
     setStatus(null);
     setNotice(null);
+    asked.current = next;
     setDate(next);
   };
 
@@ -523,6 +531,27 @@ export function WeekScreen() {
   const options: Option[] = [{ label: 'week.repropose', hint: 'week.reproposeHint', run: repropose }];
   if (primary !== 'build') options.push({ label: 'week.build', hint: 'week.buildHint', run: build });
   if (primary !== 'accept' && canAccept) options.push({ label: 'week.accept', hint: 'week.acceptHint', run: accept });
+
+  // na mesma semana, "Montar" vira "Aceitar" e "Aceitar" dá lugar a "Opções" sob o dedo de quem acabou de tocar
+  const week = view?.days[0]!.date;
+  useLayoutEffect(() => {
+    const before = bar.current;
+    bar.current = { week, primary };
+    if (before.week !== week) return;
+    const built = before.primary === 'build' && primary === 'accept';
+    if (!built && !(before.primary === 'accept' && primary === null)) return;
+    // o botão focado saiu da tela: o foco vai para o título, onde um segundo Enter não faz nada
+    if (built && document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    setSettling(true);
+  }, [week, primary]);
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), SWAP_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, [settling]);
+  const unlessSettling = (run: () => void) => () => {
+    if (!settling) run();
+  };
 
   return (
     <>
@@ -641,14 +670,20 @@ export function WeekScreen() {
                 key={primary}
                 type="button"
                 class="btn primary"
-                aria-disabled={status === BUSY}
-                onClick={primary === 'build' ? build : accept}
+                aria-disabled={settling || status === BUSY}
+                onClick={unlessSettling(primary === 'build' ? build : accept)}
               >
                 {t(primary === 'build' ? 'week.build' : 'week.accept')}
               </button>
             )}
             {hasSessions && (
-              <button type="button" class="btn" aria-label={t('week.optionsTitle')} onClick={() => setSheet({ kind: 'options' })}>
+              <button
+                type="button"
+                class="btn"
+                aria-label={t('week.optionsTitle')}
+                aria-disabled={settling}
+                onClick={unlessSettling(() => setSheet({ kind: 'options' }))}
+              >
                 {t('week.options')}
               </button>
             )}

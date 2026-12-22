@@ -230,5 +230,5 @@ export async function loadWeekView(
 }
 
 /** Data de referência da semana vizinha: a véspera do primeiro dia ou o dia seguinte ao último. */
-export const neighborDate = (view: WeekView, direction: -1 | 1): DateStr | null =>
-  addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction);
+export const neighborDate = (view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null =>
+  from === null ? addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction) : addDays(from, 7 * direction);
