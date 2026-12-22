@@ -1,16 +1,20 @@
 // Visão da semana (tela 07; T-037, T-039; RF-08, RF-09, RF-13, RN-33, RN-08, RN-65). Tocar num bloco abre os detalhes.
 // Nomes são dados da pessoa: só como texto (SEC-01). Marcas, filtro por tipo e horas livres (T-038; RF-12, RF-13, RN-33,
 // RN-43, D-34): toda marca tem ícone e texto (no nome do bloco, na legenda e nos detalhes); o filtro só esconde.
+// Ajuste (T-041): os detalhes da sessão levam a mover, mudar a duração, remover e adicionar (`AdjustForm`), com "Desfazer".
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
 import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
-import { faCheck, faChevronRight, faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-solid';
+import { faCheck, faChevronRight, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
 import { clockLabel, hoursLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
+import { UndoNotice, type Notice } from './UndoNotice';
 import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
 const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
@@ -54,6 +58,9 @@ const place =
     el?.style.setProperty('--height', `${height}px`);
   };
 
+/** Faixa do topo de um bloco onde ficam os ícones. */
+const ICON_ROW_PX = 18;
+
 const titled = (x: Placed<WeekBlock>): boolean => x.height >= TITLE_MIN_PX;
 
 /** Posição do bloco no alvo, mais a camada e o recuo dos sobrepostos. */
@@ -72,13 +79,18 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
     const titles = cluster.items.filter(titled).map((x) => titleOf(x.item));
     if (titles.length > 0) label = t('week.groupNamed', { titles: titles.join(' '), group: label });
   }
-  // bloco baixo demais para desenhar as próprias marcas: elas vão para o canto do alvo
-  const hidden = markIcons(cluster.items.filter((x) => x.height < MICRO_ICON_PX).flatMap((x) => x.item.marks));
+  // bloco baixo demais para desenhar as próprias marcas, ou coberto por outro: elas vão para o canto do alvo
+  const low = (x: Placed<WeekBlock>) => x.height < MICRO_ICON_PX;
+  const covered = (x: Placed<WeekBlock>) =>
+    cluster.items.some((o) => o.depth > x.depth && o.top < x.top + Math.min(x.height, ICON_ROW_PX) && x.top < o.top + o.height);
+  const moved = cluster.items.filter((x) => low(x) || covered(x));
+  const hidden = markIcons(moved.flatMap((x) => x.item.marks));
+  const under = moved.some((x) => !low(x) && x.item.marks.length > 0);
   return (
     <button type="button" class="slot" aria-label={label} ref={place(cluster.top, cluster.height)} onClick={() => onOpen(blocks)}>
       {cluster.items.map((placed) => {
         const { item, height, depth } = placed;
-        const marks = markIcons(item.marks);
+        const marks = covered(placed) ? [] : markIcons(item.marks);
         const size = `${item.marks.includes('locked') ? ' locked' : ''}${height < TINY_PX ? ' tiny' : ''}${height < ICON_MIN_PX ? ' micro' : ''}${depth > 0 ? ' over' : ''}`;
         return [
           <span key={item.key} class={`blk ${item.kind}${size} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={layer(placed)}>
@@ -99,7 +111,7 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
         ];
       })}
       {hidden.length > 0 && (
-        <span class="slot-marks">
+        <span class={under ? 'slot-marks under' : 'slot-marks'}>
           {hidden.map((icon) => (
             <span key={icon.name} class="mark" data-mark={icon.name}>
               <Icon icon={icon} />
@@ -111,13 +123,112 @@ function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<Wee
   );
 }
 
-function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly WeekBlock[]; onClose: () => void }) {
+type SheetState =
+  | { readonly kind: 'details'; readonly blocks: readonly WeekBlock[] }
+  | { readonly kind: 'remove'; readonly block: WeekBlock }
+  | AdjustMode;
+
+const SHEET_TITLES = {
+  details: 'week.details',
+  remove: 'adjust.removeTitle',
+  move: 'adjust.moveTitle',
+  duration: 'adjust.durationTitle',
+  add: 'adjust.addSession',
+} as const;
+
+interface SheetProps {
+  readonly view: WeekView;
+  readonly state: SheetState;
+  readonly onChange: (state: SheetState) => void;
+  readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
+  readonly onClose: () => void;
+}
+
+/** Uma só folha (diálogo): detalhes e, a partir deles, o ajuste. */
+function Sheet({ view, state, onChange, onSaved, onClose }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
   useEffect(() => dialog.current?.showModal(), []);
+  const close = () => dialog.current?.close();
   return (
     <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
-      <h2 id="sheet-title">{t('week.details')}</h2>
+      <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>
+      {state.kind === 'details' ? (
+        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} />
+      ) : state.kind === 'remove' ? (
+        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onCancel={close} />
+      ) : (
+        <AdjustForm key={state.kind} view={view} mode={state} onSaved={onSaved} onCancel={close} />
+      )}
+    </dialog>
+  );
+}
+
+type RemoveProps = Pick<SheetProps, 'view' | 'onSaved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
+
+/** RF-16, RN-61: remover pede confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
+function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
+  const [error, setError] = useState<WeekErrorCode | null>(null);
+  const busy = useRef(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  const day = view.days[block.column]!;
+  const remove = () => {
+    if (busy.current) return;
+    busy.current = true;
+    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
+      (outcome) => {
+        busy.current = false;
+        if (outcome.status === 'saved') onSaved('remove', outcome.undo);
+        else if (outcome.status === 'error') setError(outcome.code);
+      },
+      () => {
+        busy.current = false;
+        setError('DATA_ERROR');
+      },
+    );
+  };
+  return (
+    <div class="adjust" role="alertdialog" aria-labelledby="sheet-title" aria-describedby="remove-question">
+      <div id="remove-question">
+        <p>
+          {t('adjust.removeQuestion', {
+            title: titleOf(block),
+            day: t('week.dayHeader', { day: dayName(day), date: day.dayOfMonth }),
+            start: clockLabel(block.start),
+            end: clockLabel(block.end),
+          })}
+        </p>
+        <p class="hint">{t('adjust.removeHint')}</p>
+      </div>
+      {error !== null && <ErrorLine text={adjustError(error)} />}
+      <div class="confirm">
+        <button ref={cancel} type="button" class="btn" onClick={onCancel}>
+          {t('items.cancel')}
+        </button>
+        <button type="button" class="btn danger" onClick={remove}>
+          {t('adjust.remove')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose'> & { readonly blocks: readonly WeekBlock[] };
+
+function Details({ view, blocks, onChange, onClose }: DetailsProps) {
+  const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
+    <button
+      type="button"
+      class={danger ? 'btn danger' : 'btn'}
+      aria-label={t('adjust.actionLabel', { action: label, title: titleOf(block), time: clockLabel(block.start) })}
+      onClick={run}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <>
       <ul class="rows">
         {blocks.map((block) => {
           const type = typeOf(view, block);
@@ -148,15 +259,23 @@ function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly W
                 ))}
                 {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
                 {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
+                {block.sessionId !== null && !view.frozen && (
+                  <div class="actions">
+                    {action(block, t('adjust.move'), () => onChange({ kind: 'move', block }))}
+                    {action(block, t('adjust.changeDuration'), () => onChange({ kind: 'duration', block }))}
+                    {view.canBuild && action(block, t('adjust.addAnother'), () => onChange({ kind: 'add', activityId: block.activityId }))}
+                    {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
+                  </div>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
-      <button type="button" class="btn" autofocus onClick={() => dialog.current?.close()}>
+      <button type="button" class="btn" autofocus onClick={onClose}>
         {t('week.close')}
       </button>
-    </dialog>
+    </>
   );
 }
 
@@ -245,8 +364,10 @@ export function WeekScreen() {
   // `null` = semana de hoje; voltando de "Não coube", a mesma semana de antes.
   const [date, setDate] = useState<DateStr | null>(focusedWeek);
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
-  const [open, setOpen] = useState<readonly WeekBlock[] | null>(null);
+  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const latest = useRef(0);
+  const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
   const [outcome, setOutcome] = useState<BuildOutcome | 'busy' | null>(null);
 
@@ -272,6 +393,7 @@ export function WeekScreen() {
     const next = view && neighborDate(view, direction);
     if (!next) return;
     setOutcome(null);
+    setNotice(null);
     setDate(next);
   };
 
@@ -288,6 +410,13 @@ export function WeekScreen() {
     );
   };
 
+  const saved = (kind: AdjustKind, undo: UndoStep) => {
+    setSheet(null);
+    setOutcome(null);
+    setNotice({ message: `adjust.saved.${kind}`, undo });
+    load();
+  };
+
   const shown = view ? filterBlocks(view.blocks, filter) : [];
   // só os tipos presentes na semana (e o escolhido, para poder desligar em outra semana)
   const types = view?.types.filter((x) => x.id === filter || view.blocks.some((b) => b.typeId === x.id)) ?? [];
@@ -296,7 +425,9 @@ export function WeekScreen() {
   return (
     <>
       <header class="top">
-        <h1>{t('week.title')}</h1>
+        <h1 ref={title} tabIndex={-1}>
+          {t('week.title')}
+        </h1>
       </header>
       <main class="week-main">
         {failed && (
@@ -338,7 +469,7 @@ export function WeekScreen() {
               {filtered &&
                 t(shown.length > 0 ? 'week.filtered' : 'week.filteredEmpty', { type: filtered.name })}
             </p>
-            <Grid view={view} blocks={shown} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={setOpen} />
+            <Grid view={view} blocks={shown} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={(blocks) => setSheet({ kind: 'details', blocks })} />
             {view.blocks.length > 0 && (
               <ul class="legend">
                 <li>
@@ -371,12 +502,19 @@ export function WeekScreen() {
                 </span>
               </a>
             )}
-            {open && <Details view={view} blocks={open} onClose={() => setOpen(null)} />}
+            {view.canBuild && (
+              <button type="button" class="btn add-session" onClick={() => setSheet({ kind: 'add', activityId: null })}>
+                <Icon icon={faPlus} />
+                <span>{t('adjust.addSession')}</span>
+              </button>
+            )}
+            {sheet && <Sheet view={view} state={sheet} onChange={setSheet} onSaved={saved} onClose={() => setSheet(null)} />}
           </>
         )}
       </main>
       {view?.canBuild && (
         <div class="week-build">
+          <UndoNotice notice={notice} onUndone={load} onFocusLost={() => title.current?.focus({ preventScroll: true })} />
           <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
             {t('week.build')}
           </button>

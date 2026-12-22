@@ -167,6 +167,17 @@ describe('RN-25a: ajuste manual trava a sessão; só o recálculo respeita a tra
     expect(sessionById(store.getState(), 2)).toMatchObject({ minutes: 90, locked: true, manual: true });
   });
 
+  it('mudar só a duração mantém "fora da preferência" enquanto a sessão não couber na janela', async () => {
+    const context: ProposalInput = { ...CONTEXT, activities: [act(1, { windows: [{ start: h(18), end: h(22) }] })] };
+    const plan = planOf(context);
+    const outside = { ...plan.sessions[0]!, start: h(21, 30), minutes: 60, reason: 'fora_da_janela' as const };
+    const store = createStore({ ...plan, sessions: [outside] });
+    await exec(store, changeDurationUseCase(deps(context), outside.id, 45, { confirmed: ['outside_day'] }));
+    expect(sessionById(store.getState(), outside.id).reason).toBe('fora_da_janela');
+    await exec(store, changeDurationUseCase(deps(context), outside.id, 30));
+    expect(sessionById(store.getState(), outside.id).reason).toBe('ajuste_manual');
+  });
+
   it('RN-25a: sessão travada pode ser movida, redimensionada e removida pela pessoa (G1); mover e duração a mantêm travada', async () => {
     const store = createStore(planOf(CONTEXT));
     await exec(store, setSessionLocked(1, true));

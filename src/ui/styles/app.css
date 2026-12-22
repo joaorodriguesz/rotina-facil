@@ -1036,3 +1036,123 @@ html:has(.week-build) {
   width: 100%;
   margin-top: 12px;
 }
+
+/* Ajuste por toque (tela 10, T-041). */
+.add-session {
+  margin: 0 12px;
+}
+
+.sheet .actions .btn {
+  flex: 1 1 40%;
+  width: auto;
+  margin-top: 8px;
+}
+
+.adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.adjust label.stacked,
+.adjust-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.stepper {
+  display: flex;
+  gap: 8px;
+}
+
+.sheet .stepper .btn {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.stepper select {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepper select[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.day-picker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.day-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0;
+  border: 2px solid #64748b;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.chip.free {
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.day-picker button[aria-pressed='true'],
+.chip.free[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+.adjust-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #78350f;
+}
+
+.sheet .confirm .btn {
+  margin: 0;
+}
+
+/* Marcas de um bloco coberto: embaixo, para não tapar os ícones do de cima. */
+.slot-marks {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.slot-marks.under {
+  top: auto;
+  bottom: 0;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notice.on {
+  padding-bottom: 8px;
+}
+
+.notice p {
+  margin: 0;
+  font-weight: 600;
+}
