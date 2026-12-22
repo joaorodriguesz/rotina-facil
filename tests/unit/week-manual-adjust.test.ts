@@ -48,7 +48,7 @@ async function errorOf(p: Promise<unknown>): Promise<WeekUseCaseError | null> {
 }
 const codeOf = async (p: Promise<unknown>): Promise<WeekErrorCode | 'sem erro'> => (await errorOf(p))?.code ?? 'sem erro';
 
-describe('assessPlacement (RN-05b, RN-06, RN-07)', () => {
+describe('assessPlacement: confirmações e aviso (RN-07a)', () => {
   const around = { activeStart: h(6), activeEnd: h(22), fixed: [{ start: h(9), end: h(12) }], sessions: [{ start: h(14), end: h(15) }] };
   const table: ReadonlyArray<[string, number, number, 0 | 15 | 30, PlacementConfirmation[], boolean]> = [
     ['livre', h(16), h(17), 30, [], false],
