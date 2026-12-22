@@ -15,10 +15,19 @@ export default defineConfig({
     channel,
     viewport: { width: 360, height: 640 },
   },
-  webServer: {
-    command: 'npm run preview',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  // 4173: o app (vite preview). 4174: cópia do dist e páginas que o embutem em iframe (SEC-05).
+  webServer: [
+    {
+      command: 'npm run preview',
+      url: 'http://127.0.0.1:4173',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: 'node tests/e2e/frame-server.mjs',
+      url: 'http://127.0.0.1:4174',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });
