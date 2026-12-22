@@ -1,6 +1,7 @@
-// Visão da semana (T-037; RF-13, RN-08, RN-65, RN-66). Só leitura: nada é gravado aqui. A tela recebe os blocos prontos
+// Visão da semana (T-037; RF-13, RN-08, RN-65, RN-66). Só leitura: montar fica em `week-build.ts`. A tela recebe os blocos prontos
 // (fixos da semana, menos as supressões, e as sessões da semana gravada); a geometria é da UI.
 import type { DataError } from '../domain/model/data-error';
+import { describeReason } from '../domain/proposal/explain';
 import type { Activity, FixedCopy, Id, RoutineType, Session, Suppression } from '../domain/model/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
@@ -10,8 +11,9 @@ import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
-import { loadWeek } from './usecases/saved-week-use-cases';
+import { loadWeekContext } from './usecases/saved-week-use-cases';
 import { WeekUseCaseError } from './usecases/week-use-cases';
+import { weekSummary } from './week-build';
 
 export interface WeekBlock {
   /** Único na semana (tipo, registro e coluna). */
@@ -27,6 +29,8 @@ export interface WeekBlock {
   /** Par noturno (RN-66): de onde a metade vem ou para onde vai. */
   readonly continues: { readonly until: number } | null;
   readonly continued: { readonly from: number } | null;
+  /** Só em sessão (RN-24). `text` `null`: ajuste manual, ou a janela mudou depois da montagem. */
+  readonly reason: { readonly manual: boolean; readonly text: string | null } | null;
 }
 
 export interface WeekDay {
@@ -45,12 +49,27 @@ export interface WeekView {
   readonly activeEnd: number;
   readonly blocks: readonly WeekBlock[];
   readonly types: readonly RoutineType[];
-  /** Há atividades cadastradas, mas nenhuma sessão nesta semana (montar é da T-039). */
-  readonly unscheduledActivities: boolean;
+  /** Semana não passada e com atividades cadastradas. */
+  readonly canBuild: boolean;
+  /** Atividades que não couberam (selo "N não couberam"). */
+  readonly notFit: number;
+  /** Atividades a que faltam sessões que uma nova montagem colocaria. */
+  readonly pending: number;
 }
 
 /** Coluna do dia `day` (0 segunda..6 domingo) numa semana que começa em `weekStartDay`. */
 const columnOf = (day: DayOfWeek, weekStartDay: DayOfWeek): number => (day - weekStartDay + 7) % 7;
+
+/** Motivo da sessão gravada (só o código é persistido; a janela citada vem da atividade ou do tipo). */
+function reasonFor(session: Session, activity: Activity | undefined, types: readonly RoutineType[]): WeekBlock['reason'] {
+  if (session.reason === 'fora_da_janela') return { manual: false, text: describeReason({ code: 'outside_window' }) };
+  if (session.reason === 'sem_janela') return { manual: false, text: describeReason({ code: 'free_choice' }) };
+  if (session.reason !== 'janela_atendida') return { manual: true, text: null };
+  const windows = activity?.window ? [activity.window] : (types.find((t) => t.id === activity?.typeId)?.windows ?? []);
+  const inside = windows.find((w) => session.start >= w.start && session.start + session.minutes <= w.end);
+  const text = inside ? describeReason({ code: 'window_met', windowStart: inside.start, windowEnd: inside.end }) : null;
+  return { manual: false, text };
+}
 
 export function weekBlocks(input: {
   readonly weekStartDay: DayOfWeek;
@@ -58,6 +77,7 @@ export function weekBlocks(input: {
   readonly suppressed: readonly Suppression[];
   readonly sessions: readonly Session[];
   readonly activities: readonly Activity[];
+  readonly types?: readonly RoutineType[];
 }): readonly WeekBlock[] {
   const out: WeekBlock[] = [];
   for (const f of input.fixed) {
@@ -74,6 +94,7 @@ export function weekBlocks(input: {
         typeId: f.typeId,
         continues: other !== undefined && f.end === 1440 ? { until: other.end } : null,
         continued: other !== undefined && f.start === 0 ? { from: other.start } : null,
+        reason: null,
       });
     }
   }
@@ -89,6 +110,7 @@ export function weekBlocks(input: {
       typeId: activity?.typeId ?? null,
       continues: null,
       continued: null,
+      reason: reasonFor(s, activity, input.types ?? []),
     });
   }
   return out.sort((a, b) => a.column - b.column || a.start - b.start || a.end - b.end || a.key.localeCompare(b.key));
@@ -103,20 +125,21 @@ export async function loadWeekView(
   const db = await open();
   if (!db.ok) return db;
   const today = clock.localNow().date;
-  let week;
+  let loaded;
   try {
-    week = await loadWeek({ db: db.value, clock }, date ?? today);
+    loaded = await loadWeekContext({ db: db.value, clock }, date ?? today);
   } catch (e) {
     if (e instanceof WeekUseCaseError) return err(e.error ?? { code: 'TRANSACTION_FAILED' });
     throw e;
   }
+  const { state: week, context } = loaded;
   const settings = await getSettings(db.value);
   if (!settings.ok) return settings;
   const activities = await listActivities(db.value);
   if (!activities.ok) return activities;
   // Banco novo ainda sem os tipos iniciais: não há nada a pintar.
   let types: readonly RoutineType[] = [];
-  if (week.fixed.length > 0 || week.plan.sessions.length > 0) {
+  if (week.fixed.length > 0 || activities.value.length > 0) {
     const state = await loadTypesState(db.value);
     if (!state.ok) return state;
     types = state.value.types;
@@ -139,9 +162,11 @@ export async function loadWeekView(
       suppressed: week.record?.suppressed ?? [],
       sessions: week.plan.sessions,
       activities: activities.value,
+      types,
     }),
     types,
-    unscheduledActivities: activities.value.length > 0 && week.plan.sessions.length === 0 && !week.frozen,
+    canBuild: !week.frozen && activities.value.length > 0,
+    ...weekSummary(week, context, activities.value),
   });
 }
 

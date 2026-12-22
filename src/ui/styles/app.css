@@ -790,6 +790,67 @@ main.week-main {
   border-style: dashed;
 }
 
+/* Montar semana e "Não coube" (telas 07 e 09). */
+.not-fit-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  color: var(--text);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.week-build {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.week-build p {
+  margin: 0;
+}
+
+.not-fit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 4px solid #475569;
+}
+
+.not-fit.c-blue {
+  border-color: #1d4ed8;
+}
+
+.not-fit.c-purple {
+  border-color: #6d28d9;
+}
+
+.not-fit.c-green {
+  border-color: #15803d;
+}
+
+.not-fit.c-orange {
+  border-color: #b45309;
+}
+
+.not-fit ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.not-fit li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
 /* Folha inferior com os detalhes. */
 .sheet {
   width: 100%;
