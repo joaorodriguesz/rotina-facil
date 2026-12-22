@@ -8,3 +8,5 @@ export { createActivity, getActivity, listActivities, removeActivity, updateActi
 export type { ActivityPatch, NewActivityInput } from './activities-repository';
 export { confirmItems, loadItemsState, restoreItemsState } from './review-repository';
 export type { ItemsState, NewItem } from './review-repository';
+export { findWeekIn, getWeek, listWeeks, removeWeek, saveWeek, saveWeekIn, WEEK_STORES } from './weeks-repository';
+export type { WeekTypeRef } from './types-repository';
