@@ -16,6 +16,7 @@ npm run build             # tipos + build em dist/ (scripts/build.mjs injeta a C
 npm run preview           # serve o dist em http://127.0.0.1:4173 (vite preview)
 npm run test:e2e          # Playwright a 360 px com o Edge já instalado (precisa do dist: rode build antes)
 npm run check:size        # tamanho gzip do dist (G9, informativo, não bloqueia; referência 500 KB)
+npm run measure:proposal  # tempo da proposta no Node e no Edge com CPU limitada (T-028, G9, informativo; leva minutos; --no-browser, --n 15)
 npm run typecheck         # só a verificação de tipos
 npm run test:unit         # Vitest (tests/unit/**/*.test.ts)
 npm run test:unit-node    # node --test (tests/unit/**/*.test.mjs)
@@ -102,6 +103,8 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 | `@playwright/test` | 1.66.1 | Apache-2.0 | desenvolvimento (E2E; traz `playwright` e `playwright-core`, ambos 1.66.1 Apache-2.0, sem script de instalação) |
 
 O `.npmrc` usa `ignore-scripts=true` e `save-exact=true`. Os navegadores do Playwright NÃO são baixados: o E2E usa o Microsoft Edge instalado (`channel: 'msedge'`; para Chrome, troque o channel em `playwright.config.ts`). Sem o navegador, o E2E falha por ambiente, e isso não é verde. WebKit fica para T-008.
+
+- **Desempenho da proposta (T-028):** `npm run measure:proposal` mede `propose`, `explainProposal` e `reproposeWeek` com a fixture fictícia `tests/fixtures/proposal-perf.mjs` (30 sessões e máximo de 60 fixos x 40 atividades), no Node e no Edge com `Emulation.setCPUThrottlingRate` 4x e 6x. Informativo: nunca falha por tempo, fora de `test-commands.json` (roda por minutos; comando manual). Resultado e decisão (sem Worker para `propose`; sugestões de "Não coube", de todas as atividades, calculadas só ao abrir a ajuda, o que se afasta do critério de 1 s; ADR-0005 proposto) em [docs/quality/PROPOSAL_PERFORMANCE.md](docs/quality/PROPOSAL_PERFORMANCE.md). Valores de uma máquina, não do aparelho de referência (R-13).
 
 ## Documentação
 - [Contexto do projeto](PROJECT_CONTEXT.md)

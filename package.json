@@ -24,6 +24,7 @@
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "check:size": "node scripts/check-size.mjs",
+    "measure:proposal": "node scripts/measure-proposal.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
