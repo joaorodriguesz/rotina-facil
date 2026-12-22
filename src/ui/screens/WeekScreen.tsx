@@ -1,10 +1,11 @@
-// Visão da semana (tela 07; T-037; RF-13, RN-33, RN-08, RN-65). Só leitura: tocar num bloco abre os detalhes.
-// Nomes são dados da pessoa: só como texto (SEC-01). Marcas, filtro e "Montar semana" são das T-038 e T-039.
+// Visão da semana (tela 07; T-037, T-039; RF-08, RF-09, RF-13, RN-33, RN-08, RN-65). Tocar num bloco abre os detalhes.
+// Nomes são dados da pessoa: só como texto (SEC-01). Marcas e filtro são da T-038.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { loadWeekView, neighborDate, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
-import { faChevronRight, faShapes } from '../icons/fa-solid';
+import { faChevronRight, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
@@ -108,6 +109,7 @@ function Details({ view, blocks, onClose }: { view: WeekView; blocks: readonly W
                   })}
                 </p>
                 <p class="hint">{t(block.kind === 'fixed' ? 'week.detailKind.fixed' : 'week.detailKind.session')}</p>
+                {block.reason && <p class="hint">{block.reason.text ?? t(block.reason.manual ? 'week.reasonManual' : 'week.reasonWindow')}</p>}
                 {type && <p class="hint">{type.name}</p>}
                 {block.continues && <p class="hint">{t('week.until', { time: clockLabel(block.continues.until) })}</p>}
                 {block.continued && <p class="hint">{t('week.since', { time: clockLabel(block.continued.from) })}</p>}
@@ -165,11 +167,12 @@ function Grid({ view, range, onOpen }: { view: WeekView; range: Range; onOpen: (
 type Load = { readonly view: WeekView | null; readonly failed: boolean };
 
 export function WeekScreen() {
-  // `null` = semana de hoje.
-  const [date, setDate] = useState<DateStr | null>(null);
+  // `null` = semana de hoje; voltando de "Não coube", a mesma semana de antes.
+  const [date, setDate] = useState<DateStr | null>(focusedWeek);
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
   const [open, setOpen] = useState<readonly WeekBlock[] | null>(null);
   const latest = useRef(0);
+  const [outcome, setOutcome] = useState<BuildOutcome | 'busy' | null>(null);
 
   const load = useCallback(() => {
     const ticket = ++latest.current;
@@ -181,6 +184,7 @@ export function WeekScreen() {
     );
   }, [date]);
   useEffect(() => load(), [load]);
+  useEffect(() => focusWeek(null), []);
   // app instalado que ficou aberto de um dia para o outro: "hoje" é relido ao voltar
   useEffect(() => {
     const refresh = () => document.visibilityState === 'visible' && load();
@@ -190,7 +194,22 @@ export function WeekScreen() {
 
   const go = (direction: -1 | 1) => {
     const next = view && neighborDate(view, direction);
-    if (next) setDate(next);
+    if (!next) return;
+    setOutcome(null);
+    setDate(next);
+  };
+
+  const build = () => {
+    if (!view || outcome === 'busy') return;
+    const day = view.days[0]!.date;
+    setOutcome('busy');
+    buildWeek(day).then(
+      (result) => {
+        setOutcome(result);
+        load();
+      },
+      () => setOutcome('failed'),
+    );
   };
 
   return (
@@ -226,13 +245,13 @@ export function WeekScreen() {
             {view.blocks.length === 0 && (
               <div class="week-empty">
                 <p class="empty-message">{t('week.empty')}</p>
-                <p class="hint">{t('week.emptyHint')}</p>
-                <a class="btn primary" href="#/adicionar">
+                <p class="hint">{t(view.notFit > 0 ? 'week.emptyNotFitHint' : view.canBuild ? 'week.emptyBuildHint' : 'week.emptyHint')}</p>
+                <a class={view.canBuild ? 'btn' : 'btn primary'} href="#/adicionar">
                   {t('week.addLink')}
                 </a>
               </div>
             )}
-            {view.unscheduledActivities && <p class="hint">{t('week.unscheduled')}</p>}
+            {view.canBuild && view.pending > 0 && <p class="hint">{t('week.pending')}</p>}
             <Grid view={view} range={gridRange(view.blocks, view.activeStart, view.activeEnd)} onOpen={setOpen} />
             {view.blocks.length > 0 && (
               <ul class="legend">
@@ -246,10 +265,28 @@ export function WeekScreen() {
                 </li>
               </ul>
             )}
+            {view.notFit > 0 && (
+              <a class="not-fit-badge" href="#/nao-coube" onClick={() => focusWeek(view.days[0]!.date)}>
+                <Icon icon={faTriangleExclamation} />
+                <span>
+                  <strong>{t(view.notFit === 1 ? 'week.notFitOne' : 'week.notFitMany', { count: view.notFit })}</strong> · {t('week.seeReasons')}
+                </span>
+              </a>
+            )}
             {open && <Details view={view} blocks={open} onClose={() => setOpen(null)} />}
           </>
         )}
       </main>
+      {view?.canBuild && (
+        <div class="week-build">
+          <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
+            {t('week.build')}
+          </button>
+          <p class={outcome === null || outcome === 'busy' || outcome === 'built' ? 'hint' : 'error'} role="status">
+            {outcome !== null && t(`week.build.${outcome}`)}
+          </p>
+        </div>
+      )}
     </>
   );
 }

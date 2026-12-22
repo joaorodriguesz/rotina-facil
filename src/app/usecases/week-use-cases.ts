@@ -13,12 +13,15 @@ import {
   GRID_MINUTES,
   LIMITS,
   checkSessionPlacement,
+  explainProposal,
   isOnGrid,
   propose,
   type Proposal,
   reproposeWeek,
   type DataError,
   type DayOfWeek,
+  type ExplainOptions,
+  type Explanation,
   type Id,
   type LockedSession,
   type ProposalActivity,
@@ -290,6 +293,12 @@ function pinSessions(state: WeekPlan, ctx: ProposalInput) {
     locked,
   };
   return { activities, pinned, keep, locked, input };
+}
+
+/** Explica o que "Montar semana" faria agora com este estado (mesmas fixadas e mesma semente). Não grava nada. */
+export function explainPlan(context: ProposalInput, plan: WeekPlan, options?: ExplainOptions): Explanation {
+  const r = explainProposal(pinSessions(plan, context).input, plan.seed, options);
+  return r.ok ? r.value : fail('INVALID_INPUT');
 }
 
 /** Junta as sessões mantidas com as da proposta, reaproveitando os IDs das antigas por atividade, na ordem. */

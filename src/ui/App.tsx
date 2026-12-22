@@ -5,6 +5,7 @@ import { useRoute, type Route } from './routes';
 import { AddScreen } from './screens/AddScreen';
 import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
+import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
 import { DayScreen, MoreScreen, TasksScreen } from './screens/skeletons';
@@ -22,6 +23,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   tipos: { title: 'types.title', view: TypesScreen },
   'novo-tipo': { title: 'types.newTitle', view: NewTypeScreen },
   'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
+  'nao-coube': { title: 'notFit.title', view: NotFitScreen },
 };
 
 export function App() {

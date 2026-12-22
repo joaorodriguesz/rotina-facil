@@ -191,7 +191,12 @@ async function transact<T>(
 }
 
 /** Semana que contém `date`: a gravada (com o início dela) ou, senão, a calculada pelo início configurado (RF-21). */
-export function loadWeek(deps: SavedWeekDeps, date: DateStr): Promise<WeekState> {
+export async function loadWeek(deps: SavedWeekDeps, date: DateStr): Promise<WeekState> {
+  return (await loadWeekContext(deps, date)).state;
+}
+
+/** Como `loadWeek`, mais a entrada da proposta lida na mesma transação (para explicar o que não coube; só leitura). */
+export function loadWeekContext(deps: SavedWeekDeps, date: DateStr): Promise<{ state: WeekState; context: ProposalInput }> {
   return transact(deps, 'readonly', async (tx) => {
     if (!isValidDate(date)) throw new WeekUseCaseError('INVALID_INPUT');
     const saved = await findWeekIn(tx, date);
@@ -203,7 +208,9 @@ export function loadWeek(deps: SavedWeekDeps, date: DateStr): Promise<WeekState>
     if (weekStart === null || addDays(weekStart, 6) === null) throw new WeekUseCaseError('INVALID_INPUT');
     const now = deps.clock.localNow();
     const loaded = await load(tx, weekStart, now);
-    return loaded.ok ? ok(stateOf(weekStart, weekStartDay, loaded.value, now, [])) : loaded;
+    if (!loaded.ok) return loaded;
+    const state = stateOf(weekStart, weekStartDay, loaded.value, now, []);
+    return ok({ state, context: contextOf(loaded.value, weekStart, state.weekStartDay, now) });
   });
 }
 
