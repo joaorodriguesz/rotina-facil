@@ -26,6 +26,7 @@ export const ptBR = {
   'week.unscheduled': 'Suas atividades ainda não têm horário: montar a semana ainda não está disponível.',
   'week.blockLabel': '{title}, {day}, {start} a {end}, {kind}',
   'week.groupLabel': '{count} itens: {items}',
+  'week.groupNamed': '{titles}. {group}',
   'week.kind.fixed': 'fixo',
   'week.kind.session': 'sessão',
   'week.legendFixed': 'Fixo',

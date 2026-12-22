@@ -8,6 +8,11 @@ export const MIN_BLOCK_PX = 24;
 export const TITLE_MIN_PX = 44;
 /** Menor desenho em que o ícone ainda se lê. */
 export const ICON_MIN_PX = 14;
+/** Menor bloco agrupado que ainda leva um ícone reduzido (RF-13: o tipo não fica só na cor). */
+export const MICRO_ICON_PX = 10;
+/** Recuo de cada camada de blocos sobrepostos, e o teto da soma dos recuos. */
+const INSET_PX = 6;
+const MAX_INSET_PX = 18;
 /** Abaixo disto o desenho usa borda fina e ícone menor. */
 export const TINY_PX = 22;
 
@@ -44,12 +49,33 @@ export interface Placed<T> {
   /** Relativo ao topo do grupo. */
   readonly top: number;
   readonly height: number;
+  /** Camada no desenho: 0 embaixo; quem cobre outro fica acima. */
+  readonly depth: number;
+  /** Recuo à esquerda, para o de baixo continuar aparecendo. */
+  readonly inset: number;
 }
 
 export interface Cluster<T> {
   readonly top: number;
   readonly height: number;
   readonly items: readonly Placed<T>[];
+}
+
+/** Os mais altos ficam embaixo; quem cruza um já posto sobe uma camada e recua, sem encobrir ninguém por inteiro. */
+function layered<T>(items: readonly Pick<Placed<T>, 'item' | 'top' | 'height'>[]): readonly Placed<T>[] {
+  const depths = items.map(() => 0);
+  const done: number[] = [];
+  for (const i of items.map((_, n) => n).sort((a, b) => items[b]!.height - items[a]!.height || a - b)) {
+    const me = items[i]!;
+    for (const j of done) {
+      const other = items[j]!;
+      const crosses = me.top < other.top + other.height - 0.5 && other.top < me.top + me.height - 0.5;
+      if (crosses) depths[i] = Math.max(depths[i]!, depths[j]! + 1);
+    }
+    done.push(i);
+  }
+  const step = Math.min(INSET_PX, MAX_INSET_PX / Math.max(1, ...depths));
+  return items.map((x, i) => ({ ...x, depth: depths[i]!, inset: depths[i]! * step }));
 }
 
 /**
@@ -84,6 +110,6 @@ export function layoutDay<T extends Span>(spans: readonly T[], range: Range): re
             const itemTop = Math.max(0, px(b.item.start - range.from) - top);
             return { item: b.item, top: itemTop, height: Math.min(b.real, height - itemTop) };
           });
-    return { top, height, items };
+    return { top, height, items: layered<T>(items) };
   });
 }

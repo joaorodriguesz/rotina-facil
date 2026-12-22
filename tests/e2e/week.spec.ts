@@ -232,3 +232,44 @@ test('sessões de semana gravada (tracejadas), curtas agrupadas, e a semana grav
   await button(page, 'Próxima semana').click();
   await expect(range(page)).toHaveText('21–27 dezembro');
 });
+
+test('grupo com nomes visíveis e fixo menor sobreposto: nome acessível contém o texto e nada some', async ({ page }) => {
+  await nav(page, 'Adicionar').click();
+  await page
+    .getByRole('textbox', { name: 'Sua rotina com as suas palavras' })
+    .fill('escondido domingo das 13h às 14h; cobre domingo das 13h às 18h');
+  await button(page, 'Entender').click();
+  await button(page, 'Confirmar 2 itens').click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await nav(page, 'Semana').click();
+
+  const group = page.getByRole('button', { name: /^escondido cobre\. 2 itens: escondido, Dom 27/ });
+  await expect(group.locator('.blk-title')).toHaveText(['escondido', 'cobre']);
+  // no centro do bloco menor aparece ele; à esquerda continua aparecendo o de baixo
+  const small = group.locator('.blk').first();
+  const covered = await small.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const at = (x: number) => document.elementFromPoint(x, box.top + box.height / 2)?.closest('.blk');
+    const under = el.parentElement!.querySelectorAll('.blk')[1];
+    return { center: at(box.left + box.width / 2) === el, edge: at(box.left - 3) === under };
+  });
+  expect(covered).toEqual({ center: true, edge: true });
+  await checkGrid(page, 't037-07-conflito');
+  await group.click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
+  await expectAccessible(page);
+});
+
+test('15 min agrupado antes de um bloco maior leva ícone', async ({ page }) => {
+  await addFixed(page);
+  await seed(page, {
+    activities: [activity(1, 'alongar'), activity(2, 'inglês')],
+    weeks: [week('2026-12-21', 0, [session(1, 1, 5, 720, 15), session(2, 2, 5, 735, 60)])],
+  });
+  await nav(page, 'Dia').click();
+  await nav(page, 'Semana').click();
+
+  const group = page.getByRole('button', { name: /^inglês\. 2 itens: alongar/ });
+  await expect(group.locator('.blk .icon')).toHaveCount(2);
+  await checkGrid(page, 't037-07-curto-antes');
+});

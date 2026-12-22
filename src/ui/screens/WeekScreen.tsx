@@ -8,7 +8,7 @@ import { faChevronRight, faShapes } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
-import { ICON_MIN_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Range } from './week-geometry';
+import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
 const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 const monthName = (month: number): string => t(`month.${month}` as MessageKey);
@@ -45,20 +45,38 @@ const place =
     el?.style.setProperty('--height', `${height}px`);
   };
 
+const titled = (x: Placed<WeekBlock>): boolean => x.height >= TITLE_MIN_PX;
+
+/** Posição do bloco no alvo, mais a camada e o recuo dos sobrepostos. */
+const layer = (x: Placed<WeekBlock>) => (el: HTMLElement | null) => {
+  place(x.top, x.height)(el);
+  el?.style.setProperty('--depth', `${x.depth}`);
+  el?.style.setProperty('--inset', `${x.inset}px`);
+};
+
 function Block({ view, cluster, onOpen }: { view: WeekView; cluster: Cluster<WeekBlock>; onOpen: (blocks: readonly WeekBlock[]) => void }) {
   const blocks = cluster.items.map((x) => x.item);
-  const label =
-    blocks.length === 1
-      ? blockLabel(view, blocks[0]!)
-      : t('week.groupLabel', { count: blocks.length, items: blocks.map((b) => blockLabel(view, b)).join('; ') });
+  let label = blockLabel(view, blocks[0]!);
+  if (blocks.length > 1) {
+    label = t('week.groupLabel', { count: blocks.length, items: blocks.map((b) => blockLabel(view, b)).join('; ') });
+    // WCAG 2.5.3: o nome começa pelo texto visível, na mesma ordem
+    const titles = cluster.items.filter(titled).map((x) => titleOf(x.item));
+    if (titles.length > 0) label = t('week.groupNamed', { titles: titles.join(' '), group: label });
+  }
   return (
     <button type="button" class="slot" aria-label={label} ref={place(cluster.top, cluster.height)} onClick={() => onOpen(blocks)}>
-      {cluster.items.map(({ item, top, height }) => (
-        <span key={item.key} class={`blk ${item.kind}${height < TINY_PX ? ' tiny' : ''} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={place(top, height)}>
-          {height >= ICON_MIN_PX && <Icon icon={iconOf(view, item)} />}
-          {height >= TITLE_MIN_PX && <span class="blk-title">{titleOf(item)}</span>}
-        </span>
-      ))}
+      {cluster.items.map((placed) => {
+        const { item, height, depth } = placed;
+        const size = `${height < TINY_PX ? ' tiny' : ''}${height < ICON_MIN_PX ? ' micro' : ''}${depth > 0 ? ' over' : ''}`;
+        return [
+          <span key={item.key} class={`blk ${item.kind}${size} c-${typeOf(view, item)?.colorId ?? 'slate'}`} ref={layer(placed)}>
+            {height >= MICRO_ICON_PX && <Icon icon={iconOf(view, item)} />}
+            {titled(placed) && <span class="blk-title">{titleOf(item)}</span>}
+          </span>,
+          // separa os nomes no texto visível
+          ' ',
+        ];
+      })}
     </button>
   );
 }

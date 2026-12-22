@@ -661,12 +661,14 @@ main.week-main {
   background: none;
   font: inherit;
   cursor: pointer;
+  isolation: isolate;
 }
 
 .blk {
   position: absolute;
+  z-index: var(--depth);
   top: var(--top);
-  left: 0;
+  left: var(--inset);
   right: 0;
   display: flex;
   flex-direction: column;
@@ -695,6 +697,16 @@ main.week-main {
 }
 
 /* Uma linha com reticências: a coluna tem pouco mais de 40 px; o nome inteiro está nos detalhes. */
+.blk.micro .icon {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+/* sobrepostos: o de cima recua e ganha um contorno, para o de baixo aparecer */
+.blk.over {
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
 .blk-title {
   max-width: 100%;
   overflow: hidden;

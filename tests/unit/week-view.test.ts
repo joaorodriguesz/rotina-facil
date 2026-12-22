@@ -85,4 +85,21 @@ describe('RN-33a: geometria da grade', () => {
       if (i > 0) expect(c.top).toBeGreaterThanOrEqual(clusters[i - 1]!.top + clusters[i - 1]!.height);
     });
   });
+
+  it('sobrepostos: o mais curto fica por cima e recuado; nenhum é encoberto por inteiro', () => {
+    for (const spans of [[span(600, 660), span(600, 900)], [span(600, 660), span(600, 660)]]) {
+      const [cluster] = layoutDay(spans, { from: 360, to: 1320 });
+      const [a, b] = cluster!.items;
+      expect([a!.depth, b!.depth].sort()).toEqual([0, 1]);
+      expect(Math.max(a!.inset, b!.inset)).toBeGreaterThan(0);
+    }
+    const [same] = layoutDay(Array.from({ length: 8 }, () => span(600, 660)), { from: 360, to: 1320 });
+    expect(new Set(same!.items.map((i) => i.inset)).size).toBe(8);
+    expect(Math.max(...same!.items.map((i) => i.inset))).toBeLessThanOrEqual(18);
+  });
+
+  it('agrupados que não se cruzam não recuam', () => {
+    const [cluster] = layoutDay([span(720, 735), span(735, 750)], { from: 360, to: 1320 });
+    expect(cluster!.items.map((i) => i.inset)).toEqual([0, 0]);
+  });
 });
