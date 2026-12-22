@@ -3,12 +3,13 @@ import { BottomNav } from './components/BottomNav';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { AddScreen } from './screens/AddScreen';
+import { DayScreen } from './screens/DayScreen';
 import { EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
-import { DayScreen, MoreScreen, TasksScreen } from './screens/skeletons';
+import { MoreScreen, TasksScreen } from './screens/skeletons';
 import { WeekScreen } from './screens/WeekScreen';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
