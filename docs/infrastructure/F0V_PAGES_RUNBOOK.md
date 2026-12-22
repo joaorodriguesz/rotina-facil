@@ -29,6 +29,18 @@ são "estático próprio, sem JavaScript de terceiros".
   2. domínio próprio para o RotinaFácil (custo);
   3. aceitar o risco por escrito, revendo SEC-06 e D-46 (não recomendado).
 
+### Aceite do risco SEC-06 para teste do app (opção 3)
+- **Quem e quando:** João, 2026-12-22 (no chat).
+- **Ação e alvo:** publicar o app em `https://joaorodriguesz.github.io/rotina-facil/`.
+- **Risco aceito:** `calculus`, `safe-deck` e `stack-learn` dividem a origem; scripts deles, ou dos CDNs
+  que carregam, podem ler, alterar ou apagar os dados do app.
+- **Condição:** somente **dados fictícios**. A questão do endereço será resolvida depois; antes de
+  qualquer dado real, escolher a opção 1 ou 2. SEC-06 continua **não atendida**.
+- **Como publicar:** `.github/workflows/pages-app.yml`, manual e só da `main`. Push, merge, habilitar o
+  Pages e disparar seguem os passos 1 a 5 abaixo, trocando o nome do workflow.
+- **Rollback:** "Retirar", passos 1 e 2.
+- Este aceite substitui, só para este teste, os trechos deste roteiro que bloqueiam o app real.
+
 ## Pré-condições
 - [ ] T-012 revisada e mesclada na `main` local.
 - [ ] Varredura de segredos e dados pessoais refeita **antes do push** (SEC-25, T-010).
