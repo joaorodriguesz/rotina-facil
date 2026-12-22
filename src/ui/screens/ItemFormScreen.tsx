@@ -38,7 +38,7 @@ const toList = () => {
   window.location.hash = '#/itens';
 };
 
-/** "Cancelar" do "+": volta à tela anterior do app; aberto direto, segue o link para a Semana. */
+/** "Cancelar" do "+": volta à tela anterior do app; aberto direto, segue o link para o Início. */
 function cancel(event: Event) {
   if (!hasPreviousScreen()) return;
   event.preventDefault();
@@ -79,7 +79,7 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
   }, []);
 
   const back = fromAdd ? (
-    <a class="btn quiet back" href="#/semana" onClick={cancel}>
+    <a class="btn quiet back" href="#/inicio" onClick={cancel}>
       <Icon icon={faArrowLeft} />
       <span>{t('items.cancel')}</span>
     </a>

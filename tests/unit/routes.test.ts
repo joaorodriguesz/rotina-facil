@@ -6,7 +6,7 @@ describe('rota por hash (T-030)', () => {
     for (const route of ROUTES) expect(parseRoute(`#/${route}`)).toBe(route);
   });
 
-  it.each(['', '#', '#/', '#/SEMANA', '#/mais/extra', '#/__proto__', '#/<img>'])('hash desconhecido %j cai na semana', (hash) => {
+  it.each(['', '#', '#/', '#/SEMANA', '#/mais/extra', '#/__proto__', '#/<img>'])('hash desconhecido %j cai no início', (hash) => {
     expect(parseRoute(hash)).toBe(DEFAULT_ROUTE);
   });
 });

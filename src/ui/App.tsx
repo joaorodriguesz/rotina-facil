@@ -5,6 +5,7 @@ import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
+import { HomeScreen } from './screens/HomeScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
@@ -14,6 +15,7 @@ import { MoreScreen, TasksScreen } from './screens/skeletons';
 import { WeekScreen } from './screens/WeekScreen';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
+  inicio: { title: 'home.title', view: HomeScreen },
   semana: { title: 'week.title', view: WeekScreen },
   dia: { title: 'day.title', view: DayScreen },
   adicionar: { title: 'add.title', view: AddItemScreen },
