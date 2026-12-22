@@ -42,6 +42,7 @@ Detalhe em ARCH 13 e ADR-0003. Resumo do que a infraestrutura precisa garantir:
 ## Rollback
 Fonte: ARCH 13 "Publicação ruim e reversão".
 1. **Release sem mudança de esquema:** PR de reversão do commit ruim, mesmos portões, republicação automática. Reexecutar um run antigo é **hipótese** a testar: depende de o artefato ainda existir (retenção não verificada), e o `pages.yml` não tem `workflow_dispatch` hoje; adicioná-lo como segundo caminho de republicação é proposta a testar no ensaio. Se o `pages.yml` falhar, a versão anterior continua no ar.
+   - **A publicação que reverte precisa levar um `sw.js`**: sem ele, quem já abriu o app segue na versão antiga. Como fazer: `F0V_PAGES_RUNBOOK.md`, "Reverter uma versão do app".
 2. Quem tem a versão boa não é afetado até tocar em atualizar (RN-74); build que não inicia é recuperado por `recover.ts` (ADR-0004).
 3. **Release que muda o `schemaVersion`: rollback por revert NÃO vale** (D-63, proposta). O app recusa banco de versão maior que o código (`NEWER_SCHEMA`, ARCH 8 e DATA_MODEL): depois que um aparelho migrou para v2, voltar o código para v1 o deixa sem abrir os dados (só recuperação ou apagar). A cópia de segurança não ajuda: D-50 (proposta) a apaga após migração verificada, e ela só cobre falha *durante* a migração. Procedimento "corrigir para a frente":
    1. Antes de publicar release com mudança de esquema, a pessoa **exporta** (RN-71) e confirma o arquivo.

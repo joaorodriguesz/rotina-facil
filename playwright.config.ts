@@ -13,6 +13,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     channel,
+    // Os E2E de tela cortam a rede logo após carregar; com o service worker ainda instalando, o navegador registra
+    // um erro de console. Ele fica bloqueado aqui e é testado em install.spec.ts, que abre o próprio contexto (T-094).
+    serviceWorkers: 'block',
     viewport: { width: 360, height: 640 },
   },
   // 4173: o app (vite preview). 4174: cópia do dist e páginas que o embutem em iframe (SEC-05).
