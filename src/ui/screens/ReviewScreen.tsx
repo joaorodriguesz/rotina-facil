@@ -1,7 +1,7 @@
 // Tela 06, "Revisar" com "Não entendi" e cadastro manual mínimo (T-033; RF-05, RF-06, RN-32, SEC-01, SEC-14).
 // Os rascunhos vivem em memória; só "Confirmar" grava. Texto da pessoa só como nó de texto.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Answers } from '../../app/entry';
+import type { Answers, SaveFailure } from '../../app/entry';
 import {
   appDb,
   blankDraft,
@@ -9,6 +9,7 @@ import {
   confirmDrafts,
   draftErrors,
   loadReviewContext,
+  needsAcceptance,
   overlapWarnings,
   type Draft,
   type NotUnderstood,
@@ -26,20 +27,19 @@ export interface ReviewScreenProps {
   readonly onReview: (review: Review) => void;
   readonly onBack: () => void;
   readonly onDiscard: () => void;
-  readonly onSaved: (count: number) => void;
+  readonly saving: boolean;
+  readonly failure: SaveFailure | null;
+  readonly onConfirm: (save: () => ReturnType<typeof confirmDrafts>) => void;
 }
 
-/** Uma gravação por vez, mesmo que a tela seja remontada durante ela. */
-let saving = false;
-
-function failureKey(code: string, store: string | undefined): MessageKey {
+function failureKey({ code, store }: SaveFailure): MessageKey {
   if (code === 'STORAGE_FULL') return 'review.full';
   if (code === 'LIMIT_REACHED' && store === 'fixed') return 'review.limit.fixed';
   if (code === 'LIMIT_REACHED' && store === 'activities') return 'review.limit.activities';
   return 'review.failed';
 }
 
-function Unknown({ item, onManual, onDiscard }: { item: NotUnderstood; onManual: (kind: Draft['kind']) => void; onDiscard: () => void }) {
+function Unknown({ item, disabled, onManual, onDiscard }: { item: NotUnderstood; disabled: boolean; onManual: (kind: Draft['kind']) => void; onDiscard: () => void }) {
   const [choosing, setChoosing] = useState(false);
   return (
     <li class="card">
@@ -47,14 +47,14 @@ function Unknown({ item, onManual, onDiscard }: { item: NotUnderstood; onManual:
         <mark>{item.excerpt}</mark>
       </p>
       <div class="actions">
-        <button type="button" class="btn" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+        <button type="button" class="btn" disabled={disabled} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
           {t('review.manual')}
         </button>
-        <button type="button" class="btn quiet" onClick={onDiscard}>
+        <button type="button" class="btn quiet" disabled={disabled} onClick={onDiscard}>
           {t('review.discard')}
         </button>
       </div>
-      {choosing && (
+      {choosing && !disabled && (
         <div class="actions" role="group" aria-label={t('review.manualKind')}>
           <button type="button" class="btn" onClick={() => onManual('fixed')}>
             {t('review.manualFixed')}
@@ -68,11 +68,9 @@ function Unknown({ item, onManual, onDiscard }: { item: NotUnderstood; onManual:
   );
 }
 
-export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscard, onSaved }: ReviewScreenProps) {
+export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscard, saving: busy, failure, onConfirm }: ReviewScreenProps) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<MessageKey | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
 
   // ao chegar na revisão, o foco vai para o resumo (teclado e leitor de tela)
@@ -131,32 +129,19 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
 
   const { context, drafts, unparsed } = review;
   const change = (next: Partial<Review>) => {
-    setFailure(null);
     setAllowDuplicate(false);
     onReview({ ...review, ...next });
   };
   const warnings = overlapWarnings(drafts, context.fixed);
   const duplicated = [...warnings.values()].includes('duplicate');
-  const invalid = drafts.some((d) => draftErrors(d).length > 0);
+  const invalid = drafts.some((d) => draftErrors(d).length > 0 || needsAcceptance(d));
   const blocked = busy || drafts.length === 0 || invalid || (duplicated && !allowDuplicate);
 
-  const confirm = async () => {
-    if (saving) return;
-    saving = true;
-    setBusy(true);
-    setFailure(null);
-    try {
+  const confirm = () =>
+    onConfirm(async () => {
       const db = await appDb();
-      const out = db.ok ? await confirmDrafts(db.value, context, drafts) : db;
-      if (out.ok) onSaved(out.value);
-      else setFailure(failureKey(out.error.code, out.error.store));
-    } catch {
-      setFailure('review.failed');
-    } finally {
-      saving = false;
-      setBusy(false);
-    }
-  };
+      return db.ok ? confirmDrafts(db.value, context, drafts) : db;
+    });
 
   return (
     <div class="flow review">
@@ -184,6 +169,7 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
             {unparsed.map((item) => (
               <Unknown
                 key={item.key}
+                disabled={busy}
                 item={item}
                 onDiscard={() => change({ unparsed: unparsed.filter((u) => u.key !== item.key) })}
                 onManual={(kind) =>
@@ -207,11 +193,11 @@ export function ReviewScreen({ text, answers, review, onReview, onBack, onDiscar
       {failure && (
         <p class="error" role="alert">
           <Icon icon={faTriangleExclamation} />
-          <span>{t(failure)}</span>
+          <span>{t(failureKey(failure))}</span>
         </p>
       )}
       {invalid && <p class="hint">{t('review.blocked')}</p>}
-      <button type="button" class="btn primary" disabled={blocked} onClick={() => void confirm()}>
+      <button type="button" class="btn primary" disabled={blocked} onClick={confirm}>
         {busy ? t('review.saving') : drafts.length === 1 ? t('review.confirmOne') : t('review.confirmMany', { count: drafts.length })}
       </button>
       <button type="button" class="btn quiet" disabled={busy} onClick={onDiscard}>

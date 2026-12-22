@@ -1,6 +1,6 @@
 // Tela "+ Adicionar" (T-032, T-033; telas 03, 05 e 06; RF-01, RF-05, RN-73). O texto vai ao interpretador LOCAL pela camada
 // app; só a revisão grava, e só ao "Confirmar". Texto da pessoa só como texto (SEC-01).
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import {
   answerEntry,
   countCharacters,
@@ -9,7 +9,9 @@ import {
   interpretEntry,
   INPUT_TEXT_MAX,
   ITEMS_MAX,
+  saveEntry,
   setEntry,
+  subscribeEntry,
   type EntryState,
   type InputProblem,
 } from '../../app/entry';
@@ -34,10 +36,12 @@ export function AddScreen() {
   const [entry, setState] = useState<EntryState>(getEntry);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  const update = (next: EntryState) => {
-    setEntry(next);
-    setState(next);
-  };
+  useEffect(() => {
+    const unsubscribe = subscribeEntry(setState);
+    setState(getEntry()); // a gravação pode ter terminado entre o desenho e a inscrição
+    return unsubscribe;
+  }, []);
+  const update = setEntry;
 
   const count = countCharacters(entry.text);
   const shownProblem: Problem | null = count > INPUT_TEXT_MAX ? 'too-long' : problem;
@@ -99,10 +103,12 @@ export function AddScreen() {
           text={entry.text}
           answers={entry.answers}
           review={entry.review}
-          onReview={(review) => update({ ...getEntry(), review })}
+          onReview={(review) => update({ ...getEntry(), review, saveFailure: null })}
           onBack={back}
           onDiscard={() => update(EMPTY_ENTRY)}
-          onSaved={(savedCount) => update({ ...EMPTY_ENTRY, step: 'saved', savedCount })}
+          saving={entry.saving}
+          failure={entry.saveFailure}
+          onConfirm={(save) => void saveEntry(save)}
         />
       </Screen>
     );

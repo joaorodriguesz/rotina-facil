@@ -196,3 +196,49 @@ test('RF-06: fixo manual com erro por campo, noturno em dois blocos e repetido s
   await expect(field(page)).toHaveValue('');
   expect((await stored(page))['fixed']).toHaveLength(2);
 });
+
+test('RN-14: total diferente do pedido só confirma depois do aceite', async ({ page }) => {
+  await field(page).fill('estudar 105 min por semana');
+  await submit(page).click();
+  const item = card(page, 'estudar');
+  await expect(item).toContainText('Você pediu 1 h 45 min por semana; serão gravadas 2 sessões de 1 h = 2 h.');
+  await expect(button(page, 'Confirmar 1 item')).toBeDisabled();
+  await expectAccessible(page);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  await shot(page, 't033-06-divisao');
+  await item.getByText('Aceito gravar 2 h por semana').click();
+  await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
+  await button(page, 'Confirmar 1 item').click();
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  expect((await stored(page))['activities']).toMatchObject([{ sessions: 2, sessionMinutes: 60 }]);
+});
+
+test('sair e voltar durante uma gravação lenta não duplica', async ({ page }) => {
+  await field(page).fill('academia 1h 3 vezes por semana');
+  await submit(page).click();
+  await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
+  // uma transação de escrita mantida viva segura a gravação do app até `release`
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open('rf-rotinafacil');
+      open.onsuccess = () => resolve(open.result);
+    });
+    const names = Array.from(db.objectStoreNames);
+    const tx = db.transaction(names, 'readwrite');
+    let held = true;
+    const spin = () => {
+      if (held) tx.objectStore(names[0]!).count().onsuccess = spin;
+    };
+    spin();
+    tx.oncomplete = () => db.close();
+    (window as unknown as { release: () => void }).release = () => (held = false);
+  });
+  await button(page, 'Confirmar 1 item').click();
+  await page.evaluate(() => (location.hash = '#/semana'));
+  await expect(page.getByRole('heading', { level: 1, name: 'Revisar' })).toBeHidden();
+  await page.goBack();
+  await expect(button(page, 'Salvando…')).toBeDisabled();
+  await page.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect(page.getByRole('status')).toHaveText('1 item salvo.');
+  expect((await stored(page))['activities']).toHaveLength(1);
+});

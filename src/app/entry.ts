@@ -1,7 +1,9 @@
 // Entrada por texto (T-032; RF-01, RN-30, RN-34, RN-73): o texto vai ao interpretador LOCAL e o resultado fica só em
 // memória, para a revisão (T-033, `review.ts`). Este módulo não grava, não lê o banco e não usa a rede.
 import { LIMITS, codePointLength } from '../domain/limits';
+import type { DataError } from '../domain/model/data-error';
 import { DEFAULT_SETTINGS } from '../domain/model/settings';
+import type { Result } from '../domain/result';
 import { applyAnswers, createRulesInterpreter, segmentsOf } from '../interpreter';
 export { FIXED_DURATION_MAX } from '../interpreter';
 import type { InterpretInput, InterpretResult, Interpreter, Question, Span } from '../interpreter/types';
@@ -92,14 +94,45 @@ export interface EntryState {
   /** Rascunhos da revisão (T-033): só em memória, nada gravado. */
   readonly review: Review | null;
   readonly savedCount: number;
+  /** Gravação em andamento ou que falhou: fica aqui para a tela remontada refletir o resultado. */
+  readonly saving: boolean;
+  readonly saveFailure: SaveFailure | null;
 }
 
-export const EMPTY_ENTRY: EntryState = { text: '', base: null, answers: {}, step: 'input', review: null, savedCount: 0 };
+export interface SaveFailure {
+  readonly code: DataError['code'] | 'UNEXPECTED';
+  readonly store?: DataError['store'];
+}
+
+export const EMPTY_ENTRY: EntryState = { text: '', base: null, answers: {}, step: 'input', review: null, savedCount: 0, saving: false, saveFailure: null };
 
 let entry: EntryState = EMPTY_ENTRY;
 
 export const getEntry = (): EntryState => entry;
 
+const listeners = new Set<(next: EntryState) => void>();
+
 export function setEntry(next: EntryState): void {
   entry = next;
+  listeners.forEach((listener) => listener(next));
+}
+
+export function subscribeEntry(listener: (next: EntryState) => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** Uma gravação por vez, mesmo que a tela seja trocada durante ela. `save` devolve quantos itens gravou. */
+export async function saveEntry(save: () => Promise<Result<number, DataError>>): Promise<void> {
+  if (entry.saving) return;
+  setEntry({ ...entry, saving: true, saveFailure: null });
+  let failure: SaveFailure;
+  try {
+    const out = await save();
+    if (out.ok) return setEntry({ ...EMPTY_ENTRY, step: 'saved', savedCount: out.value });
+    failure = out.error;
+  } catch {
+    failure = { code: 'UNEXPECTED' };
+  }
+  setEntry({ ...entry, saving: false, saveFailure: failure });
 }
