@@ -4,8 +4,8 @@
 
 **Estado:** desenvolvimento iniciado (T-001). Existe só o **esqueleto**: Vite, Preact e TypeScript
 com as camadas em `src/`. Há o núcleo sem tela (domínio, interpretador, persistência e casos de uso) e o **shell da interface** (T-030):
-barra inferior, telas-esqueleto com estado vazio, a entrada por texto com perguntas (T-032), a revisão (T-033) e o cadastro manual com a lista de
-itens (T-035): fixos e atividades podem ser criados, editados e removidos. Semana, Dia e Tarefas ainda não mostram dados.
+barra inferior, telas-esqueleto com estado vazio, a entrada por texto com perguntas (T-032), a revisão (T-033) o cadastro manual com a lista de
+itens (T-035): fixos e atividades podem ser criados, editados e removidos, e a tela Tipos (T-036). Semana, Dia e Tarefas ainda não mostram dados.
 Testes: Vitest 5.1.2 (T-005) para o núcleo; os testes anteriores seguem em `node --test`.
 
 ## Como rodar
@@ -122,6 +122,11 @@ Não cobre: objetos `{ href: x }` repassados a `h`/`createElement`, acesso por n
 - **Limites (RN-73):** 60 registros de fixo (o noturno conta 2) e 40 atividades, com mensagem; nada é gravado.
 - **Fica para T-047/T-048:** "só esta ocorrência"; editar ou remover fixo não renova a cópia das semanas gravadas nem marca "precisa reajustar" (RN-62); decidir a remoção de atividade usada por semana passada (hoje é bloqueada, sem saída na interface). Nenhuma tela cria semana ainda.
 - **Fora:** "total semanal" como campo (o formulário pede duração e vezes, como a revisão); aviso "Salvo · Desfazer".
+
+## Tipos de rotina na interface (T-036)
+Tela 14 em `#/tipos`, a partir de "Mais"; criar e editar em `#/novo-tipo` e `#/editar-tipo` (`src/ui/screens/TypesScreen.tsx` e `TypeFormScreen.tsx`; a validação por campo fica em `src/app/routine-types.ts`, sobre as regras de T-019). Abrir a tela pela primeira vez grava os cinco tipos iniciais (I-12). "Em uso" (exige destino) é a mesma regra da remoção: fixos, atividades, tarefas e cópias das semanas.
+
+- **Limitações:** tocar num tipo abre a edição; a subrotina (21), o atalho de lembretes e o filtro por tipo vêm em T-051, telas de configurações e T-038. Desfazer ainda não existe (T-082). O interpretador reconhece palavras como "academia" pelo **nome inicial** do tipo: renomear "Treino" faz essas frases caírem em "Outros", marcado como deduzido na revisão. A recusa nova de nome invisível é feita na camada app; o domínio (T-019) não a repete.
 
 ## Testes e rastreabilidade (T-005)
 - **Vitest 5.1.2** (MIT), versão exata, `vitest.config.ts`: ambiente `node` (domain, interpreter, persistence), sem jsdom por enquanto, só `tests/unit/**/*.test.ts`. `npm run test:unit` roda `vitest run`. Cobertura (T-006): `@vitest/coverage-v8` 5.1.2 (MIT, versão exata igual à do Vitest, instalado com `--ignore-scripts`, autorizado por João no chat). `npm run test:coverage` mede `src/domain`, `src/interpreter` e `src/persistence` (a proposta entra quando viver nesses diretórios) e não mede `ui`, `app`, `pwa` nem `platform`; imprime texto e grava `coverage/coverage-summary.json` (pasta ignorada pelo Git). O alvo de 80% de linhas (G7) é só registro: não há `thresholds`, o comando não falha por limite. Limite conhecido: arquivos testados só por `node --test` (ex.: `type-catalog.ts`) aparecem com 0%, pois o provedor mede só a execução do Vitest. A suíte `coverage` em `docs/quality/test-commands.json` é `required: false`.

@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- T-036: tela Tipos (14), a partir de "Mais" (RF-12, RN-40 a RN-43, D-34): listar, criar (até 10), renomear, trocar cor e ícone (sempre com ícone e nome), editar até 4 janelas preferidas e remover com tipo de destino quando em uso, inclusive cópias das semanas (D-49). Erros por campo, confirmação ao remover, "Outros" não removível. Usa os casos de uso da T-019. Sem dependência nova.
 - T-035: cadastro e edição manual por formulário (tela 12) e lista "Meus itens" (RF-06, RF-16 "todas"), a partir de "Adicionar" e "Mais". Mesmos campos e validação da revisão, com erro por campo; sobreposição avisa sem bloquear; remover pede confirmação; limites 60/40 com mensagem. Casos de uso de editar e remover com inverso; remover atividade tira as sessões das semanas não passadas na mesma transação e é bloqueado se uma semana passada a usa. Sem dependência nova.
 
 ### Corrigido
