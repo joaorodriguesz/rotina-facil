@@ -54,9 +54,14 @@ export function buildInitialTypes(ids: readonly Id[], now: Timestamp): readonly 
 
 const invalid = (issues: readonly FieldIssue[]): DataError => ({ code: 'INVALID_RECORD', store: 'types', issues });
 
-/** Chave de comparação do nome: sem diferenciar maiúsculas (RN-41, I-06). */
+/** Chave de comparação do nome: sem diferenciar maiúsculas nem caracteres invisíveis (RN-41, I-06). */
 function nameKey(name: string): string {
-  return name.toLowerCase();
+  return name
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .normalize('NFC')
+    .toLowerCase();
 }
 
 /** Nome válido (1..30 pontos de código, D-48; NFC, aparado, sem controle) e único entre `others` sem diferenciar caixa (RN-41). */

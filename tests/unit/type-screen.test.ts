@@ -42,6 +42,7 @@ describe('tela Tipos: validação do formulário', () => {
     expect(name('a'.repeat(31))).toBe('name-too-long');
     expect(name('a\u202Eb')).toBe('name-chars');
     expect(name('  treino ')).toBe('name-taken');
+    for (const lookalike of ['Trei\u200Bno', 'Trei\u00ADno', 'Treino\u3164', 'Treino \u200B']) expect(name(lookalike)).toBe('name-taken');
     expect(name('Treino', 3)).toBeNull();
   });
 
