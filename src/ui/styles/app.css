@@ -7,6 +7,8 @@
   --text: #0f172a;
   --muted: #475569;
   --line: #e2e8f0;
+  /* altura dos itens da barra inferior; o botão fixo da Semana se apoia nela */
+  --nav-height: 3.75rem;
 }
 
 *,
@@ -112,7 +114,7 @@ main {
   justify-content: flex-end;
   gap: 4px;
   min-width: 44px;
-  min-height: 56px;
+  min-height: var(--nav-height);
   padding: 8px 0;
   color: var(--muted);
   font-size: 0.75rem;
@@ -805,11 +807,21 @@ main.week-main {
   text-decoration: none;
 }
 
+/* Fixo acima da barra (+1 px da borda). Está no fluxo: no fim da rolagem não cobre a grade. */
 .week-build {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 1px);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* o foco por teclado não fica atrás do botão fixo */
+html:has(.week-build) {
+  scroll-padding-bottom: calc(var(--nav-height) + 80px);
 }
 
 .week-build p {

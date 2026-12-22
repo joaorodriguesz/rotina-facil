@@ -273,20 +273,20 @@ export function WeekScreen() {
                 </span>
               </a>
             )}
-            {view.canBuild && (
-              <div class="week-build">
-                <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
-                  {t('week.build')}
-                </button>
-                <p class={outcome === null || outcome === 'busy' || outcome === 'built' ? 'hint' : 'error'} role="status">
-                  {outcome !== null && t(`week.build.${outcome}`)}
-                </p>
-              </div>
-            )}
             {open && <Details view={view} blocks={open} onClose={() => setOpen(null)} />}
           </>
         )}
       </main>
+      {view?.canBuild && (
+        <div class="week-build">
+          <button type="button" class="btn primary" aria-disabled={outcome === 'busy'} onClick={build}>
+            {t('week.build')}
+          </button>
+          <p class={outcome === null || outcome === 'busy' || outcome === 'built' ? 'hint' : 'error'} role="status">
+            {outcome !== null && t(`week.build.${outcome}`)}
+          </p>
+        </div>
+      )}
     </>
   );
 }

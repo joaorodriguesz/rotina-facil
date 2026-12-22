@@ -147,3 +147,30 @@ test('tudo coube, semana seguinte monta, semana passada não; "Não coube" sem m
   await button(page, 'Próxima semana').click();
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('28 dezembro 2026 – 3 janeiro 2027');
 });
+
+for (const width of [360, 320]) {
+  test(`"Montar semana" fica acima da barra, sem cobrir a grade (${width}x640)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await register(page, 'academia 1h, 3 vezes por semana, à noite', 1);
+    const build = button(page, 'Montar semana');
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+    const bottom = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.y + box.height;
+    };
+
+    await expect(build).toBeInViewport({ ratio: 1 });
+    expect(await bottom('.week-build')).toBeLessThanOrEqual((await top('.nav')) + 0.5);
+    await build.click();
+    await expect(sessions(page)).toHaveCount(3);
+    await expect(build).toBeInViewport({ ratio: 1 });
+    expect(await noHorizontalScroll(page)).toBe(true);
+    await page.screenshot({ path: `test-results/shots/t039-07-fixo-${width}.png` });
+
+    // no fim da rolagem, grade e legenda ficam inteiras acima do botão
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await bottom('.week')).toBeLessThanOrEqual(await top('.week-build'));
+    expect(await bottom('.legend')).toBeLessThanOrEqual(await top('.week-build'));
+    expect(await bottom('.week-build')).toBeLessThanOrEqual((await top('.nav')) + 0.5);
+  });
+}
