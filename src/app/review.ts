@@ -40,6 +40,10 @@ const PERIOD_WINDOWS: Readonly<Record<Period, { readonly start: number; readonly
   noite: { start: 1080, end: 1320 },
 };
 
+/** O período cujas faixas são exatamente a janela; `null` sem janela ou fora dos três. */
+export const periodOf = (window: { readonly start: number; readonly end: number } | null): Period | null =>
+  (window && PERIODS.find((p) => PERIOD_WINDOWS[p].start === window.start && PERIOD_WINDOWS[p].end === window.end)) ?? null;
+
 export type NoteField = 'type' | 'days' | 'start' | 'end' | 'minutes' | 'priority';
 export type DraftNote =
   | { readonly field: 'start' | 'end' | 'minutes'; readonly code: 'rounded'; readonly from: number; readonly to: number }

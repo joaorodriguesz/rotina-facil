@@ -47,6 +47,8 @@ export const DATA_ERROR_CODES = [
   'DESTINATION_INVALID',
   /** Ainda há referências ao tipo em dados que a remoção não sabe reatribuir (semanas T-029, tarefas, subrotina T-050): nada muda. */
   'TYPE_REFERENCED',
+  /** Atividade com sessões em semana passada gravada (congelada, RN-65): remover deixaria referência solta (I-03). */
+  'REFERENCED_BY_PAST_WEEK',
   /** Banco com versão maior que a do código (ARCHITECTURE seção 8). */
   'NEWER_SCHEMA',
   /** Falta de espaço ao gravar (tela 19). */

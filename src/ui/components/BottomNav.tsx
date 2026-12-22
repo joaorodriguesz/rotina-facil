@@ -5,7 +5,9 @@ import type { Route } from '../routes';
 import { Icon } from './Icon';
 
 export function BottomNav({ route }: { route: Route }) {
-  const current = (target: Route) => (route === target ? 'page' : undefined);
+  // a lista e o formulário pertencem a "Adicionar"
+  const shown: Route = route === 'itens' || route === 'novo' || route === 'editar' ? 'adicionar' : route;
+  const current = (target: Route) => (shown === target ? 'page' : undefined);
   return (
     <nav class="nav" aria-label={t('nav.label')}>
       <a href="#/semana" aria-current={current('semana')}>

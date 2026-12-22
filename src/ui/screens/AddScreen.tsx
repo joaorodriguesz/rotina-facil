@@ -173,6 +173,12 @@ export function AddScreen() {
           {example(t('add.example.activity'))}
         </div>
         <p class="hint">{t('add.privacy')}</p>
+        <a class="btn" href="#/novo">
+          {t('add.manual')}
+        </a>
+        <a class="btn" href="#/itens">
+          {t('items.title')}
+        </a>
       </div>
     </Screen>
   );
