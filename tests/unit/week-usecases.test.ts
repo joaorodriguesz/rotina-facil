@@ -88,7 +88,7 @@ describe('RN-28a: contagem de ajustes por operação (D-25) e inverso exato (RF-
   const table: ReadonlyArray<{ name: string; delta: number; make: () => UseCase<WeekPlan> }> = [
     { name: 'mover = 1', delta: 1, make: () => moveSessionUseCase(deps(), 1, 0, h(19)) },
     { name: 'mover para outro dia = 1', delta: 1, make: () => moveSessionUseCase(deps(), 1, 5, h(10)) },
-    { name: 'duração = 1', delta: 1, make: () => changeDurationUseCase(deps(), 1, 90) },
+    { name: 'duração = 1', delta: 1, make: () => changeDurationUseCase(deps(), 1, 90, { confirmed: ['overlap_session'] }) },
     { name: 'remover = 1', delta: 1, make: () => removeSessionUseCase(1) },
     { name: 'adicionar = 1', delta: 1, make: () => addSessionUseCase(deps(), 2, 6, h(10), 30) },
     { name: 'travar = 0', delta: 0, make: () => setSessionLocked(1, true) },
@@ -309,10 +309,10 @@ describe('RN-28a: validação mínima dos ajustes (grade, 24 h, sessão sobre fi
     });
   }
 
-  it('RN-28a: sessão sobre sessão é permitida (a confirmação é da interface) e mais de uma por dia só manual (regra de uma por dia)', async () => {
+  it('RN-28a: sessão sobre sessão é permitida com confirmação e mais de uma por dia só manual (regra de uma por dia)', async () => {
     const store = createStore(planOf(CONTEXT));
     const s1 = sessionById(store.getState(), 1);
-    await exec(store, addSessionUseCase(deps(), 1, s1.day, s1.start, 60));
+    await exec(store, addSessionUseCase(deps(), 1, s1.day, s1.start, 60, { confirmed: ['overlap_session'] }));
     const added = sessionById(store.getState(), 5);
     expect(added).toMatchObject({ activityId: 1, day: s1.day, start: s1.start, locked: true, manual: true });
     expect(store.getState().nextSessionId).toBe(6);

@@ -7,6 +7,9 @@
 // Inverso (RF-17): devolve o registro como estava dentro da transação do passo (ou apaga a semana que o passo criou), com os
 // mesmos carimbos; o contador de IDs de sessão só cresce (I-09). O inverso age SÓ na semana que o passo afetou, mesmo que o
 // estado atual seja de outra semana (nesse caso o estado devolvido é o atual, sem mudança).
+// Desfazer seguro (T-040): recusa, sem gravar, se a semana gravada já não é a que o passo deixou (`UNDO_CONFLICT`), se uma
+// atividade a restaurar foi removida (`ACTIVITY_NOT_FOUND`) ou se a sessão voltaria para cima de um fixo criado ou mudado
+// depois do passo (`SESSION_OVER_FIXED`, RN-05a). Passo que não gravou nada não tem o que desfazer no banco.
 // O `run` não chama `store.execute` da mesma store (o `execute` é serializado; aguardá-lo de dentro do `run` travaria a fila).
 import type { UseCase } from '../use-case';
 import {
@@ -42,6 +45,7 @@ import {
   changeDurationUseCase,
   emptyWeekPlan,
   moveSessionUseCase,
+  type ManualOptions,
   removeSessionUseCase,
   reproposeUseCase,
   setSessionLocked,
@@ -227,11 +231,32 @@ interface Undo {
   /** Semana afetada pelo passo; `null` = o passo não rodou com esta caixa e o inverso recusa (não há o que restaurar). */
   weekStart: DateStr | null;
   record: Week | null;
+  /** Como o passo deixou a semana (lido do banco) e os fixos que ele viu; o inverso confere os dois. */
+  after: Week | null;
+  fixed: readonly FixedCopy[];
+  wrote: boolean;
   unplaced: WeekPlan['unplaced'];
   delta: number;
 }
 
-const emptyUndo = (): Undo => ({ weekStart: null, record: null, unplaced: [], delta: 0 });
+const emptyUndo = (): Undo => ({ weekStart: null, record: null, after: null, fixed: [], wrote: false, unplaced: [], delta: 0 });
+
+const fixedKey = (f: FixedCopy): string => JSON.stringify([f.id, f.days, f.start, f.end]);
+
+/** Recusa a restauração que deixaria a semana inconsistente com o cadastro de agora. */
+function checkRestore(record: Week, current: Week | null, loaded: Loaded, seen: readonly FixedCopy[]): void {
+  if (record.sessions.some((s) => !loaded.activities.some((a) => a.id === s.activityId))) {
+    throw new WeekUseCaseError('ACTIVITY_NOT_FOUND');
+  }
+  const known = new Set(seen.map(fixedKey));
+  const changed = blocksOf(loaded.fixed.filter((f) => !known.has(fixedKey(f))), record.suppressed);
+  for (const s of record.sessions) {
+    const same = current?.sessions.some((c) => c.id === s.id && c.day === s.day && c.start === s.start && c.minutes === s.minutes);
+    if (!same && changed.some((f) => f.days.includes(s.day) && s.start < f.end && f.start < s.start + s.minutes)) {
+      throw new WeekUseCaseError('SESSION_OVER_FIXED');
+    }
+  }
+}
 
 function undoSlot() {
   let pending: Undo | null = null;
@@ -263,18 +288,32 @@ function restoreSavedWeek(deps: SavedWeekDeps, target: Undo): UseCase<WeekState>
         const current = await tx.get('weeks', weekStart);
         if (!current.ok) return current;
         const shown = state.weekStart === weekStart;
-        // "Não coube" é só memória: fora da semana afetada não há o que guardar.
-        Object.assign(undo, { weekStart, record: current.value, unplaced: shown ? state.plan.unplaced : [], delta: 0 - target.delta });
-        if (target.record === null) {
-          const deleted = await tx.delete('weeks', weekStart);
-          if (!deleted.ok) return deleted;
-        } else {
-          const saved = await saveWeekIn(tx, target.record);
-          if (!saved.ok) return saved;
+        const found = await load(tx, weekStart, now);
+        if (!found.ok) return found;
+        if (target.wrote) {
+          if (JSON.stringify(current.value) !== JSON.stringify(target.after)) throw new WeekUseCaseError('UNDO_CONFLICT');
+          if (target.record === null) {
+            const deleted = await tx.delete('weeks', weekStart);
+            if (!deleted.ok) return deleted;
+          } else {
+            checkRestore(target.record, current.value, found.value, target.fixed);
+            const saved = await saveWeekIn(tx, target.record);
+            if (!saved.ok) return saved;
+          }
         }
-        if (!shown) return ok(state);
         const loaded = await load(tx, weekStart, now);
-        return loaded.ok ? ok(stateOf(weekStart, state.weekStartDay, loaded.value, now, target.unplaced)) : loaded;
+        if (!loaded.ok) return loaded;
+        // "Não coube" é só memória: fora da semana afetada não há o que guardar.
+        Object.assign(undo, {
+          weekStart,
+          record: current.value,
+          after: loaded.value.record,
+          fixed: loaded.value.fixed,
+          wrote: target.wrote,
+          unplaced: shown ? state.plan.unplaced : [],
+          delta: 0 - target.delta,
+        });
+        return ok(shown ? stateOf(weekStart, state.weekStartDay, loaded.value, now, target.unplaced) : state);
       });
     },
     inverse: () => restoreSavedWeek(deps, slot.forInverse()),
@@ -333,9 +372,11 @@ function weekStep(deps: SavedWeekDeps, name: string, edit: (plan: WeekPlan, cont
           if (!saved.ok) return saved;
         }
         delta = adjustments - plan.adjustments;
-        Object.assign(undo, { weekStart, record, unplaced: state.plan.unplaced, delta });
         const after = await load(tx, weekStart, now);
-        return after.ok ? ok(stateOf(weekStart, weekStartDay, after.value, now, next.unplaced)) : after;
+        if (!after.ok) return after;
+        const saw = { record, after: after.value.record, fixed: after.value.fixed, wrote: write };
+        Object.assign(undo, { weekStart, ...saw, unplaced: state.plan.unplaced, delta });
+        return ok(stateOf(weekStart, weekStartDay, after.value, now, next.unplaced));
       });
     },
     inverse: () => restoreSavedWeek(deps, slot.forInverse()),
@@ -359,17 +400,29 @@ export const reproposeSavedWeek = (deps: SavedWeekDeps): UseCase<WeekState> =>
 export const lockSavedSession = (deps: SavedWeekDeps, sessionId: Id, locked: boolean): UseCase<WeekState> =>
   weekStep(deps, 'week.saved.lock', (plan) => apply(setSessionLocked(sessionId, locked), plan));
 
-export const moveSavedSession = (deps: SavedWeekDeps, sessionId: Id, day: DayOfWeek, start: number): UseCase<WeekState> =>
-  weekStep(deps, 'week.saved.move', (plan, ctx) => apply(moveSessionUseCase(ctx, sessionId, day, start), plan));
+export const moveSavedSession = (
+  deps: SavedWeekDeps,
+  sessionId: Id,
+  day: DayOfWeek,
+  start: number,
+  options?: ManualOptions,
+): UseCase<WeekState> => weekStep(deps, 'week.saved.move', (plan, ctx) => apply(moveSessionUseCase(ctx, sessionId, day, start, options), plan));
 
-export const changeSavedDuration = (deps: SavedWeekDeps, sessionId: Id, minutes: number): UseCase<WeekState> =>
-  weekStep(deps, 'week.saved.duration', (plan, ctx) => apply(changeDurationUseCase(ctx, sessionId, minutes), plan));
+export const changeSavedDuration = (deps: SavedWeekDeps, sessionId: Id, minutes: number, options?: ManualOptions): UseCase<WeekState> =>
+  weekStep(deps, 'week.saved.duration', (plan, ctx) => apply(changeDurationUseCase(ctx, sessionId, minutes, options), plan));
 
 export const removeSavedSession = (deps: SavedWeekDeps, sessionId: Id): UseCase<WeekState> =>
   weekStep(deps, 'week.saved.remove', (plan) => apply(removeSessionUseCase(sessionId), plan));
 
-export const addSavedSession = (deps: SavedWeekDeps, activityId: Id, day: DayOfWeek, start: number, minutes: number): UseCase<WeekState> =>
-  weekStep(deps, 'week.saved.add', (plan, ctx) => apply(addSessionUseCase(ctx, activityId, day, start, minutes), plan));
+export const addSavedSession = (
+  deps: SavedWeekDeps,
+  activityId: Id,
+  day: DayOfWeek,
+  start: number,
+  minutes: number,
+  options?: ManualOptions,
+): UseCase<WeekState> =>
+  weekStep(deps, 'week.saved.add', (plan, ctx) => apply(addSessionUseCase(ctx, activityId, day, start, minutes, options), plan));
 
 /** "Aceitar semana" (RF-11, RN-26): guarda a data e congela a contagem. Já aceita = `NO_CHANGE` (o valor não muda). */
 export const acceptWeek = (deps: SavedWeekDeps): UseCase<WeekState> =>
