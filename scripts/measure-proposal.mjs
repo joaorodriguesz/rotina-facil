@@ -136,6 +136,8 @@ if (!process.argv.includes('--no-browser')) {
 // Critério da decisão (R-13, ARCHITECTURE R9): se a MEDIANA de propose, explain (com sugestões) ou repropose passar de 1 s
 // com a CPU limitada a 4x ou 6x em algum cenário, Worker/poda entra no plano; senão, sem Worker no MVP. Só informa.
 const over = [];
+// Sem as duas taxas medidas não há veredito "nenhum caso acima" (--no-browser, sem navegador ou falha no meio da medição).
+const missing = [4, 6].filter((rate) => !report.browser?.rates?.[rate]);
 
 for (const rate of [4, 6]) {
   const rows = report.browser?.rates?.[rate];
@@ -147,6 +149,6 @@ for (const rate of [4, 6]) {
   }
 }
 
-if (!report.browser) log('\ncritério: sem medição no navegador; a decisão não pode ser tomada só com o Node.');
+if (missing.length) log(`\ncritério: NÃO MEDIDO com CPU ${missing.map((r) => `${r}x`).join(' e ')}; sem veredito (a decisão não pode ser tomada só com o Node)${over.length ? `. Já acima no que foi medido: ${over.join('; ')}` : ''}.`);
 else log(`\ncritério (mediana > ${BUDGET_MS} ms com CPU 4x ou 6x): ${over.length ? `ACIMA em ${over.length} caso(s): ${over.join('; ')}` : 'nenhum caso acima da meta'}`);
 if (asJson) console.log(JSON.stringify(report, null, 2));
