@@ -79,7 +79,7 @@ test('E-03: cadastrar por texto, montar, ver a grade, o motivo e "Não coube"', 
   await expect(page.getByRole('status').filter({ hasText: 'Semana montada.' })).toBeVisible();
   await expect(sessions(page)).toHaveCount(2);
   await expect(sessions(page).first().locator('.blk')).toHaveCSS('border-style', 'dashed');
-  await expect(badge(page)).toHaveText('1 não coube · ver motivos');
+  await expect(badge(page)).toHaveText('1 atividade não coube inteira · ver motivos');
   await shot(page, 't039-07-montada');
 
   await button(page, 'projeto, Sáb 26, 18:00 a 22:00, sessão').click();
@@ -95,7 +95,7 @@ test('E-03: cadastrar por texto, montar, ver a grade, o motivo e "Não coube"', 
   expect(first).toMatchObject([{ weekStart: '2026-12-21', seed: 0, adjustments: 0, fixedCopy: expect.any(Array) }]);
   await nav(page, 'Dia').click();
   await nav(page, 'Semana').click();
-  await expect(badge(page)).toHaveText('1 não coube · ver motivos');
+  await expect(badge(page)).toHaveText('1 atividade não coube inteira · ver motivos');
 
   await badge(page).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Não coube');
@@ -116,8 +116,9 @@ test('E-03: cadastrar por texto, montar, ver a grade, o motivo e "Não coube"', 
 test('nada cabe: selo e "0 de 1 coube", sem gravar a semana', async ({ page }) => {
   await register(page, 'trabalho todos os dias, 9h às 18h; faculdade todos os dias das 18h às 22h; projeto 1h, 1 vez por semana, só à noite', 3);
   await button(page, 'Montar semana').click();
-  await expect(badge(page)).toHaveText('1 não coube · ver motivos');
+  await expect(badge(page)).toHaveText('1 atividade não coube inteira · ver motivos');
   expect(await savedWeeks(page)).toEqual([]);
+  await expect(page.getByText('Toque em Montar semana para encaixar suas atividades.')).toHaveCount(0);
   await badge(page).click();
   await expect(page.getByText('0 de 1 coube.')).toBeVisible();
   await expect(page.getByText('Calculando sugestões…')).toHaveCount(0);

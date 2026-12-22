@@ -245,7 +245,7 @@ export function WeekScreen() {
             {view.blocks.length === 0 && (
               <div class="week-empty">
                 <p class="empty-message">{t('week.empty')}</p>
-                <p class="hint">{t(view.canBuild ? 'week.emptyBuildHint' : 'week.emptyHint')}</p>
+                <p class="hint">{t(view.notFit > 0 ? 'week.emptyNotFitHint' : view.canBuild ? 'week.emptyBuildHint' : 'week.emptyHint')}</p>
                 <a class={view.canBuild ? 'btn' : 'btn primary'} href="#/adicionar">
                   {t('week.addLink')}
                 </a>
