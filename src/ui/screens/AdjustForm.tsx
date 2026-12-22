@@ -112,6 +112,8 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
   const [error, setError] = useState<WeekErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
 
   const pick = (loaded: AdjustData, id: Id | null) => {
     const activity = loaded.activities.find((a) => a.id === id) ?? loaded.activities[0];
@@ -137,8 +139,16 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
       alive = false;
     };
   }, []);
-  // foco na ação segura quando a confirmação aparece
-  useEffect(() => back.current?.focus(), [confirm]);
+  // foco na ação segura: ao abrir o formulário, quando a confirmação aparece e ao voltar dela
+  const ready = data !== null;
+  useEffect(() => {
+    if (ready) cancel.current?.focus();
+  }, [ready]);
+  useEffect(() => {
+    if (confirm) back.current?.focus();
+    else if (returning.current) cancel.current?.focus();
+    returning.current = false;
+  }, [confirm]);
 
   if (failed) return <ErrorLine text={t('review.loadFailed')} />;
   if (!data || activityId === null) return <p role="status">{t('items.loading')}</p>;
@@ -209,6 +219,7 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
               {view.days.map((d) => (
                 <button key={d.date} type="button" aria-pressed={d.day === day} aria-label={dayText(d)} onClick={() => change(setDay)(d.day)}>
                   <span>{t(`day.short.${d.day}` as MessageKey)}</span>
+                  {' '}
                   <span>{d.dayOfMonth}</span>
                 </button>
               ))}
@@ -254,7 +265,10 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
               <p>{t('adjust.confirm.outside', { from: clockLabel(data.context.week.activeStart), to: clockLabel(data.context.week.activeEnd) })}</p>
             )}
           </div>
-          <button ref={back} type="button" class="btn" onClick={() => setConfirm(null)}>
+          <button ref={back} type="button" class="btn" onClick={() => {
+            returning.current = true;
+            setConfirm(null);
+          }}>
             {t('adjust.confirm.back')}
           </button>
           <button type="button" class="btn primary" aria-disabled={busy} onClick={() => save(confirm)}>
@@ -266,7 +280,7 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
           <button type="button" class="btn primary" aria-disabled={busy || assessment.blocked !== null} onClick={() => save([])}>
             {t('adjust.save')}
           </button>
-          <button type="button" class="btn" autofocus onClick={onCancel}>
+          <button ref={cancel} type="button" class="btn" onClick={onCancel}>
             {t('items.cancel')}
           </button>
         </div>
