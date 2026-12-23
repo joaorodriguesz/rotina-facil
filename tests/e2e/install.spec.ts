@@ -1,48 +1,14 @@
 // T-094: app instalável e uso sem internet (RF-20, SEC-12, SEC-13). Requer `npm run build` antes.
 // Servidor próprio sob /rotina-facil/, desligado DE VERDADE. Perfil persistente: em contexto anônimo o
 // Chromium recusa a instalação. Dados fictícios.
-import { test as base, expect, chromium, type BrowserContext, type Page } from '@playwright/test';
-import { startServer } from './subpath-server.mjs';
+import { expect, type Page } from '@playwright/test';
+import { cached, openControlled, test } from './pwa';
 
 // os outros E2E bloqueiam o service worker (playwright.config.ts)
-base.use({ serviceWorkers: 'allow' });
+test.use({ serviceWorkers: 'allow' });
 
-type Server = Awaited<ReturnType<typeof startServer>>;
-
-const test = base.extend<{ server: Server; app: BrowserContext }>({
-  server: async ({}, use) => {
-    const server = await startServer();
-    await use(server);
-    await server.stop();
-  },
-  app: async ({ channel }, use) => {
-    const context = await chromium.launchPersistentContext('', { channel, viewport: { width: 360, height: 640 } });
-    // T-096: tutorial já visto
-    await context.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1'));
-    await use(context);
-    await context.close();
-  },
-});
-
-/** Abre o app e espera o service worker ativar; o recarregamento o deixa no controle da página. */
-async function openControlled(page: Page, url: string) {
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP ${e.violatedDirective}`));
-  });
-  await page.goto(url);
-  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
-  await page.reload();
-  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/rotina-facil\/sw\.js$/);
-}
-
-const cached = (page: Page) =>
-  page.evaluate(async () => {
-    const out: Record<string, string[]> = {};
-    for (const name of await caches.keys()) {
-      out[name] = (await (await caches.open(name)).keys()).map((request) => request.url).sort();
-    }
-    return out;
-  });
+// T-096: tutorial já visto
+test.beforeEach(({ app }) => app.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1')));
 
 test('critérios de instalação: manifesto válido no subcaminho, ícones e service worker no controle', async ({ app, server }) => {
   const page = await app.newPage();
