@@ -29,7 +29,12 @@ export function ExportReminder() {
     const load = () => {
       if (document.visibilityState !== 'visible') return;
       void loadExportReminder()
-        .then((next) => alive && setReminder(next))
+        .then((next) => {
+          if (!alive) return;
+          setReminder(next);
+          // releitura: a confirmação do adiamento anterior não vale para o lembrete seguinte
+          setStep('ask');
+        })
         .catch(() => undefined);
     };
     load();
