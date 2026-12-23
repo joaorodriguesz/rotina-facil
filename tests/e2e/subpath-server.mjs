@@ -49,6 +49,10 @@ export async function startServer(base = '/rotina-facil/') {
         .map((e) => relative(dist, join(e.parentPath, e.name)).split(sep).join('/'))
         .filter((f) => f !== 'sw.js' && !f.split('/').some((part) => part.startsWith('.'))),
     override: (name, body) => void overrides.set(`${base}${name}`, body),
+    // volta a entregar os arquivos do dist
+    restore: () => overrides.clear(),
+    // o `sw.js` publicado antes da T-066 (modelo com as marcas do pré-cache)
+    previousWorker: () => readFile(join(dist, '..', 'tests', 'e2e', 'fixtures', 'sw-t094.js'), 'utf8'),
     stop: () =>
       new Promise((done) => {
         if (!server.listening) return done();

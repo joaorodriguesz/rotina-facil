@@ -9,6 +9,7 @@ import { ExportReminder } from './components/ExportReminder';
 import { ImportedNotice } from './components/ImportedNotice';
 import { Screen } from './components/Screen';
 import { StorageNotice } from './components/StorageNotice';
+import { UpdateNotice } from './components/UpdateNotice';
 import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
@@ -90,6 +91,7 @@ export function App() {
   if (startup.kind === 'elsewhere') {
     return (
       <div class="app">
+        <UpdateNotice />
         <Screen title={t('erase.title')}>
           <div class="stack">
             <p role="status">{t(startup.erased ? 'erase.elsewhereDone' : 'erase.elsewhereStarted')}</p>
@@ -104,6 +106,7 @@ export function App() {
   if (startup.kind !== 'ok') {
     return (
       <div class="app">
+        <UpdateNotice />
         <RecoveryScreen startup={startup} />
       </div>
     );
@@ -112,6 +115,7 @@ export function App() {
     <div class="app">
       <StorageNotice onExport={route === 'exportar' ? undefined : openExport} />
       <ImportedNotice />
+      <UpdateNotice />
       {(route === 'inicio' || route === 'semana') && <ExportReminder key={route} />}
       <View />
       <BottomNav route={route} />
