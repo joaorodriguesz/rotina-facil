@@ -69,14 +69,24 @@ describe('RN-75: escritor único', () => {
   });
 
   it('recarregamento: o lock solto durante a espera, ou logo depois dela, é da nova página', async () => {
-    for (const [releaseAt, waitMs] of [[30, 200], [50, 5]] as const) {
-      const locks = fakeLocks(20);
-      const options = { lockName: 'x', locks, openChannel: undefined, waitMs };
-      await claimWriter(options);
-      const reloaded = claimWriter(options);
-      await sleep(releaseAt);
-      locks.release('x');
-      expect(await reloaded).toBe(true);
+    // Relógio falso: com o real, a ordem entre a soltura e a resposta do lock dependia da precisão dos temporizadores.
+    // Respostas levam 20 ms. 2º caso: a espera acaba em 25 ms, o lock é solto em 35 e a nova pergunta responde em 45.
+    vi.useFakeTimers();
+    try {
+      for (const [releaseAt, waitMs] of [[30, 200], [35, 5]] as const) {
+        const locks = fakeLocks(20);
+        const options = { lockName: 'x', locks, openChannel: undefined, waitMs };
+        const first = claimWriter(options);
+        await vi.advanceTimersByTimeAsync(20);
+        expect(await first).toBe(true);
+        const reloaded = claimWriter(options);
+        await vi.advanceTimersByTimeAsync(releaseAt);
+        locks.release('x');
+        await vi.advanceTimersByTimeAsync(20);
+        expect(await reloaded).toBe(true);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   });
 
