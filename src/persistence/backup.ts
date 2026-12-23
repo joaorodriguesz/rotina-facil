@@ -1,13 +1,14 @@
 // Cópia de segurança temporária no banco `rf-rotinafacil-backup` (T-053; ARCHITECTURE seção 8, DATA_MODEL "retenção", SEC-34).
 // Um registro só, gravado numa transação (ou existe completo, ou não existe). Copia o conteúdo CRU dos stores, sem
 // decodificar: serve à migração (esquema antigo) e à importação. É refeita a cada tentativa.
-// `status: 'discard'` marca a cópia que já pode sair; se a remoção falhar, `retryPendingDiscard` tenta na abertura.
-// Fazer uma cópia nova volta a `ready`, então uma pendência antiga nunca apaga a cópia nova.
+// A abertura (`retryPendingDiscard`) apaga a cópia em dois casos: marcada `status: 'discard'` (a remoção falhou) ou
+// com o `id` que `replaceAll` gravou no banco principal (substituição confirmada e app encerrado antes do descarte).
+// Cópia nova tem `id` novo e volta a `ready`, então uma pendência antiga nunca a apaga.
 // As operações deste módulo entram numa fila, para a remoção pendente não correr contra uma cópia nova.
 import type { DataError } from '../domain/model/data-error';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
-import { mapIdbError } from './db';
+import { mapIdbError, runTransaction } from './db';
 import type { DataDb } from './db';
 import { BACKUP_DB_VERSION, BACKUP_KEY, BACKUP_STORE, STORAGE_KEYS } from './storage-keys';
 
@@ -17,6 +18,8 @@ export interface BackupEntry {
 }
 
 export interface BackupRecord {
+  /** Único por cópia; `replaceAll` o grava no banco principal. */
+  readonly id: string;
   readonly fromVersion: number;
   readonly targetVersion: number;
   /** Segundos desde 1970 UTC, do relógio de quem chama. */
@@ -28,10 +31,13 @@ export interface BackupRecord {
 
 export interface BackupOptions {
   readonly factory?: IDBFactory | undefined;
-  /** `false` = aba somente leitura: nada é apagado (RN-75). */
-  readonly canWrite?: (() => boolean) | undefined;
-  /** Espera máxima quando a remoção dá `blocked`. */
+  /** Espera máxima para abrir o banco de cópia e quando a remoção dá `blocked`. */
   readonly blockedTimeoutMs?: number | undefined;
+}
+
+export interface DiscardOptions extends BackupOptions {
+  /** `false` = aba somente leitura: nada é apagado (RN-75). Obrigatório, para ninguém apagar por omissão. */
+  readonly canWrite: () => boolean;
 }
 
 const BLOCKED_TIMEOUT_MS = 5000;
@@ -58,12 +64,20 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 /** Abre o banco de cópia; com `create: false`, devolve `null` se ele não existe (e não o deixa criado). */
-function openBackup(factory: IDBFactory, create: boolean): Promise<IDBDatabase | null> {
+function openBackup(factory: IDBFactory, create: boolean, timeoutMs = BLOCKED_TIMEOUT_MS): Promise<IDBDatabase | null> {
   return new Promise((resolve, reject) => {
     const request = create ? factory.open(STORAGE_KEYS.backupDbName, BACKUP_DB_VERSION) : factory.open(STORAGE_KEYS.backupDbName);
     let absent = false;
+    // um `open` atrás de uma remoção `blocked` não recebe evento nenhum: sem limite, travaria a fila do módulo
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      reject(new DOMException('tempo esgotado', 'TimeoutError'));
+    }, timeoutMs);
     request.onupgradeneeded = (event) => {
-      if (!create && event.oldVersion === 0) {
+      if (expired) {
+        request.transaction?.abort(); // quem pediu já desistiu: não cria nada
+      } else if (!create && event.oldVersion === 0) {
         absent = true;
         request.transaction?.abort();
       } else if (!request.result.objectStoreNames.contains(BACKUP_STORE)) {
@@ -72,11 +86,14 @@ function openBackup(factory: IDBFactory, create: boolean): Promise<IDBDatabase |
     };
     request.onsuccess = () => {
       const db = request.result;
+      clearTimeout(timer);
+      if (expired) return db.close();
       db.onversionchange = () => db.close();
       resolve(db);
     };
     request.onerror = (event) => {
       event.preventDefault();
+      clearTimeout(timer);
       if (absent) resolve(null);
       else reject(request.error);
     };
@@ -99,10 +116,18 @@ async function writeRecord(db: IDBDatabase, record: BackupRecord): Promise<void>
   await finished;
 }
 
+async function eraseRecord(db: IDBDatabase): Promise<void> {
+  const tx = db.transaction(BACKUP_STORE, 'readwrite');
+  const finished = done(tx);
+  tx.objectStore(BACKUP_STORE).delete(BACKUP_KEY);
+  await finished;
+}
+
 function isRecord(raw: unknown): raw is BackupRecord {
   if (typeof raw !== 'object' || raw === null) return false;
   const r = raw as Partial<Record<keyof BackupRecord, unknown>>;
   return (
+    typeof r.id === 'string' &&
     typeof r.fromVersion === 'number' &&
     typeof r.targetVersion === 'number' &&
     typeof r.takenAt === 'number' &&
@@ -139,13 +164,14 @@ export function createBackup(
     const factory = options.factory ?? globalThis.indexedDB;
     if (factory === undefined) return err({ code: 'DB_UNAVAILABLE' });
     const record: BackupRecord = {
+      id: crypto.randomUUID(),
       fromVersion: source.idb.version,
       targetVersion: info.targetVersion,
       takenAt: info.takenAt,
       status: 'ready',
       data: await dump(source.idb),
     };
-    const db = await openBackup(factory, true);
+    const db = await openBackup(factory, true, options.blockedTimeoutMs);
     if (db === null) return err({ code: 'DB_UNAVAILABLE' });
     try {
       await writeRecord(db, record);
@@ -159,8 +185,8 @@ export function createBackup(
   });
 }
 
-async function load(factory: IDBFactory): Promise<Result<BackupRecord | null, DataError>> {
-  const db = await openBackup(factory, false);
+async function load(factory: IDBFactory, timeoutMs: number | undefined): Promise<Result<BackupRecord | null, DataError>> {
+  const db = await openBackup(factory, false, timeoutMs);
   if (db === null) return ok(null);
   try {
     const raw = await readRecord(db);
@@ -175,7 +201,7 @@ async function load(factory: IDBFactory): Promise<Result<BackupRecord | null, Da
 export function readBackup(options: BackupOptions = {}): Promise<Result<BackupRecord | null, DataError>> {
   return serial(async () => {
     const factory = options.factory ?? globalThis.indexedDB;
-    return factory === undefined ? err({ code: 'DB_UNAVAILABLE' }) : load(factory);
+    return factory === undefined ? err({ code: 'DB_UNAVAILABLE' }) : load(factory, options.blockedTimeoutMs);
   });
 }
 
@@ -199,20 +225,27 @@ function remove(factory: IDBFactory, timeoutMs: number): Promise<Result<void, Da
 }
 
 async function discard(factory: IDBFactory, timeoutMs: number): Promise<Result<void, DataError>> {
-  const db = await openBackup(factory, false);
+  let db: IDBDatabase | null;
+  try {
+    db = await openBackup(factory, false, timeoutMs);
+  } catch {
+    return err(discardFailed('blocked'));
+  }
   if (db === null) return ok(undefined);
   try {
     const raw = await readRecord(db);
     if (isRecord(raw)) await writeRecord(db, { ...raw, status: 'discard' });
   } catch {
-    // sem a marca (ex.: sem espaço), a remoção é tentada assim mesmo
+    // Sem a marca (ex.: sem espaço), uma remoção que falhasse deixaria a cópia `ready` para sempre:
+    // apaga já o registro (não ocupa espaço) e segue para a remoção do banco.
+    await eraseRecord(db).catch(() => undefined);
   } finally {
     db.close();
   }
   const removed = await remove(factory, timeoutMs);
   if (!removed.ok) return removed;
   // verificação: reabrir tem de partir do zero (`oldVersion === 0`)
-  const left = await openBackup(factory, false);
+  const left = await openBackup(factory, false, timeoutMs);
   if (left === null) return ok(undefined);
   left.close();
   return err(discardFailed('not_verified'));
@@ -222,22 +255,31 @@ async function discard(factory: IDBFactory, timeoutMs: number): Promise<Result<v
  * Apaga a cópia (depois de migrar ou importar com sucesso e verificado, ou por "Descartar cópia").
  * `BACKUP_DISCARD_FAILED` não desfaz a operação: a cópia fica pendente de descarte. Sem cópia, devolve `ok`.
  */
-export function discardBackup(options: BackupOptions = {}): Promise<Result<void, DataError>> {
+export function discardBackup(options: DiscardOptions): Promise<Result<void, DataError>> {
   return serial(async () => {
-    if (options.canWrite?.() === false) return err({ code: 'READ_ONLY' });
+    if (!options.canWrite()) return err({ code: 'READ_ONLY' });
     const factory = options.factory ?? globalThis.indexedDB;
     if (factory === undefined) return err({ code: 'DB_UNAVAILABLE' });
     return discard(factory, options.blockedTimeoutMs ?? BLOCKED_TIMEOUT_MS);
   });
 }
 
-/** Na abertura: apaga só a cópia marcada para descarte. Cópia `ready` (operação que falhou) fica. */
-export function retryPendingDiscard(options: BackupOptions = {}): Promise<Result<void, DataError>> {
+/**
+ * Na abertura: apaga a cópia marcada para descarte ou a que uma substituição CONFIRMADA consumiu (`main`).
+ * Outra cópia `ready` (operação que não confirmou) fica; sem conseguir ler a prova, também fica.
+ */
+export function retryPendingDiscard(main: DataDb, options: DiscardOptions): Promise<Result<void, DataError>> {
   return serial(async () => {
     const factory = options.factory ?? globalThis.indexedDB;
-    if (factory === undefined || options.canWrite?.() === false) return ok(undefined);
-    const record = await load(factory);
+    if (factory === undefined || !options.canWrite()) return ok(undefined);
+    const record = await load(factory, options.blockedTimeoutMs);
     if (!record.ok) return record;
-    return record.value?.status === 'discard' ? discard(factory, options.blockedTimeoutMs ?? BLOCKED_TIMEOUT_MS) : ok(undefined);
+    if (record.value === null) return ok(undefined);
+    if (record.value.status !== 'discard') {
+      const replaced = await runTransaction(main, [], 'readonly', (tx) => tx.replacedBackup());
+      if (!replaced.ok) return replaced;
+      if (replaced.value !== record.value.id) return ok(undefined);
+    }
+    return discard(factory, options.blockedTimeoutMs ?? BLOCKED_TIMEOUT_MS);
   });
 }

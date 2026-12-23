@@ -60,7 +60,7 @@ async function putEach<S extends EntityStoreName>(tx: Tx, store: S, records: rea
   return ok(undefined);
 }
 
-async function writeState(tx: Tx, state: AppState): Promise<Result<void, DataError>> {
+async function writeState(tx: Tx, state: AppState, backupId: string | null): Promise<Result<void, DataError>> {
   for (const store of ENTITY_STORES) {
     const cleared = await tx.clear(store);
     if (!cleared.ok) return cleared;
@@ -93,6 +93,12 @@ async function writeState(tx: Tx, state: AppState): Promise<Result<void, DataErr
     if (!kept.ok) return kept;
   }
 
+  // SEC-34: a prova de "substituição confirmada" só existe se esta transação confirmar.
+  if (backupId !== null) {
+    const marked = await tx.putReplacedBackup(backupId);
+    if (!marked.ok) return marked;
+  }
+
   // Relê antes de confirmar: o que foi gravado tem de ser legível e nenhuma chave repetida pode ter sobrescrito outra.
   const written = await readState(tx);
   if (!written.ok) return err({ ...written.error, code: written.error.code === 'INCONSISTENT_RECORD' ? 'INVALID_RECORD' : written.error.code });
@@ -107,7 +113,9 @@ async function writeState(tx: Tx, state: AppState): Promise<Result<void, DataErr
 /**
  * Substitui o estado inteiro, tudo ou nada: qualquer falha aborta a transação e o banco fica como estava.
  * `kv/device` é preservado (só o aviso de limpeza de concluídas sai). Referências entre registros são do validador (T-055).
+ * `backupId` é o `id` de `createBackup`: se o app for encerrado antes de `discardBackup`, a abertura seguinte apaga
+ * essa cópia. `null` = sem cópia a consumir.
  */
-export function replaceAll(db: DataDb, state: AppState): Promise<Result<void, DataError>> {
-  return runTransaction(db, ENTITY_STORES, 'readwrite', (tx) => writeState(tx, state));
+export function replaceAll(db: DataDb, state: AppState, backupId: string | null): Promise<Result<void, DataError>> {
+  return runTransaction(db, ENTITY_STORES, 'readwrite', (tx) => writeState(tx, state, backupId));
 }

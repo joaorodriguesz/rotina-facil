@@ -50,6 +50,8 @@ export const KV_KEY = {
   usage: 'usage',
   meta: 'meta',
   device: 'device',
+  /** ID da cópia de segurança cuja substituição foi confirmada (SEC-34). */
+  replaced: 'replaced',
 } as const;
 
 /** Nome de cache do build: `rf-<idDoBuild>`. */

@@ -107,7 +107,7 @@ export async function appDb(): Promise<Result<DataDb, DataError>> {
   const result = await openDb(undefined, STORAGE_HOOKS);
   if (result.ok) {
     opened = result.value;
-    void retryPendingDiscard({ canWrite: STORAGE_HOOKS.canWrite }); // SEC-34: cópia que não saiu da outra vez
+    void retryPendingDiscard(result.value, { canWrite: STORAGE_HOOKS.canWrite }); // SEC-34: cópia que não saiu da outra vez
   }
   return result;
 }
