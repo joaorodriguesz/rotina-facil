@@ -16,8 +16,9 @@ async function openOffline(app: BrowserContext, server: { app: string; stop: () 
   await app.clock.setFixedTime('2026-12-01T12:00:00');
   const page = await app.newPage();
   const problems: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
-  page.on('pageerror', (e) => problems.push(e.message));
+  // no contexto, e não na página: a janela aberta depois também é vigiada (console, CSP e exceções)
+  app.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
+  app.on('weberror', (e) => problems.push(e.error().message));
   await openControlled(page, server.app);
   // por teclado em todo o teste: não depende da guarda de toque duplo
   await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
@@ -111,7 +112,6 @@ test('sem rede: exportar, apagar tudo, reabrir o app vazio e importar de volta',
 
   // janela nova, pelos dois endereços do app: abre e não sobrou o item
   const next = await app.newPage();
-  next.on('pageerror', (e) => problems.push(e.message));
   await page.close();
   for (const url of [server.app, `${server.app}index.html`]) {
     await next.goto(url);
