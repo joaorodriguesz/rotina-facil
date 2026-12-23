@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { localNow } from '../../app/day-view';
 import { homeDay, weekReminders, type HomeDay, type HomeItem, type Reminder } from '../../app/home-view';
+import { loadHomeTasks, type HomeTasks } from '../../app/tasks';
 import { focusWeek } from '../../app/week-build';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
@@ -100,12 +101,44 @@ function Reminders({ view }: { view: WeekView }) {
   );
 }
 
-function Today({ view, day, minute }: { view: WeekView; day: HomeDay; minute: number }) {
+function Tasks({ tasks }: { tasks: HomeTasks }) {
+  const { today, warning } = tasks;
+  if (today.length === 0 && !warning) return null;
+  return (
+    <section aria-labelledby="home-tasks">
+      <h2 id="home-tasks">{t('home.tasks')}</h2>
+      {warning && (
+        <p class="warn" role="status">
+          <Icon icon={faTriangleExclamation} />
+          <span>{t(warning.count === 1 ? 'home.cleanupOne' : 'home.cleanupMany', { count: warning.count, days: warning.days })}</span>
+        </p>
+      )}
+      <ul class="home-list">
+        {today.map((task) => (
+          <li key={task.id} class={task.done ? 'home-task done' : 'home-task'}>
+            <span class="task-name">{task.title}</span>
+            <span class="hint">
+              {[
+                ...(task.start === null ? [] : [t('day.blockTime', { start: clockLabel(task.start), end: clockLabel(task.start + task.minutes!) })]),
+                ...(task.done ? [t('home.taskDone')] : []),
+              ].join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <a class="btn" href="#/tarefas">
+        {t('home.openTasks')}
+      </a>
+    </section>
+  );
+}
+
+function Today({ view, day, minute, hasTasks }: { view: WeekView; day: HomeDay; minute: number; hasTasks: boolean }) {
   if (day.items.length === 0) {
     return (
       <div class="home-empty">
-        <p class="empty-message">{t('home.empty')}</p>
-        <p class="hint">{t('home.emptyHint')}</p>
+        <p class="empty-message">{t(hasTasks ? 'home.emptyFixed' : 'home.empty')}</p>
+        {!hasTasks && <p class="hint">{t('home.emptyHint')}</p>}
         <a class="btn primary" href="#/adicionar">
           <Icon icon={faPlus} />
           <span>{t('nav.add')}</span>
@@ -146,11 +179,17 @@ export function HomeScreen() {
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
   const latest = useRef(0);
   const now = useNow();
+  const [tasks, setTasks] = useState<HomeTasks>({ today: [], warning: null });
 
   const load = useCallback(() => {
     const ticket = ++latest.current;
     const done = (next: Load) => ticket === latest.current && setLoad(next);
     const fail = () => done({ view: null, failed: true });
+    // as tarefas não seguram nem derrubam o resto do Início
+    loadHomeTasks().then(
+      (result) => result.ok && ticket === latest.current && setTasks(result.value),
+      () => undefined,
+    );
     loadWeekView(localNow().date).then((result) => (result.ok ? done({ view: result.value, failed: false }) : fail()), fail);
   }, []);
   // relê quando o dia vira e quando o app volta à frente
@@ -186,7 +225,8 @@ export function HomeScreen() {
               month: t(`month.${today.month}` as MessageKey),
             })}
           </p>
-          <Today view={view} day={day} minute={now.minute} />
+          <Today view={view} day={day} minute={now.minute} hasTasks={tasks.today.length > 0} />
+          <Tasks tasks={tasks} />
           <Reminders view={view} />
           <div class="home-links">
             <a class="btn" href="#/dia">

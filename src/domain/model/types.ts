@@ -162,7 +162,14 @@ export interface Counters {
 /** Resposta do navegador ao pedido de armazenamento persistente (SEC-32, RN-76). */
 export type PersistResult = 'granted' | 'denied';
 
+/** Aviso de limpeza de concluídas já mostrado (RN-53): quando e até qual `doneAt` o lote vai. */
+export interface TaskCleanupNotice {
+  readonly at: Timestamp;
+  readonly doneUpTo: Timestamp;
+}
+
 /** `kv/device`: estado deste aparelho, fora da exportação (DATA_MODEL). */
 export interface DeviceState {
   readonly persist?: PersistResult;
+  readonly cleanup?: TaskCleanupNotice;
 }

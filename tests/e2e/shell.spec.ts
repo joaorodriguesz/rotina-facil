@@ -109,8 +109,9 @@ test('D-84: "Tarefas" é um item de "Mais", a rota continua e marca "Mais"; rót
 });
 
 test('teclado: foco visível nos cinco destinos, na ordem visual, e Enter navega', async ({ page }) => {
-  // tela sem links no conteúdo: no Início eles entram depois que os dados carregam e receberiam o primeiro Tab
+  // o conteúdo fica inerte: os controles dele receberiam o primeiro Tab
   await page.goto('/#/tarefas');
+  await page.getByRole('main').evaluate((el) => ((el as HTMLElement).inert = true));
   for (const { nav } of SCREENS) {
     await page.keyboard.press('Tab');
     const link = page.getByRole('navigation').getByRole('link', { name: nav });

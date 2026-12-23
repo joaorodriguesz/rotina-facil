@@ -3,7 +3,7 @@
 import { err, ok } from '../../domain/result';
 import { DEFAULT_SETTINGS, EXPORT_REMINDER_DAYS_MAX, EXPORT_REMINDER_DAYS_MIN, MIN_GAP_VALUES, NOTICE_TEXTS, REMINDERS_MAX, REMINDER_INTERVALS, USAGE_MAX } from '../../domain/model/settings';
 import type { DeviceState, PersistResult, ReminderInterval, ReminderSetting, Settings, Usage } from '../../domain/model/types';
-import { Issues, join, readBool, readDay, readEnum, readGridMinute, readId, readInt, readList, readObject } from './common';
+import { Issues, join, readBool, readDay, readEnum, readGridMinute, readId, readInt, readList, readObject, readStamp } from './common';
 import type { Decoded } from './entities';
 
 const SETTINGS_KEYS = ['weekStartDay', 'activeStart', 'activeEnd', 'minGap', 'exportReminderDays', 'noticeText', 'reminders'] as const;
@@ -95,10 +95,19 @@ const PERSIST_RESULTS: readonly PersistResult[] = ['granted', 'denied'];
 /** `kv/device` (T-044): `persist` é opcional; tarefas seguintes acrescentam as próprias chaves aqui. */
 export function decodeDevice(raw: unknown): Decoded<DeviceState> {
   const issues = new Issues();
-  const present = typeof raw === 'object' && raw !== null && Object.hasOwn(raw, 'persist');
-  const o = readObject(raw, present ? ['persist'] : [], '', issues);
+  const keys = typeof raw === 'object' && raw !== null ? ['persist', 'cleanup'].filter((k) => Object.hasOwn(raw, k)) : [];
+  const o = readObject(raw, keys, '', issues);
   if (o === null) return err(issues.list);
-  if (!present) return ok({});
-  const persist = readEnum(o.persist, 'persist', issues, PERSIST_RESULTS);
-  return persist === undefined ? err(issues.list) : ok({ persist });
+  const persist = keys.includes('persist') ? readEnum(o.persist, 'persist', issues, PERSIST_RESULTS) : undefined;
+  let cleanup: DeviceState['cleanup'];
+  if (keys.includes('cleanup')) {
+    const c = readObject(o.cleanup, ['at', 'doneUpTo'], 'cleanup', issues);
+    if (c !== null) {
+      const at = readStamp(c.at, 'cleanup.at', issues);
+      const doneUpTo = readStamp(c.doneUpTo, 'cleanup.doneUpTo', issues);
+      if (at !== undefined && doneUpTo !== undefined) cleanup = { at, doneUpTo };
+    }
+  }
+  if (issues.list.length > 0) return err(issues.list);
+  return ok({ ...(persist === undefined ? {} : { persist }), ...(cleanup === undefined ? {} : { cleanup }) });
 }

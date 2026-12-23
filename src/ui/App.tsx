@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { claimWriterRole } from '../app/storage-status';
+import { purgeDoneTasks } from '../app/tasks';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
 import { StorageNotice } from './components/StorageNotice';
@@ -16,7 +17,8 @@ import { MyUseScreen } from './screens/MyUseScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
-import { MoreScreen, TasksScreen } from './screens/skeletons';
+import { MoreScreen } from './screens/skeletons';
+import { TasksScreen } from './screens/TasksScreen';
 import { WeekScreen } from './screens/WeekScreen';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
@@ -47,6 +49,8 @@ export function App() {
   // RN-75: a primeira aba aberta é a escritora, mesmo parada numa tela que não lê o banco
   useEffect(() => void claimWriterRole(), []);
   useEffect(() => void needsTutorial().then(setTutorial), []);
+  // RN-53: só ao abrir o app, e só o que já foi avisado
+  useEffect(() => void purgeDoneTasks().catch(() => undefined), []);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
