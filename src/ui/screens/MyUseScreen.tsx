@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { loadStorageReport, type StorageReport } from '../../app/my-use';
 import { BackupCopy } from '../components/BackupCopy';
 import { Icon } from '../components/Icon';
+import { Repair } from '../components/Repair';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faCircleCheck, faCircleInfo, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
@@ -19,9 +20,6 @@ function usedLabel(bytes: number): string {
   if (megabytes < 0.1) return t('myUse.usedSmall');
   return t('myUse.usedValue', { value: megabytes.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) });
 }
-
-/** T-067: aqui entra "Reparar o app". Nada aparece até a função existir. */
-const RepairSection = () => null;
 
 export function MyUseScreen() {
   // `undefined` = carregando; `null` = erro
@@ -83,7 +81,7 @@ export function MyUseScreen() {
             )}
           </>
         )}
-        <RepairSection />
+        <Repair />
         <BackupCopy />
         <p class="hint">{t('myUse.local')}</p>
       </div>

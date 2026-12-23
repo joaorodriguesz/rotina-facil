@@ -12,7 +12,8 @@
 //   inline-style        prop JSX `style=`, `.style = `, `.cssText`, `setAttribute('style', ...)` (use classes ou `style.setProperty`)
 //   inline-handler      atributo JSX `onclick="..."` (string) e `setAttribute('on...', ...)`; handlers são funções (`onClick={fn}`)
 //   script-element      createElement('script')
-// Exceção única (ADR-0006): em `src/platform/file-io.ts`, `link.href = URL.createObjectURL(blob);` (download sem rede).
+// Exceção única (ADR-0006): em `src/platform/file-io.ts` e `src/pwa/recover.ts` (que não pode importar nada, T-067),
+// `link.href = URL.createObjectURL(blob);` (download sem rede).
 // Limites conhecidos (não cobertos): objetos `{ href: x }` repassados a createElement/h, acesso por nome dinâmico
 // (`el[nome] = x`; colchetes com nome literal são cobertos), Object.assign/spread de href/src, `<script>` e atributos inline do index.html, literais de regex com aspas. Esses casos dependem de
 // revisão e do E2E com a CSP (T-007).
@@ -37,8 +38,8 @@ const URL_NAMES = 'href|src|srcset|srcSet|action|formAction|formaction|poster|xl
 // Valor aceito: string simples sem interpolação e sem operador depois.
 const LITERAL_RE = /^\s*(?:'[^'\\\n]*'|"[^"\\\n]*")(?!\s*[+?.[(|&])/;
 
-// ADR-0006: só este valor, escrito assim, e só neste arquivo. Uma URL de `createObjectURL` é sempre `blob:`.
-const BLOB_URL_FILE = /(?:^|\/)src\/platform\/file-io\.ts$/;
+// ADR-0006: só este valor, escrito assim, e só nestes dois arquivos. Uma URL de `createObjectURL` é sempre `blob:`.
+const BLOB_URL_FILE = /(?:^|\/)src\/(?:platform\/file-io|pwa\/recover)\.ts$/;
 const BLOB_URL_RE = /^\s*URL\.createObjectURL\(blob\);/;
 
 function isLiteralAt(text, index) {

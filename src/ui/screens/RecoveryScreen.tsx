@@ -5,6 +5,7 @@ import type { RecoveryStartup, StartupCause } from '../../app/startup';
 import { BackupCopy } from '../components/BackupCopy';
 import { EraseConfirm } from '../components/EraseConfirm';
 import { Icon } from '../components/Icon';
+import { Repair } from '../components/Repair';
 import { Screen } from '../components/Screen';
 import { faCircleCheck, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
@@ -52,6 +53,7 @@ export function RecoveryScreen({ startup }: { startup: RecoveryStartup }) {
         <button type="button" class="btn primary" onClick={() => window.location.reload()}>
           {t('recovery.retry')}
         </button>
+        <Repair />
         <h2>{t('recovery.dataTitle')}</h2>
         <p>{t('recovery.dataWarning')}</p>
         <p>{t('recovery.dataNoImport')}</p>

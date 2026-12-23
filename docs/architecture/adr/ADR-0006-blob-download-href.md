@@ -20,3 +20,8 @@ O tipo do `blob` é `application/json` e o link tem `download`: o conteúdo é s
 
 ## Status
 Proposto (pede revisão de security-privacy junto com a T-058).
+
+## Adendo (T-067, 2026-12-23)
+A mesma linha, sem mudança, passa a valer também em `src/pwa/recover.ts`. Esse arquivo é a recuperação do app que não
+inicia e não pode importar nada (SEC-13), então não usa `file-io.ts`; o download do despejo bruto (SEC-35) repete o
+trecho. O dado continua sendo só uma URL `blob:` desta origem. Pede revisão de security-privacy junto com a T-067.

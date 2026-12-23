@@ -716,6 +716,27 @@ export const ptBR = {
   'recovery.download': 'Baixar meus dados',
   'recovery.downloaded': 'Arquivo {name} baixado.',
   'recovery.downloadFailed': 'Não consegui gerar o arquivo. Seus dados não foram alterados.',
+  // tela do app que não inicia (pwa/recover.ts)
+  'recovery.intact': 'Seus dados continuam como estavam.',
+  'recovery.slow': 'Se a internet estiver lenta, espere um pouco: o app pode abrir sozinho.',
+  'recovery.update': 'Tentar atualizar',
+  'recovery.updating': 'Procurando uma versão nova…',
+  'recovery.noUpdate': 'Ainda não há uma versão nova. Tente reparar o app ou volte mais tarde.',
+  'recovery.updateFailed': 'Não consegui atualizar. Confira a internet e tente de novo.',
+  'recovery.eraseBlocked': 'Não consegui apagar tudo. Feche as outras janelas e abas do app e toque em "Apagar tudo" de novo.',
+  'recovery.reload': 'Recarregar',
+  'repair.button': 'Reparar o app',
+  'repair.text':
+    'Se o app abre mas se comporta mal (telas antigas, não atualiza), tente reparar. Isso baixa o app de novo. Seus dados não são apagados.',
+  'repair.confirm': 'Reparar agora? O app vai reabrir.',
+  'repair.yes': 'Sim, reparar',
+  'repair.cancel': 'Cancelar',
+  'repair.running': 'Reparando…',
+  'repair.done': 'Pronto. O app vai reabrir.',
+  'repair.failed': 'Não foi possível reparar. Feche e abra o app de novo.',
+  'repair.offline': 'Reparar precisa de internet.',
+  'repair.otherWindow': 'Feche as outras janelas e abas do app e toque em Reparar de novo.',
+  'repair.unsaved': 'Há algo sem salvar, aqui ou em outra aba. Salve ou cancele e toque em Reparar.',
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
