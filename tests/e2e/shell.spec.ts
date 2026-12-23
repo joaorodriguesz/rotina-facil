@@ -95,14 +95,22 @@ test('D-84: "Tarefas" é um item de "Mais", a rota continua e marca "Mais"; rót
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
       // o rótulo cabe na própria coluna
-      expect(await link.locator('span').last().evaluate((el) => el.getBoundingClientRect().width <= el.parentElement!.clientWidth)).toBe(true);
+      expect(await link.locator('span').last().evaluate((el) => el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width)).toBe(true);
     }
     await page.screenshot({ path: `test-results/shots/menu-${width}.png` });
   }
+
+  // fonte mais larga que a desta máquina (no Linux do CI, "Adicionar" passava de 1/5 de 320 px)
+  for (const link of await nav.getByRole('link').all()) await link.evaluate((el) => (el.style.fontSize = '1rem'));
+  for (const link of await nav.getByRole('link').all()) {
+    expect(await link.locator('span').last().evaluate((el) => el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width)).toBe(true);
+  }
+  expect(await noHorizontalScroll(page)).toBe(true);
 });
 
 test('teclado: foco visível nos cinco destinos, na ordem visual, e Enter navega', async ({ page }) => {
-  await page.goto('/');
+  // tela sem links no conteúdo: no Início eles entram depois que os dados carregam e receberiam o primeiro Tab
+  await page.goto('/#/tarefas');
   for (const { nav } of SCREENS) {
     await page.keyboard.press('Tab');
     const link = page.getByRole('navigation').getByRole('link', { name: nav });

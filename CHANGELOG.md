@@ -7,7 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Alterado
-- D-84: barra inferior com cinco destinos (Início, Semana, Adicionar no centro, Dia, Mais). "Tarefas" passa a ser um item de "Mais"; a rota `#/tarefas` continua e marca "Mais". Sem dependência nova.
+- D-84: barra inferior com cinco destinos (Início, Semana, Adicionar no centro, Dia, Mais). "Tarefas" passa a ser um item de "Mais"; a rota `#/tarefas` continua e marca "Mais". Rótulo mais largo que um quinto da barra (fonte maior, 320 px) alarga a própria coluna em vez de vazar. Sem dependência nova.
 
 ### Adicionado
 - T-096 (D-81): mini tutorial de 4 passos curtos na primeira abertura (cadastrar, montar e ajustar a semana, acompanhar o dia, dados no aparelho e instalar pelo Chrome). "Pular" sempre visível, Voltar e Próximo, Esc fecha. Concluído ou pulado não abre mais (marca `rf-tutorial-seen` no aparelho); quem já tem itens cadastrados não é interrompido; dá para rever em "Mais". Sem rede, imagem ou dependência nova.
