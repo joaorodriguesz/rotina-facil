@@ -19,6 +19,9 @@ export type TextProblem = 'CONTROL_CHARS' | 'TEXT_NOT_NORMALIZED' | 'OUT_OF_RANG
 
 /** Primeiro problema do texto (comprimento em pontos de código `min..max`), ou `null` se estiver válido. */
 export function textProblem(text: string, min: number, max: number): TextProblem | null {
+  // SEC-08: antes de `normalize`, que custa tempo quadrático em sequências longas de marcas combinantes. Um ponto de código
+  // ocupa no máximo 2 unidades UTF-16, então nenhum texto válido é recusado aqui.
+  if (text.length > 2 * max) return 'OUT_OF_RANGE';
   if (hasForbiddenChars(text)) return 'CONTROL_CHARS';
   if (!isNormalizedText(text)) return 'TEXT_NOT_NORMALIZED';
   const n = codePointLength(text);

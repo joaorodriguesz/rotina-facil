@@ -135,7 +135,7 @@ describe('settings: valor inválido é rejeitado e nada muda (leitura defensiva)
     ['intervalo do lembrete 20', { ...DEFAULT_SETTINGS, reminders: [{ typeId: 1, enabled: true, intervalMin: 20 }] }, 'reminders[0].intervalMin'],
     ['enabled não booleano', { ...DEFAULT_SETTINGS, reminders: [{ typeId: 1, enabled: 'sim', intervalMin: 30 }] }, 'reminders[0].enabled'],
     ['dois lembretes do mesmo tipo', { ...DEFAULT_SETTINGS, reminders: [{ typeId: 1, enabled: true, intervalMin: 30 }, { typeId: 1, enabled: false, intervalMin: 15 }] }, 'reminders[1].typeId'],
-    ['chave desconhecida', { ...DEFAULT_SETTINGS, extra: 1 }, 'extra'],
+    ['chave desconhecida', { ...DEFAULT_SETTINGS, extra: 1 }, ''], // o nome da chave vem do dado (SEC-14)
     ['chave faltando', { activeStart: 360 }, 'weekStartDay'],
     ['objeto vazio', {}, 'weekStartDay'],
   ];

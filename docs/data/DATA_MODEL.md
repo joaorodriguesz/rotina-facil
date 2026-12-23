@@ -61,7 +61,7 @@ Lista de permissão completa: **chave com valor fora da faixa é erro**, não "a
 | `types[].windows` | 0..4 janelas, cada uma `start` < `end` na grade, em ordem crescente de `start`, **sem sobreposição** |
 | `fixed.days`, `fixedCopy.days` | 1..7 dias; `suppressed`: 0..420 pares `{fixedId,day}` sem repetição; `fixedCopy`: 0..60; `sessions`: 0..100 |
 | `tasks` | `start` múltiplo de 15, `minutes` 15..1440 múltiplo de 15; `position` >= 1 nas sem horário e nulo nas com horário |
-| Quantidade de tarefas | Ativas (`done=false`) <= 1000 (RN-73). Concluídas (`done=true`, até 90 dias): <= 5000 na **importação** (proposta); no uso normal não limitam a gravação (concluir nunca é bloqueado) |
+| Quantidade de tarefas | Ativas (`done=false`) <= 1000 (RN-73). Concluídas (`done=true`, até 90 dias): sem limite de quantidade, nem no uso nem na importação (T-055, M4 da T-054: um teto na importação recusaria arquivo que o próprio app exporta); quem limita é o tamanho do arquivo (25 MB) |
 
 ## Regras de integridade
 O IndexedDB não tem chave estrangeira nem `CHECK`; **o app impõe tudo** na camada `domain` (validação) e `persistence` (transação). O mesmo código de campo valida gravação, leitura (decodificador) e importação.
@@ -112,7 +112,7 @@ RN-73 manda "oferecer exportar ou remover" ao atingir 156 semanas. Caso de uso e
 | Título de tarefa, de item | 1..80 | RN-50, RN-77 |
 | Título de fixo e de atividade | 1..80 | **proposta, D-48 pendente** |
 | Nome de tipo | 1..30 | **proposta, D-48 pendente** |
-| Tarefas concluídas aceitas na importação | 5000 | proposta |
+| Tarefas concluídas aceitas na importação | sem limite de quantidade (só o tamanho do arquivo) | T-055 |
 | Tamanho do arquivo de importação | 25 MB (hipótese; fixar em 3x o `export-max.json` medido) | ARCHITECTURE seção 9 |
 
 ## Exemplos de registro
