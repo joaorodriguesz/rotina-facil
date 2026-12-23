@@ -8,7 +8,7 @@ import type { DataError } from '../domain/model/data-error';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { createBackup, discardBackup, readBackup, retryPendingDiscard } from './backup';
-import { openDb, runTransaction } from './db';
+import { mapIdbError, openDb, runTransaction } from './db';
 import type { DataDb, DbHooks } from './db';
 import { readAll } from './exchange';
 import { DB_VERSION, KV_KEY, STORAGE_KEYS, STORE } from './storage-keys';
@@ -26,6 +26,8 @@ export interface MigrationOptions {
   readonly takenAt: number;
   readonly factory?: IDBFactory | undefined;
   readonly hooks?: DbHooks | undefined;
+  /** O banco existe em versão menor: daqui em diante uma falha é falha de migração. */
+  readonly onMigrating?: (() => void) | undefined;
   /** Outra janela segura o banco: é espera, não falha. */
   readonly onBlocked?: (() => void) | undefined;
   readonly blockedTimeoutMs?: number | undefined;
@@ -46,7 +48,7 @@ export interface OpenedDb {
 const failed = (reason: string): DataError => ({ code: 'MIGRATION_FAILED', details: { reason } });
 
 /** Abre sem número de versão. `null` = o banco não existe (e continua sem existir). */
-function openCurrent(factory: IDBFactory): Promise<Result<IDBDatabase | null, DataError>> {
+export function openCurrent(factory: IDBFactory): Promise<Result<IDBDatabase | null, DataError>> {
   return new Promise((resolve) => {
     let absent = false;
     const unavailable = err<DataError>({ code: 'DB_UNAVAILABLE' });
@@ -68,19 +70,24 @@ function openCurrent(factory: IDBFactory): Promise<Result<IDBDatabase | null, Da
     };
     request.onerror = (event) => {
       event.preventDefault();
-      resolve(absent ? ok(null) : unavailable);
+      resolve(absent ? ok(null) : err(mapIdbError(request.error)));
     };
   });
 }
 
-/** Há cópia de uma migração confirmada e ainda não verificada (o app morreu, ou a verificação falhou)? */
-async function hasUnverifiedCopy(db: DataDb, options: MigrationOptions): Promise<boolean> {
+/**
+ * Há cópia de uma migração confirmada e ainda não verificada (o app morreu, ou a verificação falhou)?
+ * `unknown` = não deu para ler a cópia ou a marca: quem chama não pode apagar nem sobrescrever a cópia.
+ */
+async function copyState(db: DataDb, options: MigrationOptions): Promise<'unverified' | 'none' | 'unknown'> {
   const copy = await readBackup(options);
-  if (!copy.ok || copy.value === null) return false;
+  if (!copy.ok) return 'unknown';
+  if (copy.value === null) return 'none';
   const { id, status, fromVersion, targetVersion } = copy.value;
-  if (status !== 'ready' || fromVersion >= targetVersion) return false;
+  if (status !== 'ready' || fromVersion >= targetVersion) return 'none';
   const replaced = await runTransaction(db, [], 'readonly', (tx) => tx.replacedBackup());
-  return replaced.ok && replaced.value === id;
+  if (!replaced.ok) return 'unknown';
+  return replaced.value === id ? 'unverified' : 'none';
 }
 
 async function verified(db: DataDb, options: MigrationOptions): Promise<boolean> {
@@ -101,12 +108,16 @@ async function migrate(
   const steps: MigrationStep[] = [];
   let copy: Awaited<ReturnType<typeof createBackup>>;
   try {
+    options.onMigrating?.();
     if (!options.canWrite()) return err({ code: 'READ_ONLY' });
     for (let version = from; version < target; version += 1) {
       const step = (options.migrations ?? MIGRATIONS).get(version);
       if (step === undefined) return err(failed('missing_step'));
       steps.push(step);
     }
+    // copiar por cima da cópia de uma migração não verificada apagaria o único original
+    const previous = await copyState({ idb: current, close: () => current.close() }, options);
+    if (previous !== 'none') return err(failed(previous === 'unverified' ? 'unverified_copy' : 'copy_unreadable'));
     copy = await createBackup({ idb: current }, { takenAt: options.takenAt, targetVersion: target }, options);
   } finally {
     current.close();
@@ -152,6 +163,7 @@ export async function openMigrated(options: MigrationOptions): Promise<Result<Op
 
   const opened = await openDb(factory, options.hooks, {
     version: target,
+    onBlocked: options.onBlocked,
     // banco novo: nasce na v1 e passa pelas mesmas etapas
     upgrade: (db, tx, oldVersion) => {
       if (oldVersion !== 0) return tx.abort(); // banco em versão antiga só sobe por `migrate`, com cópia
@@ -166,13 +178,15 @@ export async function openMigrated(options: MigrationOptions): Promise<Result<Op
   const db = opened.value;
 
   // Não existe migração que termine na v1: nela não há cópia de migração a verificar.
-  if (target > 1 && options.canWrite() && (await hasUnverifiedCopy(db, options))) {
+  const state = target > 1 && options.canWrite() ? await copyState(db, options) : 'none';
+  if (state === 'unverified') {
     if (!(await verified(db, options))) {
       db.close();
       return err(failed('not_verified'));
     }
     await discardBackup(options); // falha deixa a cópia pendente de descarte
-  } else {
+  } else if (state === 'none') {
+    // `unknown`: nesta abertura a cópia não é tocada
     void retryPendingDiscard(db, options); // SEC-34: cópia que não saiu da outra vez
   }
   return ok({ db });

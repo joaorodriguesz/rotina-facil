@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { getStartup, subscribeStartup } from '../app/startup';
 import { claimWriterRole } from '../app/storage-status';
 import { purgeDoneTasks } from '../app/tasks';
 import { needsTutorial } from '../app/tutorial';
@@ -17,6 +18,7 @@ import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemForm
 import { ItemsScreen } from './screens/ItemsScreen';
 import { MyUseScreen } from './screens/MyUseScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
+import { RecoveryScreen } from './screens/RecoveryScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
 import { MoreScreen } from './screens/skeletons';
@@ -58,9 +60,23 @@ export function App() {
   useEffect(() => void needsTutorial().then(setTutorial), []);
   // RN-53: só ao abrir o app, e só o que já foi avisado
   useEffect(() => void purgeDoneTasks().catch(() => undefined), []);
+  const [startup, setStartup] = useState(getStartup);
+  useEffect(() => {
+    const unsubscribe = subscribeStartup(setStartup);
+    setStartup(getStartup());
+    return unsubscribe;
+  }, []);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
+  // os dados não abriram: só as saídas, sem as telas que dependem deles
+  if (startup.kind !== 'ok') {
+    return (
+      <div class="app">
+        <RecoveryScreen startup={startup} />
+      </div>
+    );
+  }
   return (
     <div class="app">
       <StorageNotice onExport={route === 'exportar' ? undefined : openExport} />

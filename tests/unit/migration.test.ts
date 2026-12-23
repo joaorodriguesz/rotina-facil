@@ -3,11 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { IDBDatabase as FakeDatabase, IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { startupFailure } from '../../src/app/startup';
 import { err, ok } from '../../src/domain/result';
 import { createBackup, readBackup } from '../../src/persistence/backup';
 import { openDb } from '../../src/persistence/db';
 import { replaceAll } from '../../src/persistence/exchange';
 import { MIGRATIONS, openMigrated, type MigrationOptions, type MigrationStep } from '../../src/persistence/migration';
+import { readRawData } from '../../src/persistence/raw-dump';
 import { DB_VERSION, KV_KEY, STORAGE_KEYS, STORE } from '../../src/persistence/storage-keys';
 import { SYNTHETIC_MIGRATIONS, SYNTHETIC_TARGET } from '../fixtures/synthetic-migration';
 import { v1State } from './export-fixtures';
@@ -231,5 +233,64 @@ describe('migração v1 -> v2 sintética', () => {
     const onBlocked = vi.fn(() => setTimeout(() => other.close(), 0));
     expect(await migrateOk(v2({ onBlocked }))).toEqual({ migratedFrom: 1, backupDiscarded: true });
     expect(onBlocked).toHaveBeenCalledOnce();
+  });
+});
+
+describe('achados da revisão da T-059', () => {
+  beforeEach(seedV1);
+
+  const unverified = () => Promise.resolve(err({ code: 'INCONSISTENT_RECORD' as const }));
+
+  it('M1: uma versão nova não sobrescreve a cópia de uma migração não verificada', async () => {
+    expect(await openMigrated(v2({ verify: unverified }))).toEqual(failure('not_verified'));
+    const before = await readBackup({ factory });
+    const v3 = v2({ target: 3, migrations: new Map([...SYNTHETIC_MIGRATIONS, [2, () => undefined]]) });
+    expect(await openMigrated(v3)).toEqual(failure('unverified_copy'));
+    expect(await version()).toBe(2);
+    expect(await readBackup({ factory })).toEqual(before);
+  });
+
+  it('M2: se a cópia não pode ser lida, ela não é apagada sem verificação', async () => {
+    expect(await openMigrated(v2({ verify: unverified }))).toEqual(failure('not_verified'));
+    const original = IDBObjectStore.prototype.get;
+    let failures = 1;
+    vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (this.name === 'backup' && failures-- > 0) throw new DOMException('passageira', 'UnknownError');
+      return original.apply(this, args);
+    });
+    const verify = vi.fn(verifyV2);
+    expect(await migrateOk(v2({ verify }))).toEqual({});
+    await readBackup({ factory }); // espera a fila do módulo
+    expect(verify).not.toHaveBeenCalled();
+    expect(await names()).toEqual(BOTH);
+  });
+
+  it('M3: erro ao abrir mantém o diagnóstico (falta de espaço)', async () => {
+    vi.spyOn(factory, 'open').mockImplementationOnce(() => {
+      const request = { error: new DOMException('cheio', 'QuotaExceededError') } as unknown as IDBOpenDBRequest;
+      queueMicrotask(() => request.onerror?.({ preventDefault: () => undefined } as Event));
+      return request;
+    });
+    expect(await openMigrated(v2())).toEqual(err({ code: 'STORAGE_FULL' }));
+  });
+
+  it('despejo bruto: dados como estão no disco e a cópia; não cria banco', async () => {
+    await openMigrated(v2({ verify: unverified }));
+    const raw = await readRawData({ factory });
+    expect(raw.ok && raw.value.database?.version).toBe(2);
+    expect(raw.ok && raw.value.database?.data['tasks']?.map((e) => e.value)).toEqual(fixture.data.tasks);
+    expect(raw.ok && raw.value.backup).toMatchObject({ fromVersion: 1 });
+    factory = new IDBFactory();
+    expect(await readRawData({ factory })).toEqual(ok({ database: null, backup: null }));
+    expect(await names()).toEqual([]);
+  });
+
+  it('o que impede o app de abrir vira uma causa; o resto fica com cada tela', () => {
+    expect(startupFailure({ code: 'NEWER_SCHEMA' }, false)).toEqual({ kind: 'failed', cause: 'newer' });
+    expect(startupFailure({ code: 'MIGRATION_FAILED', details: { reason: 'upgrade' } }, true)).toEqual({ kind: 'failed', cause: 'migration' });
+    expect(startupFailure({ code: 'MIGRATION_FAILED', details: { reason: 'not_verified' } }, false)).toEqual({ kind: 'failed', cause: 'not-verified' });
+    expect(startupFailure({ code: 'READ_ONLY' }, true)).toEqual({ kind: 'failed', cause: 'other-window' });
+    expect(startupFailure({ code: 'STORAGE_FULL' }, true)).toEqual({ kind: 'failed', cause: 'migration' });
+    expect(startupFailure({ code: 'DB_UNAVAILABLE' }, false)).toEqual({ kind: 'ok' });
   });
 });

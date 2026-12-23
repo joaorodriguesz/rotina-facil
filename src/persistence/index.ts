@@ -8,3 +8,4 @@ export * from './repositories';
 export * from './exchange';
 export * from './backup';
 export * from './migration';
+export * from './raw-dump';

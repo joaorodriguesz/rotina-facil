@@ -48,8 +48,8 @@ Os três não afetam o app publicado. M1 e M2 só valem quando houver uma etapa 
 
 | Achado | Severidade | Situação | Quando |
 |---|---|---|---|
-| M1 | Menor | Aberto | Antes da primeira etapa real de migração |
-| M2 | Menor | Aberto | Antes da primeira etapa real de migração |
-| M3 | Menor | Aberto | Quando houver conveniência |
+| M1 | Menor | Corrigido na T-060: a migração recusa (`unverified_copy` ou `copy_unreadable`) em vez de sobrescrever a cópia | Antes da primeira etapa real de migração |
+| M2 | Menor | Corrigido na T-060: falha de leitura vira "não sei" e a cópia não é tocada nessa abertura | Antes da primeira etapa real de migração |
+| M3 | Menor | Corrigido na T-060: `openCurrent` usa `mapIdbError` | Quando houver conveniência |
 
 Veredito: aprovado
