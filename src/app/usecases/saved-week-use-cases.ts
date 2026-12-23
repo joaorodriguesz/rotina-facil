@@ -173,12 +173,21 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
  */
 export function refreshWeek(week: Week, fixed: readonly FixedCopy[], suppressed: readonly Suppression[], now: number): Week {
   const kept = suppressed.filter((s) => fixed.some((f) => f.id === s.fixedId && f.days.includes(s.day)));
-  const blocks = blocksOf(fixed, kept);
+  // fixo suprimido que depois virou noturno: a madrugada da mesma noite (dentro desta semana) sai junto (RN-66)
+  const nights = kept.flatMap((s) => {
+    const first = fixed.find((f) => f.id === s.fixedId)!;
+    const second = first.end === 1440 && first.pairId !== null ? fixed.find((f) => f.pairId === first.pairId && f.id !== first.id) : undefined;
+    const day = ((s.day + 1) % 7) as Suppression['day'];
+    if (second === undefined || day === week.weekStartDay || !second.days.includes(day)) return [];
+    return kept.some((k) => k.fixedId === second.id && k.day === day) ? [] : [{ fixedId: second.id, day }];
+  });
+  const gone = [...kept, ...nights];
+  const blocks = blocksOf(fixed, gone);
   const sessions = week.sessions.map((s) => {
     const covered = blocks.some((f) => f.days.includes(s.day) && s.start < f.end && f.start < s.start + s.minutes);
     return covered === s.needsReadjust ? s : { ...s, needsReadjust: covered };
   });
-  const next: Week = { ...week, fixedCopy: fixed, suppressed: kept, sessions };
+  const next: Week = { ...week, fixedCopy: fixed, suppressed: gone, sessions };
   return content(next) === content(week) ? week : { ...next, updatedAt: Math.max(now, week.updatedAt) };
 }
 

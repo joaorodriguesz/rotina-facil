@@ -1,13 +1,15 @@
 // Itens cadastrados (T-035; RF-06, RF-16 "todas", RN-05, RN-61, RN-73). Editar e remover, com confirmação.
 // Nomes são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { loadItems, removeItem, setEditTarget, takeNotice, type Items } from '../../app/items';
+import { loadItems, removeItem, removeProblem, setEditTarget, takeNotice, type Items } from '../../app/items';
 import { appDb, overlapWarnings, type Draft } from '../../app/review';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faCircleCheck, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { daysInWords } from './format';
 import { summary, TYPE_ICONS } from './ItemFields';
+import { REMOVE_PROBLEMS } from './remove-problems';
 
 const FIXED_MAX = 60;
 const ACTIVITIES_MAX = 40;
@@ -61,7 +63,10 @@ function ItemCard({ draft, items, conflict, confirming, busy, onAsk, onRemove }:
       )}
       {confirming ? (
         <div class="confirm" role="alertdialog" aria-label={t('items.removeItem', { name })} onKeyDown={(e) => e.key === 'Escape' && onAsk(false)}>
-          <p>{t(draft.kind === 'fixed' ? 'items.confirmFixed' : 'items.confirmActivity', { name })}</p>
+          <p>{t(draft.kind === 'fixed' ? 'items.confirmFixed' : 'items.confirmActivity', {
+            name,
+            days: draft.kind === 'fixed' ? daysInWords(draft.days) : '',
+          })}</p>
           <div class="actions">
             <button type="button" class="btn" ref={cancel} disabled={busy} onClick={() => onAsk(false)}>
               {t('items.cancel')}
@@ -113,7 +118,11 @@ export function ItemsScreen() {
       if (removed.ok) {
         await load();
         setDone('items.removed');
-      } else setFailure('items.removeFailed');
+      } else {
+        const problem = removeProblem(removed.error);
+        if (problem === 'gone') await load();
+        setFailure(REMOVE_PROBLEMS[problem]);
+      }
     } catch {
       setFailure('items.removeFailed');
     }
