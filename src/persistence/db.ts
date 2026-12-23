@@ -6,7 +6,7 @@
 //   é apagado nem "consertado" em silêncio). Toda gravação passa pelo mesmo decodificador.
 // - Relógio: a persistência não lê hora; o carimbo vem pronto do caso de uso (`platform/clock.ts`).
 // Dentro de `runTransaction`, só aguarde métodos de `Tx`: aguardar outra coisa (timer, fetch) deixa a transação
-// confirmar sozinha e quebra a atomicidade. Migração do esquema (T-059) não está aqui; a cópia está em `backup.ts`.
+// confirmar sozinha e quebra a atomicidade. A migração do esquema está em `migration.ts`; a cópia, em `backup.ts`.
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { isStoredDate, MAX_ID } from '../domain/model/stored-ranges';
@@ -105,8 +105,24 @@ function createSchema(db: IDBDatabase, tx: IDBTransaction): void {
   tx.objectStore(STORE.kv).put({ counters: { ...EMPTY_COUNTERS } }, KV_KEY.meta);
 }
 
-/** Abre (e cria, se não existir) o banco principal na versão do esquema. Versão maior no disco = `NEWER_SCHEMA`. */
-export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB, hooks?: DbHooks): Promise<Result<DataDb, DataError>> {
+/** Só a migração (`migration.ts`) usa: outra versão e o que fazer dentro da transação de upgrade. */
+export interface UpgradePlan {
+  readonly version?: number | undefined;
+  /** Síncrona (pode encadear pedidos IDB); roda depois de criar o esquema v1, se o banco for novo. Lançar = aborta. */
+  readonly upgrade?: ((db: IDBDatabase, tx: IDBTransaction, oldVersion: number) => void) | undefined;
+  /** Outra conexão segura o banco: não é falha, o pedido continua esperando. */
+  readonly onBlocked?: (() => void) | undefined;
+}
+
+/**
+ * Abre (e cria, se não existir) o banco principal na versão do esquema. Versão maior no disco = `NEWER_SCHEMA`.
+ * Banco existente em versão menor sem `plan.upgrade` não é alterado (a versão nunca sobe sem etapa de migração).
+ */
+export function openDb(
+  factory: IDBFactory | undefined = globalThis.indexedDB,
+  hooks?: DbHooks,
+  plan: UpgradePlan = {},
+): Promise<Result<DataDb, DataError>> {
   return new Promise((resolve) => {
     if (factory === undefined) {
       resolve(err({ code: 'DB_UNAVAILABLE' }));
@@ -114,14 +130,26 @@ export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB, h
     }
     let request: IDBOpenDBRequest;
     try {
-      request = factory.open(STORAGE_KEYS.dbName, DB_VERSION);
+      request = factory.open(STORAGE_KEYS.dbName, plan.version ?? DB_VERSION);
     } catch (e) {
       resolve(err(errorName(e) === 'VersionError' ? { code: 'NEWER_SCHEMA' } : { code: 'DB_UNAVAILABLE' }));
       return;
     }
-    request.onupgradeneeded = () => {
+    request.onblocked = () => plan.onBlocked?.();
+    request.onupgradeneeded = (event) => {
       const tx = request.transaction;
-      if (tx !== null && request.result.objectStoreNames.length === 0) createSchema(request.result, tx);
+      if (tx === null) return;
+      try {
+        if (event.oldVersion === 0) createSchema(request.result, tx);
+        else if (plan.upgrade === undefined) return tx.abort();
+        plan.upgrade?.(request.result, tx, event.oldVersion);
+      } catch {
+        try {
+          tx.abort(); // nada muda: o banco fica na versão anterior
+        } catch {
+          // a própria etapa já abortou
+        }
+      }
     };
     request.onsuccess = () => {
       const idb = request.result;

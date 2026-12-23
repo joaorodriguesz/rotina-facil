@@ -139,8 +139,9 @@ function isRecord(raw: unknown): raw is BackupRecord {
 }
 
 /** Conteúdo cru de todos os stores numa única transação de leitura (a cópia é de um instante só). */
-async function dump(db: IDBDatabase): Promise<Record<string, BackupEntry[]>> {
+export async function dump(db: IDBDatabase): Promise<Record<string, BackupEntry[]>> {
   const names = [...db.objectStoreNames];
+  if (names.length === 0) return {};
   const tx = db.transaction(names, 'readonly');
   const finished = done(tx);
   const requests = names.map((name) => ({ name, keys: tx.objectStore(name).getAllKeys(), values: tx.objectStore(name).getAll() }));
@@ -202,6 +203,21 @@ export function readBackup(options: BackupOptions = {}): Promise<Result<BackupRe
   return serial(async () => {
     const factory = options.factory ?? globalThis.indexedDB;
     return factory === undefined ? err({ code: 'DB_UNAVAILABLE' }) : load(factory, options.blockedTimeoutMs);
+  });
+}
+
+/** O registro como está no disco, sem validar (despejo bruto da recuperação); `undefined` = não há cópia. */
+export function readRawBackup(options: BackupOptions = {}): Promise<Result<unknown, DataError>> {
+  return serial(async () => {
+    const factory = options.factory ?? globalThis.indexedDB;
+    if (factory === undefined) return err({ code: 'DB_UNAVAILABLE' });
+    const db = await openBackup(factory, false, options.blockedTimeoutMs);
+    if (db === null) return ok(undefined);
+    try {
+      return ok(await readRecord(db));
+    } finally {
+      db.close();
+    }
   });
 }
 

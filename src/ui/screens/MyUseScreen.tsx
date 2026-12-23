@@ -1,6 +1,7 @@
 // Tela 18, "Meu uso", base (T-045; RF-18, RN-76, R-19, SEC-30). Sem estatísticas (T-049). Nada é enviado.
 import { useEffect, useState } from 'preact/hooks';
 import { loadStorageReport, type StorageReport } from '../../app/my-use';
+import { BackupCopy } from '../components/BackupCopy';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faCircleCheck, faCircleInfo, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
@@ -21,8 +22,6 @@ function usedLabel(bytes: number): string {
 
 /** T-067: aqui entra "Reparar o app". Nada aparece até a função existir. */
 const RepairSection = () => null;
-/** T-060: aqui entra "Descartar cópia", só quando houver cópia de segurança. */
-const BackupSection = () => null;
 
 export function MyUseScreen() {
   // `undefined` = carregando; `null` = erro
@@ -85,7 +84,7 @@ export function MyUseScreen() {
           </>
         )}
         <RepairSection />
-        <BackupSection />
+        <BackupCopy />
         <p class="hint">{t('myUse.local')}</p>
       </div>
     </Screen>

@@ -14,13 +14,15 @@ import { createRulesInterpreter } from '../interpreter';
 import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
-import { retryPendingDiscard } from '../persistence/backup';
-import { openDb, type DataDb } from '../persistence/db';
+import { type DataDb } from '../persistence/db';
+import { openMigrated } from '../persistence/migration';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
+import { erasePending } from './erase';
+import { fatalStartupError, setStartup, startupFailure, getStartup } from './startup';
 import { claimWriterRole, STORAGE_HOOKS } from './storage-status';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
@@ -99,17 +101,40 @@ export interface Review {
 }
 
 let opened: DataDb | null = null;
+let opening: Promise<Result<DataDb, DataError>> | null = null;
 
 /** Conexão do app, aberta na primeira vez que alguém precisa dela. Falha não fica guardada. */
 export async function appDb(): Promise<Result<DataDb, DataError>> {
+  // "apagar tudo" pendente ou em curso: o banco não é reaberto nem recriado (SEC-28)
+  const { kind } = getStartup();
+  if (kind === 'erase' || kind === 'elsewhere' || erasePending()) return err({ code: 'DB_UNAVAILABLE' });
   if (opened) return ok(opened);
+  // falha de migração ou banco mais novo: só uma recarga ("Tentar de novo") repete a abertura
+  const fatal = fatalStartupError();
+  if (fatal) return err(fatal);
+  // uma abertura por vez: duas migrações ao mesmo tempo disputariam a cópia de segurança
+  opening ??= openAppDb().finally(() => (opening = null));
+  return opening;
+}
+
+async function openAppDb(): Promise<Result<DataDb, DataError>> {
   await claimWriterRole(); // RN-75: a resposta vem antes da primeira gravação
-  const result = await openDb(undefined, STORAGE_HOOKS);
-  if (result.ok) {
-    opened = result.value;
-    void retryPendingDiscard(result.value, { canWrite: STORAGE_HOOKS.canWrite }); // SEC-34: cópia que não saiu da outra vez
+  // Migra se preciso (cópia antes) e repete o descarte de cópia pendente (SEC-34).
+  let migrating = false;
+  const result = await openMigrated({
+    canWrite: STORAGE_HOOKS.canWrite,
+    takenAt: systemClock.nowSeconds(),
+    hooks: STORAGE_HOOKS,
+    onMigrating: () => (migrating = true),
+    onBlocked: () => setStartup({ kind: 'blocked' }),
+  });
+  if (!result.ok) {
+    setStartup(startupFailure(result.error, migrating), result.error);
+    return result;
   }
-  return result;
+  setStartup({ kind: 'ok' });
+  opened = result.value.db;
+  return ok(opened);
 }
 
 /** Só lê. Sem tipos gravados, usa a prévia dos iniciais (nada é gravado antes de "Confirmar"). */

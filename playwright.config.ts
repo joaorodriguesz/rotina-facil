@@ -20,7 +20,7 @@ export default defineConfig({
     // T-096: o tutorial conta como já visto; tutorial.spec.ts parte do aparelho vazio.
     storageState: {
       cookies: [],
-      origins: ['http://127.0.0.1:4173', 'http://127.0.0.1:4174'].map((origin) => ({
+      origins: ['http://127.0.0.1:4173', 'http://127.0.0.1:4174', 'http://127.0.0.1:4175'].map((origin) => ({
         origin,
         localStorage: [{ name: 'rf-tutorial-seen', value: '1' }],
       })),
@@ -34,6 +34,7 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' }, testIgnore: 'install.spec.ts' },
   ],
   // 4173: o app (vite preview). 4174: cópia do dist e páginas que o embutem em iframe (SEC-05).
+  // 4175: harness de T-060 (app recompilado com esquema v2 fictício) e o dist em /v1/.
   webServer: [
     {
       command: 'npm run preview',
@@ -46,6 +47,12 @@ export default defineConfig({
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: false,
       timeout: 60_000,
+    },
+    {
+      command: 'node tests/e2e/harness/server.mjs',
+      url: 'http://127.0.0.1:4175/blank.html',
+      reuseExistingServer: false,
+      timeout: 120_000,
     },
   ],
 });

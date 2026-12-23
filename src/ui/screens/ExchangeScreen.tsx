@@ -1,6 +1,6 @@
 // Tela 16, "Exportar e importar" (T-058; RF-19, RN-62, RN-70, SEC-34, SEC-35). Nenhum canal de saída age sem toque.
-// "Apagar todos os meus dados" (tela 24) entra aqui na T-061.
-import { useEffect, useRef, useState } from 'preact/hooks';
+// "Apagar todos os meus dados" leva à tela 24 (T-061).
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   canShareFile,
   confirmImport,
@@ -166,7 +166,8 @@ function ImportSection() {
   const latest = useRef(0);
   useTapGuard(state.step);
 
-  useEffect(() => {
+  // no mesmo commit da prévia: com useEffect o foco chegava depois e tirava quem já estava em "Substituir tudo"
+  useLayoutEffect(() => {
     if (state.step === 'preview') cancel.current?.focus();
   }, [state.step]);
   // sair da tela descarta a leitura em andamento
@@ -283,6 +284,9 @@ export function ExchangeScreen() {
         </a>
         <ExportSection />
         <ImportSection />
+        <a class="btn danger" href="#/apagar">
+          {t('erase.title')}
+        </a>
       </div>
     </Screen>
   );
