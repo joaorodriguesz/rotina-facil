@@ -42,7 +42,7 @@ Veredito: aprovado
 
 | Item | Decisão | Evidência |
 |---|---|---|
-| G1 | Corrigido: o passo guarda como `after` o registro devolvido pela gravação | Teste "criar e desfazer sem mudança no meio remove a tarefa" (`tests/unit/tasks.test.ts`): falhou antes (`NO_CHANGE`) e passa depois |
+| G1 | Resolvido: o passo guarda como `after` o registro devolvido pela gravação | Teste "criar e desfazer sem mudança no meio remove a tarefa" (`tests/unit/tasks.test.ts`): falhou antes (`NO_CHANGE`) e passa depois |
 | M1 | Corrigido: a leitura não grava; o aviso é gravado (`markCleanupShown`) quando o Início o desenha, com a página visível | Teste "aviso lido mas não desenhado não conta prazo" e E2E "concluídas com 90 dias" |
 | M2 | Corrigido: o formulário de hoje não remonta na virada do dia | E2E "virada do dia com a tela aberta" |
 | M3 | Corrigido: com "hoje" na tela, a data é resolvida ao salvar | E2E "virada do dia com a tela aberta" |
