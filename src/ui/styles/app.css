@@ -1438,3 +1438,34 @@ html:has(.day-notice .notice.on) {
   padding: 0 8px;
   white-space: nowrap;
 }
+
+/* Tutorial da primeira abertura (T-096). "Voltar" some sem sair do lugar, para "Próximo" não se mover. */
+.tutorial-head,
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet .tutorial-head .btn {
+  width: auto;
+  margin: 0;
+}
+
+.tutorial-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* altura parecida entre os passos */
+  min-height: 11rem;
+  padding-top: 8px;
+}
+
+.sheet .tutorial-actions .btn {
+  flex: 1;
+}
+
+.tutorial-actions .hidden {
+  visibility: hidden;
+}
