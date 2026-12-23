@@ -24,10 +24,19 @@ async function checkGrid(page: Page, file: string) {
       .map((el) => parseFloat(getComputedStyle(el).fontSize)),
   );
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
-  for (const column of await columns(page).all()) {
-    let bottom = 0;
-    for (const slot of await column.locator('.slot').all()) {
-      const box = (await slot.boundingBox())!;
+  // Todas as caixas são medidas de uma vez: medindo uma a uma, uma rolagem entre as chamadas
+  // criava sobreposição que não existe na tela.
+  const slots = await columns(page).evaluateAll((all) =>
+    all.map((column) =>
+      [...column.querySelectorAll('.slot')].map((slot) => {
+        const { y, width, height } = slot.getBoundingClientRect();
+        return { y, width, height };
+      }),
+    ),
+  );
+  for (const column of slots) {
+    let bottom = -Infinity;
+    for (const box of column) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(24);
       expect(box.y).toBeGreaterThanOrEqual(bottom - 0.5);
