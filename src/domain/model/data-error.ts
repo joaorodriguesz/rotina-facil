@@ -59,6 +59,12 @@ export const DATA_ERROR_CODES = [
   'BACKUP_DISCARD_FAILED',
   /** A transação abortou; nada mudou (I-01). */
   'TRANSACTION_FAILED',
+  /** O navegador não conseguiu ler o arquivo escolhido; nada mudou. */
+  'FILE_UNREADABLE',
+  /** O banco mudou de versão entre a prévia e a confirmação da importação; nada mudou. */
+  'STALE_PREVIEW',
+  /** A importação JÁ substituiu os dados, mas a conferência depois de gravar falhou; a cópia de segurança fica guardada. */
+  'IMPORT_NOT_VERIFIED',
 ] as const;
 export type DataErrorCode = (typeof DATA_ERROR_CODES)[number];
 
