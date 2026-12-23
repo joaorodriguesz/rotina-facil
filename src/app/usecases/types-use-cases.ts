@@ -1,5 +1,5 @@
 // Casos de uso dos tipos de rotina (T-019; RN-12, RN-40..42, D-19, D-49; D-25, RF-17, RN-64). Sem tela.
-// Estado `S` = `TypesState` (tipos, fixos, atividades e lembretes). Cada `run` é UMA transação e devolve o estado lido do banco
+// Estado `S` = `TypesState` (tipos, fixos, atividades, tarefas, subrotina e lembretes). Cada `run` é UMA transação e devolve o estado lido do banco
 // na mesma transação (o banco é a fonte da verdade; o `state` recebido só serve de `before` do inverso).
 // Critério de T-016 (desfazer não é retrofit): todo caso de uso aqui tem `inverse` e `adjustDelta`. Tipo não conta como ajuste
 // (D-25: editar fixo/tipo = 0), logo `adjustDelta` é 0 e o inverso devolve `0 - 0` (nunca `-0`).
@@ -82,8 +82,7 @@ export const setTypeAppearance = (deps: TypesDeps, id: Id, colorId: ColorId, ico
 
 /**
  * Remove um tipo (RN-42): "Outros" é protegido; em uso exige `destinationId` e reatribui fixos, atividades e tarefas (T-046 não precisa tratar remoção
- * de tipo); reatribui também as cópias de fixo das semanas, inclusive passadas (D-49), e tira o lembrete do tipo removido.
- * Fica de fora o limite de 30 itens do destino (T-050); até lá, item de subrotina do tipo recusa a remoção (`TYPE_REFERENCED`).
+ * de tipo); leva os itens da subrotina para o fim do destino e recusa (`LIMIT_REACHED`) se passaria de 30 (T-050); reatribui também as cópias de fixo das semanas, inclusive passadas (D-49), e tira o lembrete do tipo removido.
  * Premissa do inverso (RF-17): o desfazer vale em ordem inversa (pilha); fora de ordem, `restoreTypes` poderia apagar tipo ainda usado.
  */
 export function removeTypeUseCase(deps: TypesDeps, id: Id, destinationId?: Id): UseCase<TypesState> {

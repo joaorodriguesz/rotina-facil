@@ -187,7 +187,7 @@ export function checkTypeRemoval(
  * Reatribui o `typeId` dos itens de `from` para `to` (fixos, atividades e tarefas; tarefa sem tipo, `typeId` nulo, não é tocada).
  * Só os afetados mudam; ganham `updatedAt = max(now, updatedAt anterior)`, para não violar I-13 se o relógio do aparelho voltou
  * (reatribuir é edição do item). Os demais voltam idênticos. Ponto de extensão: cópias congeladas das semanas (T-029, D-49,
- * que NÃO tocam `updatedAt`) e itens da subrotina (T-050).
+ * que NÃO tocam `updatedAt`). Itens da subrotina: `rules/subroutine.ts` (T-050).
  */
 export function reassignType<T extends FixedItem | Activity | Task>(items: readonly T[], from: Id, to: Id, now: Timestamp): readonly T[] {
   return items.map((item) => (item.typeId === from ? { ...item, typeId: to, updatedAt: Math.max(now, item.updatedAt) } : item));
