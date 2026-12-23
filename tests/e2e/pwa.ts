@@ -1,14 +1,15 @@
-// Apoio dos E2E com service worker (T-094, T-063): servidor próprio sob /rotina-facil/, que dá para desligar de
-// verdade, e perfil persistente (em contexto anônimo o Chromium recusa a instalação). Requer `npm run build` antes.
+// Apoio dos E2E com service worker (T-094, T-063, T-064): servidor próprio sob um subcaminho (opção `base`), que
+// dá para desligar de verdade, e perfil persistente (em contexto anônimo o Chromium recusa a instalação). Requer `npm run build` antes.
 // Cada spec precisa de `test.use({ serviceWorkers: 'allow' })`: os outros E2E bloqueiam (playwright.config.ts).
 import { test as base, expect, chromium, type BrowserContext, type Page } from '@playwright/test';
 import { startServer } from './subpath-server.mjs';
 
 type Server = Awaited<ReturnType<typeof startServer>>;
 
-export const test = base.extend<{ server: Server; app: BrowserContext }>({
-  server: async ({}, use) => {
-    const server = await startServer();
+export const test = base.extend<{ base: string; server: Server; app: BrowserContext }>({
+  base: ['/rotina-facil/', { option: true }],
+  server: async ({ base }, use) => {
+    const server = await startServer(base);
     await use(server);
     await server.stop();
   },
@@ -21,13 +22,14 @@ export const test = base.extend<{ server: Server; app: BrowserContext }>({
 
 /** Abre o app e espera o service worker ativar; o recarregamento o deixa no controle da página. */
 export async function openControlled(page: Page, url: string) {
-  await page.addInitScript(() => {
+  // no contexto: vale também para as janelas abertas depois
+  await page.context().addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP ${e.violatedDirective}`));
   });
   await page.goto(url);
   await page.evaluate(async () => void (await navigator.serviceWorker.ready));
   await page.reload();
-  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toMatch(/\/rotina-facil\/sw\.js$/);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(new URL('sw.js', url).href);
 }
 
 export const cached = (page: Page) =>

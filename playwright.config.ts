@@ -30,8 +30,8 @@ export default defineConfig({
   projects: [
     // O canal (Edge/Chrome instalado) vale só aqui: o WebKit não aceita `channel`.
     { name: 'chromium', use: { channel } },
-    // install.spec.ts e pwa-offline.spec.ts ficam fora: abrem o próprio Chromium (PWA), não exercitariam o WebKit.
-    { name: 'webkit', use: { browserName: 'webkit' }, testIgnore: ['install.spec.ts', 'pwa-offline.spec.ts'] },
+    // install.spec.ts e pwa-*.spec.ts ficam fora: abrem o próprio Chromium (PWA), não exercitariam o WebKit.
+    { name: 'webkit', use: { browserName: 'webkit' }, testIgnore: ['install.spec.ts', 'pwa-*.spec.ts'] },
   ],
   // 4173: o app (vite preview). 4174: cópia do dist e páginas que o embutem em iframe (SEC-05).
   // 4175: harness de T-060 (app recompilado com esquema v2 fictício) e o dist em /v1/.
