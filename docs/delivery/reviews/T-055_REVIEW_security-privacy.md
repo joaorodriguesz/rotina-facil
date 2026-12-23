@@ -3,18 +3,22 @@
 - Data: 2026-12-23
 - Branch: `task/t-055-validador-de-importacao-por-lista-de-per`, commit `6a38b0a` (`git diff main...HEAD`)
 - Método: leitura do diff, do validador, dos decodificadores e dos requisitos (linha T-055 do `TASK_BACKLOG.md`, SEC-07 a 11 e 14, DATA_MODEL, ARCHITECTURE 9). Testes temporários adversariais fora do repositório (Node e `fake-indexeddb`, não em navegador). `tsc --noEmit`, `check:layers`, `check:sinks` e `vitest run` (1626 testes) passaram. E2E não executado. Nenhum código alterado.
+- Reavaliação em 2026-12-23 do commit `d020a80`: leitura do diff, busca por outros `normalize` antes da medida, `tsc --noEmit` e os testes `import-validate` e `decoders` (97 passaram). Suíte completa e E2E não repetidos.
 
-Veredito: reprovado
+Veredito: aprovado
 
 ## Achados
 
 | ID | Achado | Resolução |
 |---|---|---|
-| G1 | grave: não há limite de comprimento de string antes de normalizar, e um arquivo pequeno congela a validação (detalhe abaixo) | Resolvido |
-| M1 | menor: desfazer a remoção de tarefa (ou a conclusão) no teto de 1000 ativas gera arquivo que o próprio app recusa (detalhe abaixo) | Resolvido |
+| G1 | grave: não há limite de comprimento de string antes de normalizar, e um arquivo pequeno congela a validação (detalhe abaixo) | Resolvido: `textProblem` recusa por `text.length > 2 * max` antes de normalizar; vale para importação e leitura do banco, sem recusar texto válido |
+| M1 | menor: desfazer a remoção de tarefa (ou a conclusão) no teto de 1000 ativas gera arquivo que o próprio app recusa (detalhe abaixo) | Resolvido: o desfazer que passaria do teto é recusado com `LIMIT` e nada muda, com teste para remoção e conclusão |
 | M2 | menor: `nextPosition` usa `Math.max(0, ...lista)` e estoura a pilha com arquivo que a importação pode aceitar | Resolvido (o spread). Aceito o teto de `position` (6000) e o nome `doneTasksImportMax`: passar do teto exige milhares de tarefas sem horário no mesmo dia; mudar mexe no domínio de campo do DATA_MODEL |
 | M3 | menor: `validate`, `migrateBackup` e `parseEnvelope` são exportados e `validate` sozinho não faz a conferência da árvore | Resolvido: `validate` confere a árvore. As três seguem exportadas, pois constam em API_CONTRACTS; o limite de tamanho fica em `validateBackupText` |
 | M4 | menor: comentários imprecisos sobre os limites | Resolvido |
+| M5 | menor: nos formulários, `cleanTitle` e `checkItemText` normalizam antes de medir (anterior à T-055, fora da importação; detalhe abaixo) | — |
+
+Os detalhes de G1 e M1 a M4 descrevem o estado em `6a38b0a`, antes da correção.
 
 ### G1: texto gigante trava a validação (DoS)
 
@@ -47,6 +51,10 @@ Os decodificadores continuam recusando chave extra, então não vi poluição de
 
 `MAX_NODES` diz que cada valor ocupa "bem mais de 13 bytes"; o `export-max.json` mede 13,4 em média e há registros com cerca de 7 (`suppressed`). Os limites de quantidade impedem que um arquivo legítimo chegue a 2 milhões de nós, então o efeito é só no texto.
 
+### M5: mesmo padrão no texto digitado ou colado
+
+`cleanTitle` (`src/app/review.ts`, usado em títulos de tarefa, fixo, atividade, nome de tipo e item de subrotina) e `checkItemText` (`src/domain/rules/subroutine.ts`) chamam `normalize('NFC')` sobre o texto inteiro antes de qualquer limite, e não encontrei `maxLength` nos campos. Colar uma sequência longa de marcas combinantes congelaria a própria aba. O arquivo importado não passa por aí, e o texto livre da entrada é limitado a 2000 caracteres antes do interpretador. Não reproduzido na tela. Sugestão: recusar pelo comprimento antes de normalizar ou pôr `maxLength` nos campos, em tarefa própria.
+
 ## Conferido sem achado
 
 - **Lista de permissão:** chave extra ou faltante recusada em todos os níveis testados; objetos novos campo a campo; enumerações fechadas; `rotinafacil-raw` recusado com `BAD_FORMAT`.
@@ -55,7 +63,7 @@ Os decodificadores continuam recusando chave extra, então não vi poluição de
 - **Eco de valores:** erros só com código e caminho montado pelo código; a mensagem do `JSON.parse` não sai; a mudança em `UNKNOWN_KEY` remove o nome da chave.
 - **Tudo ou nada:** o validador é puro, não toca o banco, e só devolve estado quando não há nenhum erro. SEC-11 (cópia e substituição) é de T-053 e T-057.
 - **Referências cruzadas:** tipos (fixos, cópias, atividades, tarefas, itens, lembretes), atividade das sessões, `suppressed` para a cópia da semana, pares, IDs e contadores.
-- **Arquivo do próprio app:** `export-v1` e `export-max` passam na ida e volta; desfazer a remoção de tipo com outro de mesmo nome criado depois não gerou arquivo recusado. Exceção: M1.
+- **Arquivo do próprio app:** `export-v1` e `export-max` passam na ida e volta; desfazer a remoção de tipo com outro de mesmo nome criado depois não gerou arquivo recusado. A exceção encontrada (M1) foi corrigida.
 - Sem dependência nova e sem secret no diff.
 
 ## Para as próximas tarefas
