@@ -13,6 +13,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - T-047 (RF-16, RF-17), sem interface: remover um fixo "só esta ocorrência" (par noturno: as duas metades da noite); editar ou remover "todas" atualiza a semana atual e as futuras gravadas e marca "precisa reajustar", sem apagar sessões; inverso em cada caso. Remover "todas" uma atividade com sessão em semana passada a arquiva: as passadas ficam como estão, a atual e as futuras ficam sem ela e ela sai das listas, da proposta e do limite de 40. O desfazer devolve só o que o passo mudou e recusa se isso mudou depois.
 
 ### Corrigido
+- T-051 (revisão de QA): o aviso com "Desfazer" recebe o foco sem rolar a página (subrotina, Dia, Tarefas e Semana usam o mesmo aviso). A confirmação de remover tipo em uso cita a subrotina, e o aviso de limite do destino sai ao trocar o destino ou cancelar.
 - T-044 (RN-75): em aparelho lento, uma aba sozinha não abre mais como "Aberto em outra aba". Quem decide é a resposta do próprio Web Lock, sem prazo; a segunda aba continua somente leitura. Sem dependência nova.
 
 ### Alterado

@@ -160,11 +160,22 @@ test('RN-77a e D-49: o 31º item é recusado e remover um tipo que estouraria o 
   await tap(link(page, 'Editar tipo'));
   await tap(button(page, 'Remover tipo'));
   const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('na subrotina');
   await dialog.getByLabel('Mover os itens para').selectOption({ label: 'Trabalho' });
   await tap(dialog.getByRole('button', { name: 'Sim, remover' }));
   await expect(page.getByRole('alert')).toContainText('o tipo Trabalho ficaria com 31 itens, e o máximo é 30');
   await check(page, 't051-14-limite-destino');
   expect(await stored(page)).toHaveLength(31);
+
+  // o aviso fala do destino escolhido: trocar o destino ou desistir o retira
+  const warning = page.getByText('ficaria com 31 itens');
+  await dialog.getByLabel('Mover os itens para').selectOption({ index: 0 });
+  await expect(warning).toHaveCount(0);
+  await dialog.getByLabel('Mover os itens para').selectOption({ label: 'Trabalho' });
+  await tap(dialog.getByRole('button', { name: 'Sim, remover' }));
+  await expect(warning).toBeVisible();
+  await tap(dialog.getByRole('button', { name: 'Cancelar' }));
+  await expect(warning).toHaveCount(0);
 });
 
 test('D-39: abre pelo cartão no Dia e pelo atalho em Tarefas', async ({ page }) => {

@@ -82,9 +82,11 @@ interface RemoveProps {
   readonly type: RoutineType;
   readonly busy: boolean;
   readonly onRemove: (destination: number | null) => void;
+  /** Outro destino ou desistência: o aviso de limite do destino anterior não vale mais. */
+  readonly onReset: () => void;
 }
 
-function RemoveType({ types, type, busy, onRemove }: RemoveProps) {
+function RemoveType({ types, type, busy, onRemove, onReset }: RemoveProps) {
   const [asking, setAsking] = useState(false);
   const [destination, setDestination] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
@@ -102,6 +104,7 @@ function RemoveType({ types, type, busy, onRemove }: RemoveProps) {
   const close = () => {
     setAsking(false);
     setMissing(false);
+    onReset();
   };
 
   if (type.isDefault) return <p class="hint">{t('types.protected', { name })}</p>;
@@ -126,6 +129,7 @@ function RemoveType({ types, type, busy, onRemove }: RemoveProps) {
             onChange={(e) => {
               setDestination(e.currentTarget.value === '' ? null : Number(e.currentTarget.value));
               setMissing(false);
+              onReset();
             }}
           >
             <option value="">{t('ask.choose')}</option>
@@ -354,7 +358,7 @@ function TypeForm({ editing }: { editing: number | null }) {
       <button type="button" class="btn primary" disabled={busy || blocked || full} onClick={() => void save()}>
         {busy ? t('review.saving') : t('form.save')}
       </button>
-      {current && <RemoveType types={types} type={current} busy={busy} onRemove={(destination) => void remove(destination)} />}
+      {current && <RemoveType types={types} type={current} busy={busy} onRemove={(destination) => void remove(destination)} onReset={() => setOverflow(null)} />}
     </div>
   );
 }

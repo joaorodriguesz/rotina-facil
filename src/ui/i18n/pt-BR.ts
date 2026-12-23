@@ -501,7 +501,7 @@ export const ptBR = {
   'types.remove': 'Remover tipo',
   'types.protected': 'O tipo “{name}” não pode ser removido.',
   'types.confirm': 'Remover o tipo {name}?',
-  'types.confirmUsed': 'Remover o tipo {name}? Ele está em uso (em itens ou no histórico): tudo passa para o tipo escolhido, inclusive nas semanas passadas (só o tipo muda).',
+  'types.confirmUsed': 'Remover o tipo {name}? Ele está em uso (em itens, na subrotina ou no histórico): tudo passa para o tipo escolhido (a subrotina se junta à dele), inclusive nas semanas passadas (só o tipo muda).',
   'types.destination': 'Mover os itens para',
   'types.destinationRequired': 'Escolha para onde vão os itens.',
   'types.confirmYes': 'Sim, remover',
