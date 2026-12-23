@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   loadAllTasks,
   loadHomeTasks,
+  markCleanupShown,
   moveTaskToToday,
   pendingTasks,
   purgeDoneTasks,
@@ -105,6 +106,12 @@ describe('tarefas do dia', () => {
     expect(await all()).toEqual([before]);
   });
 
+  it('criar e desfazer sem mudança no meio remove a tarefa', async () => {
+    const added = await add('Boleto', TODAY, 600);
+    expect(await added.undo()).toBe('undone');
+    expect(await all()).toEqual([]);
+  });
+
   it('o inverso recusa se a tarefa mudou depois', async () => {
     const added = await add('Boleto');
     done(await setTaskDone(await idOf('Boleto'), true, options()));
@@ -136,6 +143,7 @@ describe('limpeza de concluídas com relógio simulado', () => {
   const home = async () => {
     const r = await loadHomeTasks(options());
     if (!r.ok) throw new Error('leitura');
+    if (r.value.unsaved) await markCleanupShown(options()); // como a tela, ao desenhar o aviso
     return r.value;
   };
   const complete = async (title: string) => {
@@ -167,6 +175,15 @@ describe('limpeza de concluídas com relógio simulado', () => {
     expect(await purgeDoneTasks(options())).toBe(0);
     clock.advance(1);
     expect(await purgeDoneTasks(options())).toBe(1);
+  });
+
+  it('RN-53: aviso lido mas não desenhado não conta prazo', async () => {
+    await complete('Velha');
+    clock.set(T0 + 100 * DAY);
+    expect(await loadHomeTasks(options())).toMatchObject({ ok: true, value: { unsaved: true, warning: { count: 1, days: 7 } } });
+    clock.advance(30 * DAY);
+    expect(await purgeDoneTasks(options())).toBe(0);
+    expect(await all()).toHaveLength(1);
   });
 
   it('RN-53: aba somente leitura não grava o aviso nem apaga', async () => {

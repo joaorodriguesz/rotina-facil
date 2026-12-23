@@ -201,11 +201,13 @@ export async function purgeDoneTasks({ clock = systemClock, open = appDb }: Task
 export interface HomeTasks {
   readonly today: readonly Task[];
   readonly warning: { readonly count: number; readonly days: number } | null;
+  /** O aviso ainda não foi gravado: quem o desenhar chama `markCleanupShown`. */
+  readonly unsaved: boolean;
 }
 
 /**
- * Tarefas de hoje e o aviso de limpeza da tela inicial. O prazo de 7 dias só começa a contar quando o aviso é gravado;
- * sem poder gravar (aba somente leitura), não há aviso novo nem prazo.
+ * Tarefas de hoje e o aviso de limpeza da tela inicial. Só lê: o prazo de 7 dias começa em `markCleanupShown`, quando o
+ * aviso é desenhado. Sem poder gravar (aba somente leitura), não há aviso novo nem prazo.
  */
 export async function loadHomeTasks({ clock = systemClock, open = appDb }: TaskOptions = {}): Promise<Result<HomeTasks, DataError>> {
   const db = await open();
@@ -215,13 +217,23 @@ export async function loadHomeTasks({ clock = systemClock, open = appDb }: TaskO
   const { tasks, notice } = state.value;
   const now = clock.nowSeconds();
   let shown = cleanupNotice(tasks, notice, now);
-  if (shown !== null && shown !== notice) {
-    const next = shown;
-    const saved = await runTransaction(db.value, [], 'readwrite', async (tx) => {
-      const device = await tx.device();
-      return device.ok ? tx.putDevice({ ...device.value, cleanup: next }) : device;
-    });
-    if (!saved.ok) shown = null;
-  }
-  return ok({ today: tasksOfDay(tasks, clock.localNow().date), warning: shown && cleanupWarning(tasks, shown, now) });
+  const unsaved = shown !== null && shown !== notice && db.value.hooks?.canWrite() !== false;
+  if (shown !== notice && !unsaved) shown = null;
+  return ok({ today: tasksOfDay(tasks, clock.localNow().date), warning: shown && cleanupWarning(tasks, shown, now), unsaved });
+}
+
+/** RN-53: grava o aviso que acabou de aparecer na tela. Um lote já avisado mantém a data dele. */
+export async function markCleanupShown({ clock = systemClock, open = appDb }: TaskOptions = {}): Promise<void> {
+  const db = await open();
+  if (!db.ok) return;
+  await runTransaction(db.value, [STORE.tasks], 'readwrite', async (tx) => {
+    const tasks = await tx.getAll(STORE.tasks);
+    if (!tasks.ok) return tasks;
+    const device = await tx.device();
+    if (!device.ok) return device;
+    const current = device.value.cleanup ?? null;
+    const next = cleanupNotice(tasks.value, current, clock.nowSeconds());
+    if (next === null || next === current) return device;
+    return tx.putDevice({ ...device.value, cleanup: next });
+  });
 }

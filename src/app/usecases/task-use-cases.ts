@@ -67,10 +67,19 @@ async function commit(
       refused = e.code;
       return err({ code: 'TRANSACTION_FAILED' });
     }
+    const applied: Change[] = [];
     for (const c of changes) {
-      const written = c.after === null ? await tx.delete(STORE.tasks, c.id) : await tx.put(STORE.tasks, c.after);
-      if (!written.ok) return written;
+      if (c.after === null) {
+        const deleted = await tx.delete(STORE.tasks, c.id);
+        if (!deleted.ok) return deleted;
+        applied.push(c);
+      } else {
+        const written = await tx.put(STORE.tasks, c.after);
+        if (!written.ok) return written;
+        applied.push({ ...c, after: written.value }); // como o banco guarda (ordem das chaves): o inverso compara com isto
+      }
     }
+    changes = applied;
     return tx.getAll(STORE.tasks);
   });
   if (refused !== undefined) throw new TaskUseCaseError(refused);

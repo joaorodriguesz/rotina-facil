@@ -50,7 +50,8 @@ const timeText = (task: Task): string =>
 
 interface FormProps {
   readonly task: Task | null;
-  readonly date: string;
+  /** `null` = hoje, resolvido na hora de salvar (a tela pode estar um pouco atrás da virada do dia). */
+  readonly date: string | null;
   readonly onSaved: (outcome: Extract<TaskOutcome, { ok: true }>) => void;
   readonly onCancel?: () => void;
 }
@@ -74,7 +75,7 @@ function TaskForm({ task, date, onSaved, onCancel }: FormProps) {
     if (busy.current) return;
     busy.current = true;
     setFailure(null);
-    const outcome = await saveTask(task?.id ?? null, { title, date, start, minutes: start === null ? null : minutes });
+    const outcome = await saveTask(task?.id ?? null, { title, date: date ?? localNow().date, start, minutes: start === null ? null : minutes });
     busy.current = false;
     if (!outcome.ok) return setFailure(failureOf(outcome));
     if (!task) {
@@ -245,7 +246,7 @@ export function TasksScreen() {
             <Icon icon={faChevronRight} />
           </button>
         </div>
-        {date >= today && <TaskForm key={date} task={null} date={date} onSaved={saved} />}
+        {date >= today && <TaskForm key={viewed ?? 'today'} task={null} date={viewed} onSaved={saved} />}
         <p class="success" role="status">
           {message}
         </p>

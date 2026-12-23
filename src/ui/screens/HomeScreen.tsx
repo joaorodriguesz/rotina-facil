@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { localNow } from '../../app/day-view';
 import { homeDay, weekReminders, type HomeDay, type HomeItem, type Reminder } from '../../app/home-view';
-import { loadHomeTasks, type HomeTasks } from '../../app/tasks';
+import { loadHomeTasks, markCleanupShown, type HomeTasks } from '../../app/tasks';
 import { focusWeek } from '../../app/week-build';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
@@ -102,7 +102,11 @@ function Reminders({ view }: { view: WeekView }) {
 }
 
 function Tasks({ tasks }: { tasks: HomeTasks }) {
-  const { today, warning } = tasks;
+  const { today, warning, unsaved } = tasks;
+  // o prazo da limpeza só conta depois que o aviso aparece (RN-53)
+  useEffect(() => {
+    if (unsaved && document.visibilityState === 'visible') void markCleanupShown().catch(() => undefined);
+  }, [tasks]);
   if (today.length === 0 && !warning) return null;
   return (
     <section aria-labelledby="home-tasks">
@@ -179,7 +183,7 @@ export function HomeScreen() {
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
   const latest = useRef(0);
   const now = useNow();
-  const [tasks, setTasks] = useState<HomeTasks>({ today: [], warning: null });
+  const [tasks, setTasks] = useState<HomeTasks>({ today: [], warning: null, unsaved: false });
 
   const load = useCallback(() => {
     const ticket = ++latest.current;

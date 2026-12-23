@@ -164,3 +164,17 @@ test('concluídas com 90 dias: aviso em Início 7 dias antes e apagadas só depo
   );
   expect(left).toBe(0);
 });
+
+test('virada do dia com a tela aberta: o texto digitado fica e a tarefa nasce no dia novo', async ({ page }) => {
+  await newName(page).fill('Depois da meia-noite');
+  // o relógio vira, mas a tela só percebe no próximo tique
+  await page.clock.setFixedTime('2026-12-23T00:00:10');
+  await newName(page).press('Enter');
+  await expect(newName(page)).toHaveValue('');
+  await newName(page).fill('Ainda digitando');
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await expect(main(page)).toContainText('Hoje, 23 dezembro');
+  await expect(names(page)).toHaveText(['Depois da meia-noite']);
+  await expect(newName(page)).toHaveValue('Ainda digitando');
+  await expect(main(page).getByRole('heading', { name: /Pendentes/ })).toHaveCount(0);
+});
