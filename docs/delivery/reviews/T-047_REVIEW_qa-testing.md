@@ -7,7 +7,9 @@
 
 ## Veredito
 
-Veredito: reprovado
+Veredito: aprovado
+
+**Reavaliação do commit 1a9a45e (`git diff 2747245..1a9a45e`): G1 e G2 corrigidos.** A primeira avaliação (2747245) reprovou a tarefa; o texto de "Graves" e "Conferido" abaixo descreve aquele commit. Conferido por leitura do diff; rodei `tests/unit/item-occurrence.test.ts` e `tests/unit/item-usecases.test.ts` (50 passando) e `tsc --noEmit` (sem erros). Os E2E não foram executados nesta reavaliação. M1 a M4 seguem abertos, sem bloquear.
 
 ## Graves
 
@@ -37,14 +39,16 @@ Veredito: reprovado
 
 - **M1. Fixo simples suprimido que vira par ganha a madrugada seguinte.** Suprimir quarta (18-23) e editar para 22h-06h mantém a quarta suprimida, mas mostra a quinta 00:00-06:00 da mesma noite (sonda). Sem perda de dado.
 - **M2. Faltam testes** de aba somente leitura para `removeActivity` e inversos, e de inverso depois da virada da semana.
+- **M3. Atividade arquivada mantém o tipo "em uso".** Remover o tipo pede destino mesmo sem nenhum item visível dele (por leitura). Sem perda de dado.
+- **M4. RN-63 ficou desatualizada.** Ainda diz que remover atividade remove todas as sessões; o DATA_MODEL e o código preservam as de semanas passadas. Alinhar com `business-product`.
 
 ## O que a T-048 precisa saber
 
-- "Todas" de atividade pode falhar com `REFERENCED_BY_PAST_WEEK` enquanto G1 não for resolvido; a tela 11 não pode prometer a remoção nesse caso (mensagem atual: `items.pastWeek`).
+- "Todas" de atividade funciona também com histórico: o registro fica `archived`. Telas de cadastro e de escolha usam `listActivities` (só ativas); só a exibição do histórico usa `listAllActivities`.
 - "Só esta ocorrência": fixo usa `removeFixedOccurrenceUseCase(deps, id, data exibida)`; atividade usa `removeSavedSession`, que conta como ajuste (`adjustDelta` 1, RN-28).
-- `removeFixedOccurrenceUseCase` lança `WeekUseCaseError` (`WEEK_FROZEN`, `NO_CHANGE`, `INVALID_INPUT`), e o `run` de `src/app/items.ts` só trata `ReviewUseCaseError`: tratar os dois.
 - Em semana passada, não oferecer "só esta ocorrência".
-- Ler o estado do banco imediatamente antes de executar e nunca guardar o inverso de uma execução com o estado vazio `NOTHING` de `saveItem` (desfazê-lo apagaria o cadastro).
+- O desfazer pode recusar com `UNDO_CONFLICT`, `WEEK_FROZEN` ou `LIMIT_REACHED`: mostrar mensagem.
+- Para a T-057 (exportar e importar): as arquivadas não contam no limite de 40, então o total de registros pode passar de 40.
 
 ## Resolução
 
@@ -54,3 +58,5 @@ Veredito: reprovado
 | G2 | Resolvido | O inverso lê antes e depois dentro da transação, devolve só o tocado e recusa com `UNDO_CONFLICT`. Testes "desfazer não sobrescreve mudança posterior" no mesmo arquivo |
 | M1 | Em aberto | - |
 | M2 | Em aberto | - |
+| M3 | Em aberto | - |
+| M4 | Em aberto | - |
