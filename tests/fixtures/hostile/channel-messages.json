@@ -1,0 +1,17 @@
+{
+  "about": "Mensagens inválidas do BroadcastChannel: ignoradas (SEC-07).",
+  "messages": [
+    {"type":"delete-all"},
+    {"type":"import","data":"HOSTIL"},
+    {"type":"data-erased","extra":1},
+    {"type":"<script>HOSTIL</script>"},
+    {"type":["data-erased"]},
+    {"type":{"toString":"data-erased"}},
+    {"__proto__":{"type":"data-erased"}},
+    [{"type":"data-erased"}],
+    "data-erased",
+    null,
+    42,
+    {}
+  ]
+}

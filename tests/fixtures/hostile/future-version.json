@@ -1,0 +1,9 @@
+{
+  "about": "Versão futura ou inválida (SEC-09).",
+  "cases": [
+    {"name":"próxima versão","find":"\"schemaVersion\": 1","put":"\"schemaVersion\": 2","expect":["UNSUPPORTED_VERSION@schemaVersion"]},
+    {"name":"versão enorme","find":"\"schemaVersion\": 1","put":"\"schemaVersion\": 1e309","expect":["UNSUPPORTED_VERSION@schemaVersion"]},
+    {"name":"texto","find":"\"schemaVersion\": 1","put":"\"schemaVersion\": \"HOSTIL\"","expect":["UNSUPPORTED_VERSION@schemaVersion"]},
+    {"name":"futura com campos desconhecidos","find":"\"schemaVersion\": 1","put":"\"schemaVersion\": 99, \"HOSTIL\": {}","expect":["UNSUPPORTED_VERSION@schemaVersion"]}
+  ]
+}
