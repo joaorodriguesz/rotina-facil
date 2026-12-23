@@ -44,7 +44,7 @@ describe('decodificadores: registros válidos (I-11, SEC-07)', () => {
 
 describe('decodificadores: forma e chaves (lista de permissão)', () => {
   it('rejeita chave desconhecida e chave faltante', () => {
-    expect(codes(decodeRoutineType({ ...aType(), extra: 1 }))).toEqual(['UNKNOWN_KEY@extra']);
+    expect(codes(decodeRoutineType({ ...aType(), extra: 1 }))).toEqual(['UNKNOWN_KEY@']);
     const { name: _name, ...semNome } = aType();
     expect(codes(decodeRoutineType(semNome))).toEqual(['MISSING_KEY@name']);
   });
@@ -232,7 +232,7 @@ describe('decodificadores: contadores (kv/meta)', () => {
   });
 
   it('recusa chave extra, contador negativo e acima do máximo', () => {
-    expect(codes(decodeMeta({ counters: { ...counters, extra: 1 } }))).toEqual(['UNKNOWN_KEY@counters.extra']);
+    expect(codes(decodeMeta({ counters: { ...counters, extra: 1 } }))).toEqual(['UNKNOWN_KEY@counters']);
     expect(codes(decodeMeta({ counters: { ...counters, task: -1 } }))).toEqual(['OUT_OF_RANGE@counters.task']);
     expect(codes(decodeMeta({ counters: { ...counters, task: 2147483648 } }))).toEqual(['OUT_OF_RANGE@counters.task']);
   });

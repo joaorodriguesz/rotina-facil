@@ -84,6 +84,8 @@ Os casos de uso em `app` compõem as operações (criar fixo, confirmar revisão
 | `TYPE_IN_USE` | remover tipo sem escolher destino de reatribuição |
 | `DUPLICATE_ID` | ID repetido no escopo da entidade (erro de programação ou dado corrompido) |
 | `STALE_PREVIEW` | `confirmImport` com banco diferente do da prévia |
+| `FILE_UNREADABLE` | o navegador não leu o arquivo escolhido (nada muda) |
+| `IMPORT_NOT_VERIFIED` | a importação já substituiu os dados, mas a conferência posterior falhou (a cópia fica guardada) |
 | `BACKUP_DISCARD_FAILED` | não foi possível descartar a cópia de segurança (tentada de novo na abertura seguinte) |
 | `NOT_FOUND` | referência a registro inexistente |
 | `STORAGE_FULL` | cota/espaço (tela 19) |
@@ -94,8 +96,8 @@ Os casos de uso em `app` compõem as operações (criar fixo, confirmar revisão
 
 ### C-4 Exportação e importação
 ```ts
-// domain/exchange (puro)
-function canonicalize(state: AppState): string;                              // texto canônico, uma entidade por linha
+// persistence/exchange (funções puras, D-68); ExportHeader = { exportedAt, appVersion }, em domain/model/export-format
+function canonicalize(state: AppState, header: ExportHeader): string;        // texto canônico, uma entidade por linha
 function parseEnvelope(raw: unknown): Result<{ schemaVersion: number; raw: unknown }, ImportError[]>;  // format e versão, antes de tudo
 function migrateBackup(raw: unknown, fromVersion: number): Result<unknown, ImportError[]>;            // recebe dado NÃO validado; cadeia em memória vN -> atual; só Object.hasOwn, objetos novos
 function validate(raw: unknown): Result<{ backup: BackupV1; warnings: ImportWarning[] }, ImportError[]>;  // esquema atual: lista de permissão, domínio, invariantes duras; sobreposição só vira aviso
@@ -108,7 +110,8 @@ interface ExchangePort {
 // app (orquestra; exportedAt e appVersion vêm de Clock e do build)
 exportData(): Promise<Result<{ filename: string; text: string }, DataError>>;
 previewImport(file: File): Promise<Result<ImportSummary, ImportError[] | DataError>>;   // nada é alterado
-confirmImport(summary: ImportSummary): Promise<Result<void, DataError>>;                // RN-72; lastExportAt = agora (D-45)
+confirmImport(summary: ImportSummary): Promise<Result<{ backupDiscarded: boolean }, DataError>>;  // RN-72; lastExportAt = agora (D-45)
+markExported(): Promise<Result<void, DataError>>;                                        // a tela chama após baixar/compartilhar/copiar (D-45)
 ```
 Esquema do arquivo, exemplo, regras de validação, domínio dos campos e códigos de `ImportError`/`ImportWarning`: **DATA_MODEL.md, seção "Formato do arquivo de exportação"**.
 ```ts
@@ -121,7 +124,7 @@ interface ImportSummary {
   readonly basedOnDbVersion: number;           // versão do banco no momento da prévia
 }
 ```
-- `confirmImport` confere de novo que a aba **ainda é a escritora** e que a versão do banco **não mudou** desde a prévia (senão `NOT_WRITER` ou `STALE_PREVIEW`); só então faz a cópia temporária, substitui tudo numa transação, zera `reminderState`, e **apaga a cópia** ao verificar o sucesso (DATA_MODEL, "Cópia de segurança: retenção", D-50).
+- `confirmImport` confere de novo que a aba **ainda é a escritora** e que a versão do banco **não mudou** desde a prévia (senão `READ_ONLY`, o `NOT_WRITER` do contrato, ou `STALE_PREVIEW`); só então faz a cópia temporária, substitui tudo numa transação, zera `reminderState`, e **apaga a cópia** ao verificar o sucesso (DATA_MODEL, "Cópia de segurança: retenção", D-50).
 - Garantia: qualquer erro até a confirmação **não altera o banco**; `exportData` seguido de `previewImport` + `confirmImport` e nova exportação produz o mesmo texto (RN-71), inclusive com sessões `needsReadjust` e sobreposições legítimas (RN-62, RN-05, RN-11).
 - **Erros de importação (M15):** `ImportError.path` é só para exibir como texto (truncado a 80 caracteres e escapado); a mensagem vem de tabela por código; no máximo 20 erros por tentativa, com parada antecipada.
 - **`LIMIT_REACHED` x `LIMIT_EXCEEDED`:** o primeiro é erro de **gravação** (a pessoa tentou criar além do limite; nada muda e a UI oferece exportar ou remover); o segundo é de **importação** (o arquivo traz mais que o limite; arquivo rejeitado).

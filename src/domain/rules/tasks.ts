@@ -18,7 +18,7 @@ export function pendingTasks(tasks: readonly Task[], today: DateStr): readonly T
 }
 
 export const nextPosition = (tasks: readonly Task[], date: DateStr): number =>
-  1 + Math.max(0, ...tasks.filter((t) => t.date === date).map((t) => t.position ?? 0));
+  1 + tasks.reduce((max, t) => (t.date === date ? Math.max(max, t.position ?? 0) : max), 0); // sem spread: não estoura a pilha
 
 /** RN-51: `null` se o horário não cruza nenhum fixo; senão, as lacunas livres do dia. Fixos sempre na grade (RN-01). */
 export function fixedConflict(slot: Interval, fixed: readonly Interval[]): readonly Interval[] | null {

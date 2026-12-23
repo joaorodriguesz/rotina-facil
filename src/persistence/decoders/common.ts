@@ -42,11 +42,10 @@ export function readObject(raw: unknown, keys: readonly string[], path: string, 
     return null;
   }
   let ok = true;
-  for (const key of Object.keys(raw)) {
-    if (!keys.includes(key)) {
-      issues.add('UNKNOWN_KEY', join(path, key));
-      ok = false;
-    }
+  // SEC-14: o nome da chave desconhecida vem do dado; o caminho é o do objeto, uma vez só.
+  if (Object.keys(raw).some((key) => !keys.includes(key))) {
+    issues.add('UNKNOWN_KEY', path);
+    ok = false;
   }
   for (const key of keys) {
     if (!Object.hasOwn(raw, key)) {

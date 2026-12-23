@@ -31,7 +31,7 @@ describe('SEC-07: storage-keys.ts é a única fonte de nomes (prefixo rf-)', () 
 
   it('os stores e as chaves kv são os do DATA_MODEL', () => {
     expect(Object.values(STORE).sort()).toEqual(['activities', 'fixed', 'kv', 'subroutine_items', 'tasks', 'types', 'weeks']);
-    expect(Object.values(KV_KEY).sort()).toEqual(['device', 'meta', 'settings', 'usage']);
+    expect(Object.values(KV_KEY).sort()).toEqual(['device', 'meta', 'replaced', 'settings', 'usage']);
   });
 
   it('nenhum arquivo de src/ (fora de storage-keys.ts) tem nome de armazenamento literal', () => {

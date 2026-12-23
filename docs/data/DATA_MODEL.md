@@ -15,7 +15,7 @@ O produto **não tem backend, servidor nem banco remoto** (D-04, D-05). "Banco" 
 - **Horários:** minutos do dia, inteiros, múltiplos de 15, 0..1440 (24:00 só como fim). **Datas** (`weekStart`, `date`): texto `AAAA-MM-DD` real, hora local, sem fuso (D-17). **Faixa de anos (G2, T-014):** o calendário próprio aceita 1970..2100; os decodificadores de dados gravados (T-017: importação e leitura do banco) restringem as datas a **2000..2100**, por decisão do revisor. **Carimbos** (`createdAt`, `updatedAt`, `doneAt`, `accepted`): segundos desde 1970 UTC, inteiros entre 946684800 (2000-01-01) e 4102444800 (2100-01-01), dados pelo relógio injetado (o domínio não lê relógio); `createdAt <= updatedAt`.
 - **Dias da semana:** 0 (segunda) a 6 (domingo); listas crescentes e sem repetição.
 - **Números:** inteiros em notação decimal comum (sem expoente, sem zeros à esquerda, sem fração, sem `-0`).
-- **Texto (M3, M4):** unidade de comprimento = **pontos de código Unicode**, contados depois de normalizar para **NFC** e de aparar espaços nas pontas (`trim`). O que é gravado já está em NFC e aparado; a importação **rejeita** texto fora disso (`TEXT_NOT_NORMALIZED`) em vez de corrigir, para a ida e volta não mudar nada. **Comparação sem diferenciar caixa** (nome de tipo): NFC e depois `toLowerCase()` sem localidade, a mesma função na tela e na importação. **Caracteres proibidos** em qualquer texto: controle C0/C1 (U+0000..U+001F, U+007F..U+009F), U+200E, U+200F, U+2028, U+2029, U+202A..U+202E, U+2066..U+2069, U+061C e U+FEFF. Na **entrada** (formulário, voz, colagem) uma única função `sanitizeText` troca quebras de linha e tabulações por um espaço e remove os demais proibidos **antes** de validar; o validador da importação usa a mesma tabela de caracteres. Assim, nada que o app grave é recusado ao reimportar.
+- **Texto (M3, M4):** unidade de comprimento = **pontos de código Unicode**, contados depois de normalizar para **NFC** e de aparar espaços nas pontas (`trim`). O que é gravado já está em NFC e aparado; a importação **rejeita** texto fora disso (`TEXT_NOT_NORMALIZED`) em vez de corrigir, para a ida e volta não mudar nada. **Comparação sem diferenciar caixa** (nome de tipo): NFC e depois `toLowerCase()` sem localidade, a mesma função na tela e na importação. **Caracteres proibidos** em qualquer texto: controle C0/C1 (U+0000..U+001F, U+007F..U+009F), U+200E, U+200F, U+2028, U+2029, U+202A..U+202E, U+2066..U+2069, U+061C, U+FEFF e surrogate solto (U+D800..U+DFFF sem par; o par de um emoji é válido). Na **entrada** (formulário, voz, colagem) uma única função `sanitizeText` troca quebras de linha e tabulações por um espaço e remove os demais proibidos **antes** de validar; o validador da importação usa a mesma tabela de caracteres. Assim, nada que o app grave é recusado ao reimportar.
 - **Enumerações fechadas:** `priority` = `alta|media|baixa`; `colorId`/`iconId` = catálogo de D-34/D-40 (nunca valor livre); `noticeText` = `generic|withTypeName` (D-47); `reason` e `usage`: ver "Domínio dos campos".
 
 ## Entidades
@@ -37,7 +37,7 @@ O produto **não tem backend, servidor nem banco remoto** (D-04, D-05). "Banco" 
 | Estado do aparelho (`kv/device`) | chave fixa | `lastExportAt`, `reminderState` (último índice por bloco, podado quando o bloco termina), `voiceConsent`, `persistResult`, `cleanup` (`at`, `doneUpTo`: aviso de limpeza de tarefas concluídas, RN-53) | Não | **Fora da exportação**; apagado em "apagar tudo"; `reminderState` zerado após importar | Dados / Lembretes |
 | Cópia de segurança (banco `rf-rotinafacil-backup`) | registro único | `{ fromVersion, targetVersion, takenAt, status: 'ready', data }`. **Temporária (G5, D-50 pendente):** existe só enquanto uma migração ou importação não foi concluída e verificada; é **apagada** ao concluir com sucesso | Sim (duplica os dados) | Ver "Cópia de segurança: retenção" | Dados |
 
-**Contagem (M1):** 6 stores de objetos (`types`, `fixed`, `activities`, `weeks`, `tasks`, `subroutine_items`) + 4 chaves `kv` (`settings`, `usage`, `meta`, `device`) + banco de cópia. `sessions`, `fixedCopy` e `suppressed` são **embutidos** em `weeks`, não stores. **Estado do app** (aba escritora, histórico de desfazer, rascunhos, resultado do interpretador) é só memória: não é persistido nem exportado. Bem abaixo do limite de justificativa.
+**Contagem (M1):** 6 stores de objetos (`types`, `fixed`, `activities`, `weeks`, `tasks`, `subroutine_items`) + 5 chaves `kv` (`settings`, `usage`, `meta`, `device`, `replaced`) + banco de cópia. `sessions`, `fixedCopy` e `suppressed` são **embutidos** em `weeks`, não stores. **Estado do app** (aba escritora, histórico de desfazer, rascunhos, resultado do interpretador) é só memória: não é persistido nem exportado. Bem abaixo do limite de justificativa.
 
 **Tratar o arquivo inteiro como dado pessoal** (M11): a coluna "Dados pessoais?" não isenta `settings`, `usage` nem `meta`; juntos revelam a estrutura da rotina.
 
@@ -61,7 +61,7 @@ Lista de permissão completa: **chave com valor fora da faixa é erro**, não "a
 | `types[].windows` | 0..4 janelas, cada uma `start` < `end` na grade, em ordem crescente de `start`, **sem sobreposição** |
 | `fixed.days`, `fixedCopy.days` | 1..7 dias; `suppressed`: 0..420 pares `{fixedId,day}` sem repetição; `fixedCopy`: 0..60; `sessions`: 0..100 |
 | `tasks` | `start` múltiplo de 15, `minutes` 15..1440 múltiplo de 15; `position` >= 1 nas sem horário e nulo nas com horário |
-| Quantidade de tarefas | Ativas (`done=false`) <= 1000 (RN-73). Concluídas (`done=true`, até 90 dias): <= 5000 na **importação** (proposta); no uso normal não limitam a gravação (concluir nunca é bloqueado) |
+| Quantidade de tarefas | Ativas (`done=false`) <= 1000 (RN-73). Concluídas (`done=true`, até 90 dias): sem limite de quantidade, nem no uso nem na importação (T-055, M4 da T-054: um teto na importação recusaria arquivo que o próprio app exporta); quem limita é o tamanho do arquivo (25 MB) |
 
 ## Regras de integridade
 O IndexedDB não tem chave estrangeira nem `CHECK`; **o app impõe tudo** na camada `domain` (validação) e `persistence` (transação). O mesmo código de campo valida gravação, leitura (decodificador) e importação.
@@ -82,7 +82,7 @@ O IndexedDB não tem chave estrangeira nem `CHECK`; **o app impõe tudo** na cam
 | I-05c | Aviso | **Sobreposição existente (RN-62, RN-05, RN-11, RN-51):** editar um fixo pode fazer sessões ficarem sobre ele (marcadas `needsReadjust`, mantidas onde estão, nada apagado, RN-62); fixo sobre fixo e sessão manual sobre sessão são legítimos; tarefa pode ficar sobre fixo editado depois. Na leitura e na importação nada disso rejeita: gera `ImportWarning` `OVERLAP_SESSION_FIXED`, `OVERLAP_SESSION_SESSION`, `OVERLAP_FIXED_FIXED`, `OVERLAP_TASK_FIXED` e `SAME_DAY_NOT_MANUAL`. O valor de `needsReadjust` é importado **como está** (a ida e volta não recalcula nem apaga a marca). O decodificador (I-11) **não** classifica sobreposição como inconsistência. |
 | I-06 | Dura | Nomes de tipo únicos sem diferenciar caixa (regra de texto acima, `DUPLICATE_NAME`); no máx. 10 tipos. |
 | I-07 | Operação / Dura | Limites de quantidade (RN-73, tabela abaixo): **ao gravar**, erro tipado `LIMIT_REACHED` (nunca descarta em silêncio); **na importação**, `LIMIT_EXCEEDED` (mesmo limite, arquivo rejeitado). |
-| I-08 | Dura | `position`: itens de checklist, inteiros 1..30 **únicos por `typeId`**; tarefas sem horário, inteiros >= 1 **únicos por `date`** e nulo nas com horário. Sem lacunas: sequência 1..n (o app renumera ao remover). |
+| I-08 | Dura | `position`: itens de checklist, inteiros 1..30 **únicos por `typeId`**; tarefas sem horário, inteiros >= 1 **únicos por `date`** e nulo nas com horário. **Itens de checklist:** sem lacunas, sequência 1..n (o app renumera ao remover). **Tarefas:** lacunas aceitas (remover, mudar a data, dar horário e a limpeza de concluídas não renumeram); só a ordem relativa importa, e a importação não rejeita nem renumera. |
 | I-09 | Dura | Todo ID gravado <= contador da sua entidade; ID único no escopo definido em "Convenções" (`sessions` globais; `fixedCopy` por semana, também <= `counters.fixed`). |
 | I-10 | Dura | `accepted` nulo <=> `adjustmentsAtAcceptance` nulo (nos dois sentidos); o valor congelado nunca muda depois (RN-26; isso é Operação). |
 | I-11 | Dura | Leitura defensiva: registro que não decodifica (forma, faixa, referência) não é exibido nem apagado em silêncio (erro `INCONSISTENT_RECORD`). Sobreposição **não** é motivo (I-05c). |
@@ -112,7 +112,7 @@ RN-73 manda "oferecer exportar ou remover" ao atingir 156 semanas. Caso de uso e
 | Título de tarefa, de item | 1..80 | RN-50, RN-77 |
 | Título de fixo e de atividade | 1..80 | **proposta, D-48 pendente** |
 | Nome de tipo | 1..30 | **proposta, D-48 pendente** |
-| Tarefas concluídas aceitas na importação | 5000 | proposta |
+| Tarefas concluídas aceitas na importação | sem limite de quantidade (só o tamanho do arquivo) | T-055 |
 | Tamanho do arquivo de importação | 25 MB (hipótese; fixar em 3x o `export-max.json` medido) | ARCHITECTURE seção 9 |
 
 ## Exemplos de registro
@@ -153,6 +153,7 @@ Problema: manter uma duplicata dos dados "até a próxima migração" reteria pa
 3. **Em falha**, a cópia permanece (é o que a recuperação usa), e a tela de recuperação e "Meu uso" (tela 18) mostram "cópia de segurança de AAAA-MM-DD guardada" com a ação **Descartar cópia** (`discardBackup()`, C-5) e o aviso de que ela contém dados que talvez você já tenha apagado.
 4. A proteção contra perda continua sendo o **arquivo exportado** (D-10); a tela 16 já sugere exportar antes de importar. Consequência aceita: após uma importação concluída não há como voltar ao estado anterior dentro do app (só por um arquivo exportado antes).
 5. Alinhamento pedido à Área 3 (UX): tela 24 e "Meu uso" declaram a retenção acima. Registrado em `AREA_HANDOFF.md`.
+6. Implementação (T-053, `persistence/backup.ts`): antes de apagar, o registro passa a `status: 'discard'`; a abertura seguinte repete a remoção dessa marca. Cada cópia tem um `id`, que `replaceAll` grava em `kv/replaced` na mesma transação da substituição: cópia com esse `id` é apagada na abertura mesmo sem a marca (app encerrado antes do descarte). A migração (T-059) deve gravar `kv/replaced` dentro da transação de upgrade. `kv/replaced` é uma chave nova, fora da exportação; a versão do banco não muda. Cópia refeita volta a `ready`. `data` guarda os registros crus, com chave, por store. A substituição (`persistence/exchange.replaceAll`) preserva `kv/device`, menos o aviso de limpeza de concluídas (RN-53).
 
 ### Despejo bruto da recuperação (`rotinafacil-raw`, G5)
 Arquivo `rotinafacil-raw-AAAA-MM-DD.json` gerado só na tela de recuperação, com o conteúdo cru de todos os stores (e, se existir, do registro de cópia, rotulado). É **texto claro**, **não passa pelos decodificadores** (pode conter registros corrompidos) e **não é importável**: `format` = `rotinafacil-raw` e a importação o recusa com `BAD_FORMAT`. Serve a quem for recuperar dados à mão ou com suporte. A tela avisa que o arquivo contém tudo sem cifra.
@@ -193,7 +194,7 @@ Raiz: `format` (`"rotinafacil-backup"`), `schemaVersion` (inteiro), `exportedAt`
     "subroutine": { "items": [
       {"id":9,"typeId":1,"text":"Responder e-mails","position":1,"done":false,"createdAt":1766200600,"updatedAt":1766200600}
     ] },
-    "settings": {"activeStart":360,"activeEnd":1320,"minGap":0,"exportReminderDays":14,"noticeText":"generic","reminders":[{"typeId":1,"enabled":true,"intervalMin":30}]},
+    "settings": {"weekStartDay":0,"activeStart":360,"activeEnd":1320,"minGap":0,"exportReminderDays":14,"noticeText":"generic","reminders":[{"typeId":1,"enabled":true,"intervalMin":30}]},
     "usage": {"phrasesTotal":0,"phrasesUnderstood":0},
     "meta": {"counters":{"type":5,"fixed":1,"activity":0,"session":0,"task":5,"subroutineItem":9}}
   }

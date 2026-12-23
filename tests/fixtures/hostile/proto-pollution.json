@@ -1,0 +1,9 @@
+{
+  "about": "Chaves de protótipo em vários níveis (SEC-11).",
+  "cases": [
+    {"name":"__proto__ na raiz","find":"\"format\":","put":"\"__proto__\": {\"HOSTIL\":1},\n  \"format\":","expect":["FORBIDDEN_KEY@"]},
+    {"name":"__proto__ em registro","find":"\"title\":\"Pagar boleto\"","put":"\"__proto__\":{\"HOSTIL\":1},\"title\":\"Pagar boleto\"","expect":["FORBIDDEN_KEY@"]},
+    {"name":"constructor.prototype","find":"\"noticeText\":\"generic\"","put":"\"noticeText\":\"generic\",\"constructor\":{\"prototype\":{\"HOSTIL\":1}}","expect":["FORBIDDEN_KEY@"]},
+    {"name":"prototype","find":"\"phrasesTotal\":3","put":"\"prototype\":{\"HOSTIL\":1},\"phrasesTotal\":3","expect":["FORBIDDEN_KEY@"]}
+  ]
+}

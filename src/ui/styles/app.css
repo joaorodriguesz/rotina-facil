@@ -1582,3 +1582,33 @@ html:has(.day-notice .notice.on) {
   min-width: 0;
   font-weight: 600;
 }
+
+/* Exportar e importar (tela 16). */
+.exchange section + section {
+  margin-top: 12px;
+}
+
+.plain-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f1f5f9;
+}
+
+.summary ul,
+.problems {
+  margin: 0;
+  padding-left: 20px;
+}

@@ -1,0 +1,9 @@
+{
+  "about": "Contador incoerente: menor que o maior ID (SEC-10).",
+  "cases": [
+    {"name":"tipo","find":"\"counters\":{\"type\":2","put":"\"counters\":{\"type\":1","expect":["COUNTER_BEHIND@data.types[1].id"]},
+    {"name":"tarefa","find":"\"task\":2","put":"\"task\":1","expect":["COUNTER_BEHIND@data.tasks[1].id"]},
+    {"name":"sessão","find":"\"session\":1","put":"\"session\":0","expect":["COUNTER_BEHIND@data.weeks[0].sessions[0].id"]},
+    {"name":"contador negativo","find":"\"fixed\":1,\"activity\"","put":"\"fixed\":-1,\"activity\"","expect":["OUT_OF_RANGE@data.meta.counters.fixed"]}
+  ]
+}

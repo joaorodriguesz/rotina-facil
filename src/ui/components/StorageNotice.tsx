@@ -6,8 +6,8 @@ import { t } from '../i18n/pt-BR';
 import { Icon } from './Icon';
 
 interface Props {
-  /** Gancho da exportação (T-054/T-058). Sem ele não há botão: a mensagem diz que ainda não dá para exportar. */
-  readonly onExport?: () => void;
+  /** Leva à exportação (tela 16). Sem ele não há botão (é o caso da própria tela 16). */
+  readonly onExport?: (() => void) | undefined;
 }
 
 export function StorageNotice({ onExport }: Props) {
@@ -23,7 +23,7 @@ export function StorageNotice({ onExport }: Props) {
         <div class="storage-notice" role="status">
           <Icon icon={faTriangleExclamation} />
           <div>
-            <p>{t('storage.readOnly')}</p>
+            <p>{t(status.stale ? 'storage.changed' : 'storage.readOnly')}</p>
             <button type="button" class="btn" onClick={() => window.location.reload()}>
               {t('storage.reload')}
             </button>
@@ -35,12 +35,10 @@ export function StorageNotice({ onExport }: Props) {
           <Icon icon={faTriangleExclamation} />
           <div>
             <p>{t('storage.full')}</p>
-            {onExport ? (
+            {onExport && (
               <button type="button" class="btn" onClick={onExport}>
                 {t('storage.export')}
               </button>
-            ) : (
-              <p>{t('storage.noExport')}</p>
             )}
           </div>
         </div>

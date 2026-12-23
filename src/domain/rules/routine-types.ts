@@ -55,7 +55,7 @@ export function buildInitialTypes(ids: readonly Id[], now: Timestamp): readonly 
 const invalid = (issues: readonly FieldIssue[]): DataError => ({ code: 'INVALID_RECORD', store: 'types', issues });
 
 /** Chave de comparação do nome: sem diferenciar maiúsculas nem caracteres invisíveis (RN-41, I-06). */
-function nameKey(name: string): string {
+export function typeNameKey(name: string): string {
   return name
     .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
     .replace(/\s+/g, ' ')
@@ -68,8 +68,8 @@ function nameKey(name: string): string {
 export function checkTypeName(name: string, others: readonly RoutineType[]): Result<string, DataError> {
   const problem = textProblem(name, 1, LIMITS.typeNameMax);
   if (problem !== null) return err(invalid([{ code: problem, path: 'name' }]));
-  const key = nameKey(name);
-  if (others.some((t) => nameKey(t.name) === key)) return err({ code: 'DUPLICATE_NAME', store: 'types' });
+  const key = typeNameKey(name);
+  if (others.some((t) => typeNameKey(t.name) === key)) return err({ code: 'DUPLICATE_NAME', store: 'types' });
   return ok(name);
 }
 

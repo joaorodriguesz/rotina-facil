@@ -3,6 +3,7 @@ import { claimWriterRole } from '../app/storage-status';
 import { purgeDoneTasks } from '../app/tasks';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
+import { ImportedNotice } from './components/ImportedNotice';
 import { StorageNotice } from './components/StorageNotice';
 import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
@@ -10,6 +11,7 @@ import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
+import { ExchangeScreen } from './screens/ExchangeScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
@@ -39,8 +41,11 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
   'nao-coube': { title: 'notFit.title', view: NotFitScreen },
   uso: { title: 'myUse.title', view: MyUseScreen },
+  exportar: { title: 'exchange.title', view: ExchangeScreen },
   subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
+
+const openExport = () => void (window.location.hash = '#/exportar');
 
 export function App() {
   const route = useRoute();
@@ -58,7 +63,8 @@ export function App() {
   }, [title]);
   return (
     <div class="app">
-      <StorageNotice />
+      <StorageNotice onExport={route === 'exportar' ? undefined : openExport} />
+      <ImportedNotice />
       <View />
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}

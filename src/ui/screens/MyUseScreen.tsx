@@ -73,7 +73,9 @@ export function MyUseScreen() {
             <p>{t(persist.text)}</p>
             <p>{t('myUse.notBackup')}</p>
             <p>{t('myUse.iphone')}</p>
-            <p>{t('storage.noExport')}</p>
+            <a class="btn" href="#/exportar">
+              {t('exchange.title')}
+            </a>
             {report.usedBytes !== null && (
               <>
                 <h2>{t('myUse.used')}</h2>

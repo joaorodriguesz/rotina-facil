@@ -1,0 +1,10 @@
+{
+  "about": "Referência inexistente (SEC-10).",
+  "cases": [
+    {"name":"tipo do fixo","find":"\"typeId\":1,\"days\"","put":"\"typeId\":99,\"days\"","expect":["DANGLING_REF@data.fixed[0].typeId"]},
+    {"name":"atividade da sessão","find":"\"activityId\":1","put":"\"activityId\":99","expect":["DANGLING_REF@data.weeks[0].sessions[0].activityId"]},
+    {"name":"tipo da tarefa","find":"\"typeId\":2,\"start\":600","put":"\"typeId\":99,\"start\":600","expect":["DANGLING_REF@data.tasks[1].typeId"]},
+    {"name":"tipo da subrotina","find":"\"typeId\":1,\"text\"","put":"\"typeId\":99,\"text\"","expect":["DANGLING_REF@data.subroutine.items[0].typeId"]},
+    {"name":"tipo do lembrete","find":"\"typeId\":1,\"enabled\"","put":"\"typeId\":99,\"enabled\"","expect":["DANGLING_REF@data.settings.reminders[0].typeId"]}
+  ]
+}

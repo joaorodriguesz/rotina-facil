@@ -161,6 +161,19 @@ export interface Counters {
   readonly subroutineItem: Id;
 }
 
+/** Estado completo que se exporta, importa e substitui (T-053). `kv/device` é do aparelho e fica de fora. */
+export interface AppState {
+  readonly types: readonly RoutineType[];
+  readonly fixed: readonly FixedItem[];
+  readonly activities: readonly Activity[];
+  readonly weeks: readonly Week[];
+  readonly tasks: readonly Task[];
+  readonly subroutineItems: readonly ChecklistItem[];
+  readonly settings: Settings;
+  readonly usage: Usage;
+  readonly counters: Counters;
+}
+
 /** Resposta do navegador ao pedido de armazenamento persistente (SEC-32, RN-76). */
 export type PersistResult = 'granted' | 'denied';
 
@@ -173,5 +186,7 @@ export interface TaskCleanupNotice {
 /** `kv/device`: estado deste aparelho, fora da exportação (DATA_MODEL). */
 export interface DeviceState {
   readonly persist?: PersistResult;
+  /** Última exportação da pessoa (D-45); importar um arquivo também a marca como agora. */
+  readonly lastExportAt?: Timestamp;
   readonly cleanup?: TaskCleanupNotice;
 }
