@@ -1,5 +1,6 @@
 // Apoio dos E2E com service worker (T-094, T-063, T-064): servidor próprio sob um subcaminho (opção `base`), que
 // dá para desligar de verdade, e perfil persistente (em contexto anônimo o Chromium recusa a instalação). Requer `npm run build` antes.
+// `openOffline`, `reopen` e `addFixed` servem pwa-offline (T-063) e pwa-flows (T-065).
 // Cada spec precisa de `test.use({ serviceWorkers: 'allow' })`: os outros E2E bloqueiam (playwright.config.ts).
 import { test as base, expect, chromium, type BrowserContext, type Page } from '@playwright/test';
 import { startServer } from './subpath-server.mjs';
@@ -40,3 +41,53 @@ export const cached = (page: Page) =>
     }
     return out;
   });
+
+/**
+ * Instala o service worker, pula o tutorial, desliga o servidor DE VERDADE e liga o modo sem rede do navegador
+ * (modo avião): daqui em diante tudo sai do aparelho. Relógio fixo, terça 01/12/2026 por padrão.
+ * `problems` reúne erros de console, violações de CSP e exceções; `outside`, pedidos a outra origem.
+ */
+export async function openOffline(
+  app: BrowserContext,
+  server: { app: string; origin: string; stop: () => Promise<unknown> },
+  now = '2026-12-01T12:00:00',
+) {
+  await app.clock.setFixedTime(now);
+  const page = await app.newPage();
+  const problems: string[] = [];
+  const outside: string[] = [];
+  // no contexto, e não na página: a janela aberta depois também é vigiada
+  app.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
+  app.on('weberror', (e) => problems.push(e.error().message));
+  app.on('request', (r) => r.url().startsWith(`${server.origin}/`) || r.url().startsWith('blob:') || outside.push(r.url()));
+  await openControlled(page, server.app);
+  // por teclado em todo o teste: não depende da guarda de toque duplo
+  await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
+  const before = await cached(page);
+  await server.stop();
+  // prova de que o servidor caiu (antes de cortar a rede do navegador): o que não está no pré-cache falha
+  expect(await page.evaluate(() => fetch('./manifest.webmanifest?x=1').then(() => 'respondeu', () => 'falhou'))).toBe(
+    'falhou',
+  );
+  await app.setOffline(true);
+  problems.length = 0; // o erro desse pedido é esperado
+  return { page, before, problems, outside };
+}
+
+/** Recarrega de verdade (trocar só o `#` não recarrega): quem entrega o app é o service worker. */
+export async function reopen(page: Page, url: string) {
+  await page.goto(url);
+  await page.reload();
+  await expect(page.getByRole('navigation')).toBeVisible();
+}
+
+/** Compromisso fixo pelo formulário; termina em "Meus itens". */
+export async function addFixed(page: Page, app: string, name: string, days = ['Seg'], start = '09:00', end = '10:00') {
+  await page.goto(`${app}#/novo`);
+  await page.getByRole('textbox', { name: 'Nome' }).fill(name);
+  for (const day of days) await page.getByRole('group', { name: 'Dias' }).getByRole('checkbox', { name: day }).press('Space');
+  await page.getByLabel('Início').fill(start);
+  await page.getByLabel('Fim').fill(end);
+  await page.getByRole('button', { name: 'Salvar', exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+}

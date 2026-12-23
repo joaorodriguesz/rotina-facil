@@ -2,52 +2,14 @@
 // o lembrete de exportar, exportar e "apagar todos os meus dados" funcionam, e apagar não quebra a abertura sem
 // rede. Relógio do navegador fixo; dados fictícios. Não é o app instalado numa janela própria: é o mesmo pacote,
 // service worker e armazenamento, numa aba do Chromium.
-import { expect, type BrowserContext, type Page } from '@playwright/test';
-import { cached, openControlled, test } from './pwa';
+import { expect, type Page } from '@playwright/test';
+import { addFixed, cached, openOffline, reopen, test } from './pwa';
 
 test.use({ serviceWorkers: 'allow' });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const reminder = (page: Page) => page.getByRole('region', { name: 'Lembrete de exportar' });
 const item = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
-
-/** Instala o service worker, pula o tutorial e desliga o servidor: daqui em diante tudo é sem rede. */
-async function openOffline(app: BrowserContext, server: { app: string; stop: () => Promise<unknown> }) {
-  await app.clock.setFixedTime('2026-12-01T12:00:00');
-  const page = await app.newPage();
-  const problems: string[] = [];
-  // no contexto, e não na página: a janela aberta depois também é vigiada (console, CSP e exceções)
-  app.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
-  app.on('weberror', (e) => problems.push(e.error().message));
-  await openControlled(page, server.app);
-  // por teclado em todo o teste: não depende da guarda de toque duplo
-  await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
-  const before = await cached(page);
-  await server.stop();
-  // prova de que o servidor caiu: o que não está no pré-cache falha
-  expect(await page.evaluate(() => fetch('./manifest.webmanifest?x=1').then(() => 'respondeu', () => 'falhou'))).toBe(
-    'falhou',
-  );
-  problems.length = 0; // o erro desse pedido é esperado
-  return { page, before, problems };
-}
-
-/** Recarrega de verdade (trocar só o `#` não recarrega): quem entrega o app é o service worker. */
-async function reopen(page: Page, url: string) {
-  await page.goto(url);
-  await page.reload();
-  await expect(page.getByRole('navigation')).toBeVisible();
-}
-
-async function addFixed(page: Page, app: string, name: string) {
-  await page.goto(`${app}#/novo`);
-  await page.getByRole('textbox', { name: 'Nome' }).fill(name);
-  await page.getByRole('group', { name: 'Dias' }).getByText('Seg', { exact: true }).click();
-  await page.getByLabel('Início').fill('09:00');
-  await page.getByLabel('Fim').fill('10:00');
-  await button(page, 'Salvar').press('Enter');
-  await expect(item(page, name)).toBeVisible();
-}
 
 /** Baixa pela tela 16 e devolve o conteúdo. */
 async function download(page: Page): Promise<string> {
