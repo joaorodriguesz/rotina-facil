@@ -14,6 +14,7 @@ import { createRulesInterpreter } from '../interpreter';
 import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
+import { retryPendingDiscard } from '../persistence/backup';
 import { openDb, type DataDb } from '../persistence/db';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { recordPhrase } from '../persistence/repositories/usage-repository';
@@ -104,7 +105,10 @@ export async function appDb(): Promise<Result<DataDb, DataError>> {
   if (opened) return ok(opened);
   await claimWriterRole(); // RN-75: a resposta vem antes da primeira gravação
   const result = await openDb(undefined, STORAGE_HOOKS);
-  if (result.ok) opened = result.value;
+  if (result.ok) {
+    opened = result.value;
+    void retryPendingDiscard({ canWrite: STORAGE_HOOKS.canWrite }); // SEC-34: cópia que não saiu da outra vez
+  }
   return result;
 }
 

@@ -6,7 +6,7 @@
 //   é apagado nem "consertado" em silêncio). Toda gravação passa pelo mesmo decodificador.
 // - Relógio: a persistência não lê hora; o carimbo vem pronto do caso de uso (`platform/clock.ts`).
 // Dentro de `runTransaction`, só aguarde métodos de `Tx`: aguardar outra coisa (timer, fetch) deixa a transação
-// confirmar sozinha e quebra a atomicidade. Migração do esquema (T-059) e cópia (T-053) não estão aqui.
+// confirmar sozinha e quebra a atomicidade. Migração do esquema (T-059) não está aqui; a cópia está em `backup.ts`.
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { isStoredDate, MAX_ID } from '../domain/model/stored-ranges';
@@ -185,6 +185,10 @@ export interface Tx {
   /** Grava (cria ou substitui) depois de decodificar o registro (mesmo código da leitura) e de checar I-09. */
   put<S extends EntityStoreName>(store: S, record: StoreRecords[S]): Promise<Result<StoreRecords[S], DataError>>;
   delete(store: EntityStoreName, key: number | string): Promise<Result<void, DataError>>;
+  /** Esvazia o store (substituição do estado, T-053). */
+  clear(store: EntityStoreName): Promise<Result<void, DataError>>;
+  /** Grava `kv/meta` inteiro: só a substituição do estado usa (os contadores vêm do estado importado). */
+  putCounters(counters: Counters): Promise<Result<Counters, DataError>>;
   /** Próximo ID da entidade; o contador é gravado nesta transação e nunca é reutilizado. */
   nextId(counter: keyof Counters): Promise<Result<Id, DataError>>;
   /** `nextId` + `build(id)` + `put`: cria um registro com ID novo. */
@@ -329,6 +333,20 @@ function makeTx(tx: IDBTransaction): Tx {
       guard(async () => {
         await wrap(tx.objectStore(store).delete(key));
         return ok(undefined);
+      }),
+
+    clear: (store) =>
+      guard(async () => {
+        await wrap(tx.objectStore(store).clear());
+        return ok(undefined);
+      }),
+
+    putCounters: (counters) =>
+      guard(async () => {
+        const decoded = decodeMeta({ counters });
+        if (!decoded.ok) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY.meta, issues: decoded.error.slice(0, MAX_ISSUES) });
+        await wrap(tx.objectStore(STORE.kv).put(decoded.value, KV_KEY.meta));
+        return ok(decoded.value.counters);
       }),
 
     advanceCounter: (counter, upTo) =>

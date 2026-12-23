@@ -5,3 +5,5 @@ export * from './decoders';
 export * from './storage-keys';
 export * from './channel';
 export * from './repositories';
+export * from './exchange';
+export * from './backup';

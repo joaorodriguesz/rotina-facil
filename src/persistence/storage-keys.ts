@@ -39,6 +39,11 @@ export const STORE = {
 
 export type EntityStoreName = Exclude<(typeof STORE)[keyof typeof STORE], 'kv'>;
 
+/** Banco de cópia: versão própria (não é a do esquema), um store e um único registro (T-053). */
+export const BACKUP_DB_VERSION = 1;
+export const BACKUP_STORE = 'backup';
+export const BACKUP_KEY = 'state';
+
 /** Chaves fixas do store `kv`. */
 export const KV_KEY = {
   settings: 'settings',
