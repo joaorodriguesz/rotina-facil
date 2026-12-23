@@ -1,13 +1,14 @@
 // Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
 // Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, takeNewPrefill, type ItemRef, type Items } from '../../app/items';
+import { findDraft, getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, takeNewPrefill, type EditTarget, type Items } from '../../app/items';
 import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { hasPreviousScreen } from '../routes';
+import { daysInWords } from './format';
 import { Editor } from './ItemFields';
 
 const TOUCHES: Record<string, readonly DraftError[]> = {
@@ -19,6 +20,7 @@ const TOUCHES: Record<string, readonly DraftError[]> = {
 };
 
 function failureKey(code: string, store: string | undefined): MessageKey {
+  if (code === 'NOT_FOUND') return 'items.gone';
   if (code === 'STORAGE_FULL') return 'review.full';
   if (code === 'READ_ONLY') return 'storage.readOnlyWrite';
   if (code === 'LIMIT_REACHED' && store === 'fixed') return 'form.limit.fixed';
@@ -46,7 +48,7 @@ function cancel(event: Event) {
   window.history.back();
 }
 
-function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromAdd?: boolean }) {
+function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fromAdd?: boolean }) {
   const [items, setItems] = useState<Items | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<DraftError>>(new Set());
@@ -57,7 +59,9 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
   const alive = useRef(true);
   // veio de "Adicionar aqui" (T-043): preenche o compromisso e volta ao Dia
   const [prefill] = useState(() => (editing ? null : takeNewPrefill()));
-  const leave = prefill ? () => void (window.location.hash = '#/dia') : toList;
+  // veio dos detalhes da Semana ou do Dia (tela 11): volta para lá
+  const origin = prefill ? 'dia' : editing?.from;
+  const leave = origin ? () => void (window.location.hash = `#/${origin}`) : toList;
 
   useEffect(() => {
     alive.current = true;
@@ -68,8 +72,7 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
       if (!loaded.ok) return setFailure('review.loadFailed');
       setItems(loaded.value);
       if (!editing) return setDraft({ ...blankDraft(0, 'fixed', '', loaded.value.context.types), ...prefill } as Draft);
-      const list: readonly Draft[] = editing.kind === 'fixed' ? loaded.value.fixed : loaded.value.activities;
-      const found = list.find((d) => d.key === editing.id);
+      const found = findDraft(loaded.value, editing);
       if (found) setDraft(found);
       else toList();
     };
@@ -84,7 +87,12 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
       <Icon icon={faArrowLeft} />
       <span>{t('items.cancel')}</span>
     </a>
-  ) : prefill ? (
+  ) : origin === 'semana' ? (
+    <a class="btn quiet back" href="#/semana">
+      <Icon icon={faArrowLeft} />
+      <span>{t('week.title')}</span>
+    </a>
+  ) : origin === 'dia' ? (
     <a class="btn quiet back" href="#/dia">
       <Icon icon={faArrowLeft} />
       <span>{t('day.title')}</span>
@@ -130,6 +138,15 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
     const again = next === 'fixed' ? prefill : null;
     change({ ...blankDraft(0, next, '', items.context.types), title: draft.title, typeId: draft.typeId, ...again } as Draft);
   };
+
+  // editar vale para o item inteiro, mesmo quando se chegou pelo bloco de um só dia (tela 11)
+  const saved = editing ? findDraft(items, editing) : undefined;
+  const scope =
+    saved === undefined
+      ? null
+      : saved.kind === 'fixed'
+        ? t('items.editAllFixed', { days: daysInWords(saved.days) })
+        : t('items.editActivity');
 
   const save = async () => {
     if (errors.length > 0) return setSubmitted(true);
@@ -190,6 +207,7 @@ function ItemForm({ editing, fromAdd = false }: { editing: ItemRef | null; fromA
         </>
       )}
       {failure && <Problem id={failure} />}
+      {scope && <p class="hint">{scope}</p>}
       {shown.length > 0 && <p class="hint">{t('form.fix')}</p>}
       <button
         type="button"

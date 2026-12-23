@@ -18,7 +18,7 @@ export async function requireType(tx: Tx, typeId: Id, store: string): Promise<Re
 }
 
 /** I-07 (RN-73): `count + adding` acima de `max` é `LIMIT_REACHED`; nunca descarta em silêncio. */
-export async function requireRoom(tx: Tx, store: 'fixed' | 'activities', adding: number, max: number): Promise<Result<true, DataError>> {
+export async function requireRoom(tx: Tx, store: 'fixed', adding: number, max: number): Promise<Result<true, DataError>> {
   const count = await tx.count(store);
   if (!count.ok) return count;
   if (count.value + adding > max) return err({ code: 'LIMIT_REACHED', store, details: { count: count.value, adding, max } });

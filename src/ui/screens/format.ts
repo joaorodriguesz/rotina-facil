@@ -48,3 +48,10 @@ export function timeMinutes(value: string, edge: 'start' | 'end'): number | null
   const minutes = Number(match[1]) * 60 + Number(match[2]);
   return edge === 'end' && minutes === 0 ? 1440 : minutes;
 }
+
+/** "segunda, quarta e sexta": sem repetir, na ordem da semana. */
+export function daysInWords(days: readonly number[]): string {
+  const names = [...new Set(days)].sort((a, b) => a - b).map((d) => t(`day.long.${d}` as MessageKey).toLocaleLowerCase('pt-BR'));
+  const last = names.pop() ?? '';
+  return names.length === 0 ? last : `${names.join(', ')} e ${last}`;
+}

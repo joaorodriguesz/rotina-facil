@@ -8,7 +8,7 @@ import type { Result } from '../../domain/result';
 import { runTransaction } from '../db';
 import type { DataDb, Tx } from '../db';
 import { STORE } from '../storage-keys';
-import { byId, requireRoom, requireType, stampAfter } from './shared';
+import { byId, requireType, stampAfter } from './shared';
 
 export interface NewActivityInput {
   readonly title: string;
@@ -24,9 +24,19 @@ export type ActivityPatch = Partial<NewActivityInput>;
 
 const STORES = [STORE.types, STORE.activities] as const;
 
+/** RN-73: o limite conta só as ativas; as arquivadas não ocupam vaga. */
+export async function requireActivityRoom(tx: Tx, adding: number): Promise<Result<true, DataError>> {
+  const all = await tx.getAll(STORE.activities);
+  if (!all.ok) return all;
+  const count = all.value.filter((a) => !a.archived).length;
+  const max = LIMITS.activitiesMax;
+  if (count + adding > max) return err({ code: 'LIMIT_REACHED', store: STORE.activities, details: { count, adding, max } });
+  return ok(true);
+}
+
 /** Cria a atividade dentro da transação: limite de 40 (RN-73), tipo existente (I-02), ID novo, decodificador na gravação. */
 export async function addActivityIn(tx: Tx, input: NewActivityInput, now: Timestamp): Promise<Result<Activity, DataError>> {
-  const room = await requireRoom(tx, STORE.activities, 1, LIMITS.activitiesMax);
+  const room = await requireActivityRoom(tx, 1);
   if (!room.ok) return room;
   const type = await requireType(tx, input.typeId, STORE.activities);
   if (!type.ok) return type;
@@ -41,8 +51,14 @@ export function getActivity(db: DataDb, id: Id): Promise<Result<Activity | null,
   return runTransaction(db, STORES, 'readonly', (tx) => tx.get(STORE.activities, id));
 }
 
-/** Todas as atividades, por `id`. Registro corrompido = `INCONSISTENT_RECORD` (nada é apagado). */
-export function listActivities(db: DataDb): Promise<Result<readonly Activity[], DataError>> {
+/** As atividades ativas, por `id`. Registro corrompido = `INCONSISTENT_RECORD` (nada é apagado). */
+export async function listActivities(db: DataDb): Promise<Result<readonly Activity[], DataError>> {
+  const all = await listAllActivities(db);
+  return all.ok ? ok(all.value.filter((a) => !a.archived)) : all;
+}
+
+/** Com as arquivadas: só para dar nome às sessões de semanas passadas. */
+export function listAllActivities(db: DataDb): Promise<Result<readonly Activity[], DataError>> {
   return runTransaction(db, STORES, 'readonly', async (tx) => {
     const all = await tx.getAll(STORE.activities);
     return all.ok ? ok(byId(all.value)) : all;
@@ -50,16 +66,19 @@ export function listActivities(db: DataDb): Promise<Result<readonly Activity[], 
 }
 
 export function updateActivity(db: DataDb, id: Id, patch: ActivityPatch, now: Timestamp): Promise<Result<Activity, DataError>> {
-  return runTransaction(db, STORES, 'readwrite', async (tx) => {
-    const current = await tx.get(STORE.activities, id);
-    if (!current.ok) return current;
-    if (current.value === null) return err({ code: 'NOT_FOUND', store: STORE.activities, key: id });
-    if (patch.typeId !== undefined && patch.typeId !== current.value.typeId) {
-      const type = await requireType(tx, patch.typeId, STORE.activities);
-      if (!type.ok) return type;
-    }
-    return tx.put(STORE.activities, { ...current.value, ...patch, id, updatedAt: stampAfter(now, current.value.createdAt) });
-  });
+  return runTransaction(db, STORES, 'readwrite', (tx) => updateActivityIn(tx, id, patch, now));
+}
+
+/** `updateActivity` dentro da transação de quem chama. Arquivada não se edita (`NOT_FOUND`). */
+export async function updateActivityIn(tx: Tx, id: Id, patch: ActivityPatch, now: Timestamp): Promise<Result<Activity, DataError>> {
+  const current = await tx.get(STORE.activities, id);
+  if (!current.ok) return current;
+  if (current.value === null || current.value.archived) return err({ code: 'NOT_FOUND', store: STORE.activities, key: id });
+  if (patch.typeId !== undefined && patch.typeId !== current.value.typeId) {
+    const type = await requireType(tx, patch.typeId, STORE.activities);
+    if (!type.ok) return type;
+  }
+  return tx.put(STORE.activities, { ...current.value, ...patch, id, updatedAt: stampAfter(now, current.value.createdAt) });
 }
 
 export function removeActivity(db: DataDb, id: Id): Promise<Result<void, DataError>> {

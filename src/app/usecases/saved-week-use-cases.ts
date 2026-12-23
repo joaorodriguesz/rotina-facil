@@ -80,7 +80,7 @@ interface Failure {
   error?: WeekUseCaseError;
 }
 
-const toCopy = (f: FixedItem): FixedCopy => ({
+export const toCopy = (f: FixedItem): FixedCopy => ({
   id: f.id, title: f.title, typeId: f.typeId, days: f.days, start: f.start, end: f.end, pairId: f.pairId,
 });
 
@@ -135,7 +135,7 @@ function stateOf(weekStart: DateStr, weekStartDay: DayOfWeek, loaded: Loaded, no
 }
 
 /** Blocos fixos da proposta: os da semana menos as supressões ("só esta ocorrência", RN-60/65). */
-function blocksOf(fixed: readonly FixedCopy[], suppressed: readonly Suppression[]): ProposalFixed[] {
+export function blocksOf(fixed: readonly FixedCopy[], suppressed: readonly Suppression[]): ProposalFixed[] {
   return fixed
     .map((f) => ({ id: f.id, start: f.start, end: f.end, days: f.days.filter((d) => !suppressed.some((s) => s.fixedId === f.id && s.day === d)) }))
     .filter((f) => f.days.length > 0);
@@ -155,7 +155,7 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
     },
     fixed: blocksOf(loaded.fixed, loaded.record?.suppressed ?? []),
     // Janela da própria atividade; sem ela, as janelas do tipo, sempre como preferência (RN-12, RN-13).
-    activities: loaded.activities.map((a) => ({
+    activities: loaded.activities.filter((a) => !a.archived).map((a) => ({
       id: a.id,
       sessions: a.sessions,
       minutes: a.sessionMinutes,
@@ -166,6 +166,49 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
   };
 }
 
+/**
+ * Regrava uma semana NÃO passada com os fixos vigentes (RN-65): renova a cópia, tira supressões que ficaram sem alvo (I-04) e
+ * marca "precisa reajustar" as sessões que um fixo cobre (RN-62), sem mover nem apagar; a que deixou de ser coberta perde a marca.
+ * Sem mudança de conteúdo, devolve o próprio registro.
+ */
+export function refreshWeek(week: Week, fixed: readonly FixedCopy[], suppressed: readonly Suppression[], now: number): Week {
+  const kept = suppressed.filter((s) => fixed.some((f) => f.id === s.fixedId && f.days.includes(s.day)));
+  // fixo suprimido que depois virou noturno: a madrugada da mesma noite (dentro desta semana) sai junto (RN-66)
+  const nights = kept.flatMap((s) => {
+    const first = fixed.find((f) => f.id === s.fixedId)!;
+    const second = first.end === 1440 && first.pairId !== null ? fixed.find((f) => f.pairId === first.pairId && f.id !== first.id) : undefined;
+    const day = ((s.day + 1) % 7) as Suppression['day'];
+    if (second === undefined || day === week.weekStartDay || !second.days.includes(day)) return [];
+    return kept.some((k) => k.fixedId === second.id && k.day === day) ? [] : [{ fixedId: second.id, day }];
+  });
+  const gone = [...kept, ...nights];
+  const blocks = blocksOf(fixed, gone);
+  const sessions = week.sessions.map((s) => {
+    const covered = blocks.some((f) => f.days.includes(s.day) && s.start < f.end && f.start < s.start + s.minutes);
+    return covered === s.needsReadjust ? s : { ...s, needsReadjust: covered };
+  });
+  const next: Week = { ...week, fixedCopy: fixed, suppressed: gone, sessions };
+  return content(next) === content(week) ? week : { ...next, updatedAt: Math.max(now, week.updatedAt) };
+}
+
+/** Depois de editar ou remover um fixo: atualiza, na mesma transação, a semana atual e as futuras gravadas (RF-16). */
+export async function refreshSavedWeeksIn(tx: Tx, clock: Clock, skip?: ReadonlySet<DateStr>): Promise<Result<void, DataError>> {
+  const fixed = await tx.getAll('fixed');
+  if (!fixed.ok) return fixed;
+  const weeks = await tx.getAll('weeks');
+  if (!weeks.ok) return weeks;
+  const copy = [...fixed.value].sort((a, b) => a.id - b.id).map(toCopy);
+  const today = clock.localNow().date;
+  for (const week of weeks.value) {
+    if (isPastWeek(week.weekStart, today) || skip?.has(week.weekStart)) continue;
+    const next = refreshWeek(week, copy, week.suppressed, clock.nowSeconds());
+    if (next === week) continue;
+    const saved = await saveWeekIn(tx, next);
+    if (!saved.ok) return saved;
+  }
+  return ok(undefined);
+}
+
 /** Houve proposta? Só a partir dela os ajustes contam (RN-28). Sem ela, todas as sessões são manuais e a contagem é 0. */
 function hasProposal(record: Week | null): boolean {
   return record !== null && (record.adjustments > 0 || record.sessions.some((s) => !s.manual));
@@ -173,7 +216,7 @@ function hasProposal(record: Week | null): boolean {
 
 const content = (w: Week): string => JSON.stringify({ ...w, updatedAt: 0 });
 
-async function transact<T>(
+export async function transact<T>(
   deps: SavedWeekDeps,
   mode: IDBTransactionMode,
   body: (tx: Tx) => Promise<Result<T, DataError>>,
@@ -245,7 +288,7 @@ const fixedKey = (f: FixedCopy): string => JSON.stringify([f.id, f.days, f.start
 
 /** Recusa a restauração que deixaria a semana inconsistente com o cadastro de agora. */
 function checkRestore(record: Week, current: Week | null, loaded: Loaded, seen: readonly FixedCopy[]): void {
-  if (record.sessions.some((s) => !loaded.activities.some((a) => a.id === s.activityId))) {
+  if (record.sessions.some((s) => !loaded.activities.some((a) => a.id === s.activityId && !a.archived))) {
     throw new WeekUseCaseError('ACTIVITY_NOT_FOUND');
   }
   const known = new Set(seen.map(fixedKey));

@@ -6,7 +6,7 @@ import type { Activity, FixedCopy, Id, RoutineType, Session, Suppression, Week }
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { addDays, diffDays, type DateStr, type DayOfWeek } from '../domain/time/calendar';
-import { listActivities } from '../persistence/repositories/activities-repository';
+import { listAllActivities } from '../persistence/repositories/activities-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
@@ -24,6 +24,10 @@ export interface WeekBlock {
   readonly kind: 'fixed' | 'session';
   /** Coluna 0..6, na ordem em que a semana começa. */
   readonly column: number;
+  /** Só em fixo: o registro da regra semanal (no par noturno, a metade tocada). */
+  readonly fixedId: Id | null;
+  /** Só em fixo: os dias em que o compromisso começa (no par noturno, os da 1ª metade). */
+  readonly itemDays: readonly DayOfWeek[];
   /** Só em sessão: o registro que o ajuste altera e a atividade dele. */
   readonly sessionId: Id | null;
   readonly activityId: Id | null;
@@ -96,11 +100,14 @@ export function weekBlocks(input: {
   const marks = new Map<string, readonly BlockMark[]>();
   for (const f of input.fixed) {
     const other = f.pairId === null ? undefined : input.fixed.find((o) => o.pairId === f.pairId && o.id !== f.id);
+    const itemDays = other !== undefined && f.start === 0 ? other.days : f.days;
     for (const day of f.days) {
       if (input.suppressed.some((s) => s.fixedId === f.id && s.day === day)) continue;
       out.push({
         key: `f${f.id}-${day}`,
         kind: 'fixed',
+        fixedId: f.id,
+        itemDays,
         sessionId: null,
         activityId: null,
         column: columnOf(day, input.weekStartDay),
@@ -124,6 +131,8 @@ export function weekBlocks(input: {
     out.push({
       key: `s${s.id}`,
       kind: 'session',
+      fixedId: null,
+      itemDays: [],
       sessionId: s.id,
       activityId: s.activityId,
       column: columnOf(s.day, input.weekStartDay),
@@ -190,8 +199,9 @@ export async function loadWeekView(
   const { state: week, context } = loaded;
   const settings = await getSettings(db.value);
   if (!settings.ok) return settings;
-  const activities = await listActivities(db.value);
+  const activities = await listAllActivities(db.value);
   if (!activities.ok) return activities;
+  const active = activities.value.filter((a) => !a.archived);
   // Banco novo ainda sem os tipos iniciais: não há nada a pintar.
   let types: readonly RoutineType[] = [];
   if (week.fixed.length > 0 || activities.value.length > 0) {
@@ -224,8 +234,8 @@ export async function loadWeekView(
     types,
     frozen: week.frozen,
     acceptance: acceptanceOf(week.record),
-    canBuild: !week.frozen && activities.value.length > 0,
-    ...weekSummary(db.value, week, context, activities.value),
+    canBuild: !week.frozen && active.length > 0,
+    ...weekSummary(db.value, week, context, active),
   });
 }
 

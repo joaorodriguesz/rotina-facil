@@ -129,17 +129,6 @@ describe('atividade: editar e remover', () => {
     expect(undone.activities).toEqual(before.activities);
     expect(undone.weeks).toEqual(before.weeks);
   });
-
-  it('RN-65a: com sessão em semana passada, não remove nada', async () => {
-    await create(activity);
-    await must(saveWeek(db, week('2025-12-08', 1)));
-    await must(saveWeek(db, week('2025-12-22', 1, 2)));
-    const before = await state();
-    const attempt = removeActivityUseCase(deps, 1).run(before);
-    await expect(attempt).rejects.toBeInstanceOf(ReviewUseCaseError);
-    await expect(removeActivityUseCase(deps, 1).run(before)).rejects.toMatchObject({ error: { code: 'REFERENCED_BY_PAST_WEEK' } });
-    expect(await state()).toEqual(before);
-  });
 });
 
 describe('formulário (app/items)', () => {

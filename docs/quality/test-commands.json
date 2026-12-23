@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Existem typecheck, build, static (check:static), static-selftest (T-002), ux, unit (Vitest, T-005), unit-node (node --test) trace (check:trace, G6) e coverage (T-006, G7: registro, não obrigatória). As demais suítes entram conforme TEST_STRATEGY seção 11, só quando o comando existir e rodar. T-007: e2e (Playwright com o Edge/Chrome já instalado; exige dist de npm run build; sem o navegador falha por ambiente) e check-size (G9, informativo).",
+  "note": "Preenchido por qa-testing. Cada suíte é uma LISTA (executável e argumentos). Executáveis permitidos: mvn, mvnw, gradle, gradlew, npm, npx, pnpm, yarn, ng, node. Argumentos só com letras, números e . _ / \\ - : = , @ % +. Existem typecheck, build, static (check:static), static-selftest (T-002), ux, unit (Vitest, T-005), unit-node (node --test) trace (check:trace, G6) e coverage (T-006, G7: registro, não obrigatória). As demais suítes entram conforme TEST_STRATEGY seção 11, só quando o comando existir e rodar. T-007: e2e (Playwright com o Edge/Chrome já instalado; exige dist de npm run build; sem o navegador falha por ambiente) e check-size (G9, informativo). T-008: webkit (G10, informativo, exige dist; saída 2 = não executado; não substitui o Safari do iPhone).",
   "suites": {
     "typecheck": {
       "cmd": [
@@ -91,6 +91,15 @@
       ],
       "required": true,
       "timeoutSec": 300
+    },
+    "webkit": {
+      "cmd": [
+        "npm",
+        "run",
+        "test:webkit"
+      ],
+      "required": false,
+      "timeoutSec": 900
     },
     "check-size": {
       "cmd": [

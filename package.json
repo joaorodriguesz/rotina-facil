@@ -28,7 +28,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "check:size": "node scripts/check-size.mjs",
     "measure:proposal": "node scripts/measure-proposal.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --project=chromium",
+    "test:webkit": "node scripts/run-webkit.mjs"
   },
   "dependencies": {
     "preact": "11.3.0"

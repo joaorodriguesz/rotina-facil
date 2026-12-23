@@ -137,6 +137,14 @@ Fora do escopo por desenho: DAST, Trivy, MASVS, testes de autorização (sem ser
 | G8 | axe: zero `serious`/`critical` | Bloqueia (D-56) |
 | G9 | Tamanho (500 KB comprimidos) e tempos (NFR-01/02/03) | Informativo, registra o medido |
 | G10 | WebKit (Playwright) | Informativo (R11): não substitui iPhone |
+
+**G10, como rodar (T-008):** `npm run build` e `npm run test:webkit` (suíte `webkit`, `"required": false`; projeto `webkit` de `playwright.config.ts`, separado do `chromium` obrigatório). Saída 0 passou; 1 rodou com falha; 2 **não executado** (sem o navegador, sem `dist` ou ambiente), nunca conta como aprovação. O CI não roda. `install.spec.ts` fica fora (abre o próprio Chromium). **O WebKit do Playwright não substitui o Safari do iPhone (R-03):** um resultado verde não verifica V1 a V8.
+
+**Primeira execução (2026-12-23, Windows):** 76 passaram e 40 falharam. 32 falharam só no fim, por violação de CSP (`style-src-elem`) causada pelo estilo que o próprio Playwright injeta no WebKit ao fotografar a tela (conferido: o app carregado não gera violação; cada `screenshot` gera uma): limitação da ferramenta. As outras 8 **não têm causa confirmada** (a investigar; nada foi corrigido):
+- `shell` (Tab não foca o link) e `tutorial` (foco não volta ao botão "Rever o tutorial"): hipótese de comportamento padrão do WebKit;
+- `my-use` ("Proteção concedida") e `storage` (`persist()` não contado): hipótese de o substituto de `navigator.storage.persist` do teste não valer no WebKit;
+- `adjust` e `e03`: estouraram 30 s ("Desfeito." não apareceu em `e03`);
+- `home` (virada da noite: relógio fixado não refletido na tela) e `types` (diálogo de remover não fechou): **possíveis defeitos do app**, a reproduzir.
 SonarQube não é previsto (custo e complexidade; COMPLEXITY_POLICY); a decisão fica com a pessoa se quiser.
 Testes instáveis: nova execução não vale como correção; instável é registrado e investigado, nunca repetido até passar.
 

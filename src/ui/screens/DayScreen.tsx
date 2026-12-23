@@ -3,7 +3,7 @@
 // (`BlockSheet`). Nomes são dados da pessoa: só como texto (SEC-01).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { dayEntries, focusDay, gapPrefill, localNow, nowMark, shiftDay, takeFocusedDay, type DayEntry } from '../../app/day-view';
-import { setNewPrefill, takeNotice } from '../../app/items';
+import { setEditTarget, setNewPrefill, takeNotice, type ItemRef } from '../../app/items';
 import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import type { DateStr } from '../../domain/time/calendar';
@@ -135,6 +135,9 @@ export function DayScreen() {
   const [problem, setProblem] = useState<WeekErrorCode | null>(null);
   const [saved] = useState(takeNotice);
   const [showSaved, setShowSaved] = useState(saved !== null);
+  const [removedText, setRemovedText] = useState<MessageKey | null>(null);
+  const removedLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => removedLine.current?.focus({ preventScroll: true }), [removedText]);
   const latest = useRef(0);
   const running = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -157,6 +160,7 @@ export function DayScreen() {
     setProblem(null);
     setNotice(null);
     setShowSaved(false);
+    setRemovedText(null);
   };
   // parte sempre do último dia pedido, e não do que ainda está na tela
   const go = (direction: -1 | 1) => {
@@ -206,8 +210,20 @@ export function DayScreen() {
   const adjusted = (kind: AdjustKind, undo: UndoStep) => {
     setSheet(null);
     setProblem(null);
+    setRemovedText(null);
     setNotice({ message: `adjust.saved.${kind}`, undo });
     load();
+  };
+  const removed = (message: MessageKey) => {
+    setSheet(null);
+    move();
+    setRemovedText(message);
+    load();
+  };
+  const edit = (block: WeekBlock, item: ItemRef) => {
+    focusDay(view!.days[block.column]!.date);
+    setEditTarget({ ...item, from: 'dia' });
+    window.location.hash = '#/editar';
   };
 
   return (
@@ -243,6 +259,11 @@ export function DayScreen() {
             </a>
           </>
         )}
+        {removedText && (
+          <p class="success" role="status" tabIndex={-1} ref={removedLine}>
+            {t(removedText)}
+          </p>
+        )}
         {failed && (
           <div class="stack">
             <p class="error" role="alert">
@@ -274,6 +295,8 @@ export function DayScreen() {
                 onChange={(next) => setSheet(next.kind === 'add' ? { ...next, column } : next)}
                 onSaved={adjusted}
                 onLock={lock}
+                onRemoved={removed}
+                onEdit={edit}
                 onClose={() => setSheet(null)}
               />
             )}
