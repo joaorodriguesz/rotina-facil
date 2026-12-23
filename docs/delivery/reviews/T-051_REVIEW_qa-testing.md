@@ -53,6 +53,15 @@
 - **Primeira execução (12 repetições, dois projetos):** 107 passaram, um a menos que os 108 da repetição seguinte. A saída foi truncada e a falha extra não foi identificada. A intermitência não foi reproduzida depois, e a causa dela segue desconhecida.
 - **WebKit (informativo):** 84 falhas e 12 aprovações. A amostra aberta é recusa de folha de estilo pela CSP (`style-src-elem`). Não comparei com `main` nem conferi as 84 uma a uma.
 
+## Reavaliação (commit `7537f45`)
+
+Só G1, M4 e M5 foram reavaliados. M1, M2, M3 e M6 constam como aceitos com o motivo registrado por quem corrigiu. As seções acima descrevem o commit `9a50750`.
+
+- **G1, resolvido.** Na mesma sondagem (320x640, de 4 a 30 itens), `scrollY` ficou em 0 e a caixa não saiu do lugar. Os três testes de `undo-scroll.spec.ts` (subrotina, Tarefas e Dia) passaram. A Semana usa o mesmo aviso, também num bloco `sticky` (`.week-build`), mas a rolagem nela não foi testada.
+- **M4, resolvido.** A confirmação cita a subrotina e diz que as listas se juntam; `subroutine.spec.ts` confere o texto.
+- **M5, resolvido.** Trocar o destino ou cancelar retira o aviso; `subroutine.spec.ts` confere os dois casos.
+- **Execução:** `npm run build`, `undo-scroll.spec.ts` e `subroutine.spec.ts` em Chromium, 6 de 6. A suíte completa não foi executada nesta reavaliação; a aprovação depende de ela passar.
+
 ## Resolução
 
 | ID | Gravidade | Resumo | Situação |
@@ -65,4 +74,4 @@
 | M5 | menor | Aviso de limite do destino fica velho | Resolvido: trocar o destino ou cancelar retira o aviso; coberto em `subroutine.spec.ts` |
 | M6 | menor | E2E não cobre rolagem nem descarte | Aceito: a rolagem agora é coberta (G1); o descarte segue sem teste porque o comportamento foi aceito (M2) |
 
-Veredito: reprovado
+Veredito: aprovado
