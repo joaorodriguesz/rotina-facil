@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { claimWriterRole } from '../app/storage-status';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
+import { StorageNotice } from './components/StorageNotice';
 import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
@@ -40,12 +42,15 @@ export function App() {
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
   const [tutorial, setTutorial] = useState(false);
+  // RN-75: a primeira aba aberta é a escritora, mesmo parada numa tela que não lê o banco
+  useEffect(() => void claimWriterRole(), []);
   useEffect(() => void needsTutorial().then(setTutorial), []);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
   return (
     <div class="app">
+      <StorageNotice />
       <View />
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}

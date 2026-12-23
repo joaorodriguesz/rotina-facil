@@ -20,6 +20,7 @@ import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
+import { claimWriterRole, STORAGE_HOOKS } from './storage-status';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
 export interface ReviewContext {
@@ -101,7 +102,8 @@ let opened: DataDb | null = null;
 /** Conexão do app, aberta na primeira vez que alguém precisa dela. Falha não fica guardada. */
 export async function appDb(): Promise<Result<DataDb, DataError>> {
   if (opened) return ok(opened);
-  const result = await openDb();
+  await claimWriterRole(); // RN-75: a resposta vem antes da primeira gravação
+  const result = await openDb(undefined, STORAGE_HOOKS);
   if (result.ok) opened = result.value;
   return result;
 }

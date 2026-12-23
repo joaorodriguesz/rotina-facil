@@ -94,7 +94,8 @@ export async function loadTypes(clock: Clock = systemClock, open: typeof appDb =
   const db = await open();
   if (!db.ok) return db;
   const seeded = await seedInitialTypes(db.value, clock.nowSeconds());
-  if (!seeded.ok) return seeded;
+  // aba somente leitura (RN-75): não grava os iniciais, só mostra o que há
+  if (!seeded.ok && seeded.error.code !== 'READ_ONLY') return seeded;
   return loadTypesUsage(db.value);
 }
 

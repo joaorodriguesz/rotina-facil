@@ -1470,3 +1470,23 @@ html:has(.day-notice .notice.on) {
 .tutorial-actions .hidden {
   visibility: hidden;
 }
+
+/* T-044: avisos de armazenamento (tela 19). Ícone e texto, nunca só cor. */
+.storage-notice {
+  display: flex;
+  gap: 10px;
+  margin: calc(8px + env(safe-area-inset-top)) 16px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.storage-notice.full {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.storage-notice p {
+  margin: 0 0 8px;
+}

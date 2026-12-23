@@ -2,7 +2,7 @@
 // Mesmo padrão de `entities.ts`: `unknown` entra, objeto NOVO e tipado sai, ou só caminhos e códigos (nunca valores).
 import { err, ok } from '../../domain/result';
 import { DEFAULT_SETTINGS, EXPORT_REMINDER_DAYS_MAX, EXPORT_REMINDER_DAYS_MIN, MIN_GAP_VALUES, NOTICE_TEXTS, REMINDERS_MAX, REMINDER_INTERVALS, USAGE_MAX } from '../../domain/model/settings';
-import type { ReminderInterval, ReminderSetting, Settings, Usage } from '../../domain/model/types';
+import type { DeviceState, PersistResult, ReminderInterval, ReminderSetting, Settings, Usage } from '../../domain/model/types';
 import { Issues, join, readBool, readDay, readEnum, readGridMinute, readId, readInt, readList, readObject } from './common';
 import type { Decoded } from './entities';
 
@@ -88,4 +88,17 @@ export function decodeUsage(raw: unknown): Decoded<Usage> {
   }
   if (!issues.empty || phrasesTotal === undefined || phrasesUnderstood === undefined) return err(issues.list);
   return ok({ phrasesTotal, phrasesUnderstood });
+}
+
+const PERSIST_RESULTS: readonly PersistResult[] = ['granted', 'denied'];
+
+/** `kv/device` (T-044): `persist` é opcional; tarefas seguintes acrescentam as próprias chaves aqui. */
+export function decodeDevice(raw: unknown): Decoded<DeviceState> {
+  const issues = new Issues();
+  const present = typeof raw === 'object' && raw !== null && Object.hasOwn(raw, 'persist');
+  const o = readObject(raw, present ? ['persist'] : [], '', issues);
+  if (o === null) return err(issues.list);
+  if (!present) return ok({});
+  const persist = readEnum(o.persist, 'persist', issues, PERSIST_RESULTS);
+  return persist === undefined ? err(issues.list) : ok({ persist });
 }

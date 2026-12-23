@@ -37,6 +37,7 @@ export interface ReviewScreenProps {
 
 function failureKey({ code, store }: SaveFailure): MessageKey {
   if (code === 'STORAGE_FULL') return 'review.full';
+  if (code === 'READ_ONLY') return 'storage.readOnlyWrite';
   if (code === 'NOT_FOUND' && store === 'types') return 'review.typeRemoved';
   if (code === 'LIMIT_REACHED' && store === 'fixed') return 'review.limit.fixed';
   if (code === 'LIMIT_REACHED' && store === 'activities') return 'review.limit.activities';
