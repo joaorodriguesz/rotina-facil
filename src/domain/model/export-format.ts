@@ -1,5 +1,6 @@
 // Identidade do arquivo de exportação (T-054; DATA_MODEL "Formato do arquivo de exportação"; RF-19, D-45).
-// Só regras puras sem I/O: o texto canônico e (T-055) o validador ficam em `persistence/exchange` (D-68).
+// Só regras puras sem I/O: o texto canônico e o validador (T-055) ficam em `persistence/exchange` (D-68).
+import { LIMITS } from '../limits';
 import { isValidDate } from '../time/calendar';
 import type { DateStr } from '../time/calendar';
 
@@ -25,6 +26,11 @@ export function headerProblems(header: ExportHeader): readonly (keyof ExportHead
   if (at === null || !isValidDate(at[1])) problems.push('exportedAt');
   if (!APP_VERSION.test(header.appVersion)) problems.push('appVersion');
   return problems;
+}
+
+/** Limite de importação (D-48): conferir `File.size` antes de ler o arquivo. */
+export function importSizeAllowed(bytes: number): boolean {
+  return bytes <= LIMITS.importFileMaxBytes;
 }
 
 /** `rotinafacil-AAAA-MM-DD.json`, com a data local de quem exporta. */

@@ -89,6 +89,27 @@ async function commit(
 
 const same = (a: Task | null, b: Task | null): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/**
+ * I-08: a tarefa que volta a uma posição já ocupada no dia (outra foi criada depois do passo) vai para o fim. Sem isto o
+ * app guardaria, e exportaria, um arquivo que a própria importação recusa.
+ */
+function freePositions(tasks: readonly Task[], changes: readonly Change[]): readonly Change[] {
+  const next = new Map(tasks.map((t) => [t.id, t]));
+  for (const c of changes) {
+    if (c.after === null) next.delete(c.id);
+    else next.set(c.id, c.after);
+  }
+  return changes.map((c) => {
+    const after = c.after;
+    if (after === null || after.position === null) return c;
+    const all = [...next.values()];
+    if (!all.some((t) => t.id !== c.id && t.date === after.date && t.position === after.position)) return c;
+    const moved = { ...after, position: nextPosition(all, after.date) };
+    next.set(c.id, moved);
+    return { ...c, after: moved };
+  });
+}
+
 function restore(deps: TaskDeps, box: { changes: readonly Change[] | null }): UseCase<readonly Task[]> {
   const back: { changes: readonly Change[] | null } = { changes: null };
   return {
@@ -103,7 +124,7 @@ function restore(deps: TaskDeps, box: { changes: readonly Change[] | null }): Us
           if (!same(tasks.find((t) => t.id === c.id) ?? null, c.after)) throw new TaskUseCaseError('CHANGED');
           out.push({ id: c.id, before: c.after, after: c.before });
         }
-        return ok(out);
+        return ok(freePositions(tasks, out));
       });
       back.changes = done.changes;
       return done.tasks;

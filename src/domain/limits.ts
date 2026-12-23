@@ -19,7 +19,7 @@ export const LIMITS = {
   itemTitleMax: 80,
   /** proposta, D-48 pendente */
   typeNameMax: 30,
-  /** proposta (importação) */
+  /** folga para a posição de tarefa (com `activeTasksMax`); a importação NÃO limita concluídas (T-055: o app não limita) */
   doneTasksImportMax: 5000,
   /** hipótese; fixar em 3x o export-max.json medido (ARCHITECTURE seção 9) */
   importFileMaxBytes: 25 * 1024 * 1024,
