@@ -12,6 +12,7 @@ import { DayScreen } from './screens/DayScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
+import { MyUseScreen } from './screens/MyUseScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
@@ -34,6 +35,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   'novo-tipo': { title: 'types.newTitle', view: NewTypeScreen },
   'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
   'nao-coube': { title: 'notFit.title', view: NotFitScreen },
+  uso: { title: 'myUse.title', view: MyUseScreen },
 };
 
 export function App() {
