@@ -7,7 +7,6 @@ export const ptBR = {
   'nav.week': 'Semana',
   'nav.day': 'Dia',
   'nav.add': 'Adicionar',
-  'nav.tasks': 'Tarefas',
   'nav.more': 'Mais',
   'home.title': 'Início',
   'home.now': 'Agora',

@@ -34,8 +34,8 @@
 | Pessoa única | J8. Subrotina de um tipo (ex.: Trabalho: fazer tarefa X, falar com fulano, mandar email para xpo) | Adicionar (03) com “dentro de Trabalho: …” → Revisar (22) → Subrotina (21) → marcar feitos; lembrete a cada 30 min (23) enquanto houver pendentes em bloco ativo | Tipo não reconhecido (pergunta); mais de 30 itens; notificação do sistema indisponível (lembrete só dentro do app) |
 
 ## Fluxos e arquitetura da informação
-- **Navegação principal:** barra inferior com 4 destinos e um botão central: Semana · Dia · **[+ Adicionar]** · Tarefas · Mais (D-33). Padrão de barra inferior em aplicativos móveis (Material 3, HIG): boa prática; o botão central de ação é escolha de projeto.
-- **Mais** abre: Tipos de rotina, Configurações, Exportar e importar (onde fica “Apagar todos os meus dados”, tela 24), Meu uso, Instalar no celular, Boas-vindas. O rodapé da tela Mais mostra a versão e o crédito “Ícones: Font Awesome Free, CC BY 4.0” (local fixado; repetido no rodapé das Boas-vindas, D-40).
+- **Navegação principal:** barra inferior com 4 destinos e um botão central: Início · Semana · **[+ Adicionar]** · Dia · Mais (D-33, revista por D-83 e D-84). Padrão de barra inferior em aplicativos móveis (Material 3, HIG): boa prática; o botão central de ação é escolha de projeto.
+- **Mais** abre: Tarefas (D-84), Tipos de rotina, Configurações, Exportar e importar (onde fica “Apagar todos os meus dados”, tela 24), Meu uso, Instalar no celular, Boas-vindas. O rodapé da tela Mais mostra a versão e o crédito “Ícones: Font Awesome Free, CC BY 4.0” (local fixado; repetido no rodapé das Boas-vindas, D-40).
 - **Entrada:** primeira abertura (sem dados) → Boas-vindas; com dados → Semana.
 - Telas de tarefa (03, 05, 06, 10, 11, 12, 14–16, 18, 19) usam botão Voltar no topo; a barra inferior some nos fluxos de confirmação (06, 05, 10, 11, 12, 17) para reduzir saídas acidentais.
 - Fluxo completo com ações e condições: `docs/ux/diagrams/screen-flow.drawio` (24 telas, 2 inícios, 72 setas).

@@ -19,6 +19,9 @@ export function MoreScreen() {
   return (
     <Screen title={t('more.title')}>
       <div class="stack">
+        <a class="btn" href="#/tarefas">
+          {t('tasks.title')}
+        </a>
         <a class="btn" href="#/tipos">
           {t('types.menu')}
         </a>
