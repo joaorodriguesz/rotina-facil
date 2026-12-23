@@ -1,10 +1,11 @@
-// Exportar e importar (T-057; RF-19, RN-62, RN-71, RN-72, D-45, SEC-34; contrato C-4). Sem interface (T-058).
+// Exportar e importar (T-057; RF-19, RN-62, RN-71, RN-72, D-45, SEC-34; contrato C-4). Interface: tela 16 (T-058).
 // Importar: prévia (nada muda) -> confirmação -> cópia de segurança -> substituição numa transação -> conferência ->
 // descarte da cópia. Depois de concluída não há como voltar ao estado anterior dentro do app.
 import type { DataError } from '../domain/model/data-error';
 import { exportFileName, headerProblems, importSizeAllowed } from '../domain/model/export-format';
 import type { ImportError, ImportWarnings } from '../domain/model/import-error';
 import type { AppState } from '../domain/model/types';
+import { buildInitialTypes, INITIAL_TYPE_COUNT } from '../domain/rules/routine-types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { createBackup, discardBackup } from '../persistence/backup';
@@ -15,6 +16,8 @@ import { STORAGE_KEYS } from '../persistence/storage-keys';
 import { isoWithOffset, systemClock, type Clock } from '../platform/clock';
 import { EMPTY_ENTRY, setEntry } from './entry';
 import { appDb } from './review';
+
+export { canShareFile, copyText, downloadTextFile, shareTextFile } from '../platform/file-io';
 
 /** Injetado pelo build (`vite.config.ts`); ausente nos testes. */
 declare const __APP_VERSION__: string;
@@ -37,6 +40,16 @@ export interface ExportFile {
 }
 
 /**
+ * Aparelho em que os tipos iniciais ainda não foram gravados (só tarefas, ou nada): o arquivo os leva mesmo assim,
+ * porque sem o tipo padrão ele não seria aceito na importação. Só em memória.
+ */
+function withInitialTypes(state: AppState, now: number): AppState {
+  if (state.types.length > 0) return state;
+  const ids = Array.from({ length: INITIAL_TYPE_COUNT }, (_, i) => state.counters.type + i + 1);
+  return { ...state, types: buildInitialTypes(ids, now), counters: { ...state.counters, type: ids.at(-1)! } };
+}
+
+/**
  * Só lê (vale também em aba somente leitura) e NÃO marca a última exportação: gerar o texto não prova que a pessoa
  * ficou com ele. Depois de baixar, compartilhar ou copiar, chame `markExported`.
  */
@@ -52,7 +65,7 @@ export async function exportData({ clock = systemClock, open = appDb, appVersion
   if (problems.length > 0) {
     return err({ code: 'INVALID_RECORD', issues: problems.map((path) => ({ code: 'OUT_OF_RANGE', path })) });
   }
-  return ok({ filename: exportFileName(header.exportedAt.slice(0, 10)), text: canonicalize(state.value, header) });
+  return ok({ filename: exportFileName(header.exportedAt.slice(0, 10)), text: canonicalize(withInitialTypes(state.value, clock.nowSeconds()), header) });
 }
 
 /** D-45: grava `lastExportAt` = agora. `READ_ONLY` na aba somente leitura. */
@@ -65,6 +78,16 @@ export async function markExported({ clock = systemClock, open = appDb }: Exchan
     const saved = await tx.putDevice({ ...device.value, lastExportAt: clock.nowSeconds() });
     return saved.ok ? ok(undefined) : saved;
   });
+}
+
+/** Dias de calendário desde a última exportação; `null` = nunca (ou não deu para ler). */
+export async function daysSinceExport({ clock = systemClock, open = appDb }: ExchangeOptions = {}): Promise<number | null> {
+  const db = await open();
+  if (!db.ok) return null;
+  const device = await runTransaction(db.value, [], 'readonly', (tx) => tx.device());
+  if (!device.ok || device.value.lastExportAt === undefined) return null;
+  const day = (seconds: number): number => Math.floor((seconds + clock.utcOffsetMinutes() * 60) / 86_400);
+  return Math.max(0, day(clock.nowSeconds()) - day(device.value.lastExportAt));
 }
 
 export type EntityName = 'types' | 'fixed' | 'activities' | 'weeks' | 'tasks' | 'subroutineItems';

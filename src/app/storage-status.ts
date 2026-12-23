@@ -5,6 +5,7 @@ import type { DataError } from '../domain/model/data-error';
 import type { PersistResult } from '../domain/model/types';
 import { ok } from '../domain/result';
 import type { Result } from '../domain/result';
+import { listenChannel, type ChannelLike } from '../persistence/channel';
 import { runTransaction, type DataDb, type DbHooks } from '../persistence/db';
 import { STORAGE_KEYS, STORE } from '../persistence/storage-keys';
 import { claimWriter, type WriterChannel } from '../platform/single-writer';
@@ -15,6 +16,8 @@ export interface StorageStatus {
   readonly readOnly: boolean;
   /** A última gravação falhou por falta de espaço: nada foi gravado nem apagado. */
   readonly full: boolean;
+  /** Aba somente leitura: a escritora avisou que os dados mudaram (T-057, M5). */
+  readonly stale?: boolean;
 }
 
 let status: StorageStatus = { readOnly: false, full: false };
@@ -29,7 +32,7 @@ export function subscribeStorageStatus(listener: (next: StorageStatus) => void):
 
 function update(patch: Partial<StorageStatus>): void {
   const next = { ...status, ...patch };
-  if (next.readOnly === status.readOnly && next.full === status.full) return;
+  if (next.readOnly === status.readOnly && next.full === status.full && next.stale === status.stale) return;
   status = next;
   listeners.forEach((listener) => listener(status));
 }
@@ -44,9 +47,17 @@ export function claimWriterRole(): Promise<boolean> {
     openChannel: typeof BroadcastChannel === 'function' ? () => new BroadcastChannel(STORAGE_KEYS.channelName) as WriterChannel : undefined,
   }).then((writer) => {
     update({ readOnly: !writer });
+    if (!writer) listenForChanges();
     return writer;
   });
   return role;
+}
+
+function listenForChanges(): void {
+  if (typeof BroadcastChannel !== 'function') return;
+  listenChannel(new BroadcastChannel(STORAGE_KEYS.channelName) as ChannelLike, (action) => {
+    if (action === 'showReload') update({ stale: true });
+  });
 }
 
 /** Resultado do último pedido de armazenamento persistente (tela 18, T-045); `null` = ainda não pedido. */

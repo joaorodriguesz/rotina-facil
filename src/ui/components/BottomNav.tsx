@@ -18,6 +18,7 @@ export function BottomNav({ route }: { route: Route }) {
     'nao-coube': 'semana',
     uso: 'mais',
     subrotina: 'mais',
+    exportar: 'mais',
   };
   const shown: Route = parent[route] ?? route;
   const current = (target: Route) => (shown === target ? 'page' : undefined);
