@@ -5,6 +5,7 @@
 // Proposta (T-042; RF-11, RN-25..27): travar e destravar nos detalhes; "Aceitar semana" é a ação principal depois de montada;
 // "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { setEditTarget, takeNotice, type ItemRef } from '../../app/items';
 import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
@@ -220,6 +221,9 @@ export function WeekScreen() {
   const latest = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
+  // "Salvo." da edição aberta daqui, ou o que foi removido (tela 11)
+  const [done, setDone] = useState<MessageKey | null>(() => (takeNotice() ? 'items.saved' : null));
+  const doneLine = useRef<HTMLParagraphElement>(null);
   const [status, setStatus] = useState<Status>(null);
   const running = useRef(false);
   // última semana pedida: a navegação parte dela, e não da que ainda está na tela
@@ -247,6 +251,7 @@ export function WeekScreen() {
   const go = (direction: -1 | 1) => {
     const next = view && neighborDate(view, direction, asked.current);
     if (!next) return;
+    setDone(null);
     setStatus(null);
     setNotice(null);
     asked.current = next;
@@ -256,6 +261,7 @@ export function WeekScreen() {
   const build = () => {
     if (!view || running.current) return;
     running.current = true;
+    setDone(null);
     setNotice(null);
     setStatus(BUSY);
     const done = (result: BuildOutcome) => {
@@ -275,6 +281,7 @@ export function WeekScreen() {
   const step = (change: AdjustChange, message: MessageKey) => {
     if (!view || running.current) return;
     running.current = true;
+    setDone(null);
     setNotice(null);
     setStatus(null);
     applyAdjust(view.days[0]!.date, change).then(
@@ -299,10 +306,28 @@ export function WeekScreen() {
 
   const saved = (kind: AdjustKind, undo: UndoStep) => {
     setSheet(null);
+    setDone(null);
     setStatus(null);
     setNotice({ message: `adjust.saved.${kind}`, undo });
     load();
   };
+  const removed = (message: MessageKey) => {
+    setSheet(null);
+    setStatus(null);
+    setNotice(null);
+    setDone(message);
+    load();
+  };
+  // o bloco que abriu a folha saiu da tela: o foco vai para o que aconteceu
+  useEffect(() => {
+    if (done && done !== 'items.saved') doneLine.current?.focus({ preventScroll: true });
+  }, [done]);
+  const edit = (_block: WeekBlock, item: ItemRef) => {
+    focusWeek(view!.days[0]!.date);
+    setEditTarget({ ...item, from: 'semana' });
+    window.location.hash = '#/editar';
+  };
+  const readjust = view && !view.frozen ? view.blocks.filter((b) => b.marks.includes('readjust')).length : 0;
 
   const shown = view ? filterBlocks(view.blocks, filter) : [];
   // só os tipos presentes na semana (e o escolhido, para poder desligar em outra semana)
@@ -349,6 +374,11 @@ export function WeekScreen() {
           </div>
         )}
         {!failed && !view && <p role="status">{t('week.loading')}</p>}
+        {done && (
+          <p class="success" role="status" tabIndex={-1} ref={doneLine}>
+            {t(done)}
+          </p>
+        )}
         {view && (
           <>
             <div class="week-nav">
@@ -378,6 +408,12 @@ export function WeekScreen() {
                   {t('week.accepted', { count: view.acceptance.adjustments })}
                   {view.acceptance.after > 0 && ` ${t('week.acceptedAfter', { count: view.acceptance.after })}`}
                 </span>
+              </p>
+            )}
+            {readjust > 0 && (
+              <p class="adjust-warn">
+                <Icon icon={faTriangleExclamation} />
+                <span>{t(readjust === 1 ? 'week.readjustOne' : 'week.readjustMany', { count: readjust })}</span>
               </p>
             )}
             {view.canBuild && view.pending > 0 && <p class="hint">{t('week.pending')}</p>}
@@ -426,7 +462,7 @@ export function WeekScreen() {
               </button>
             )}
             {sheet && (
-              <Sheet view={view} state={sheet} options={options} onChange={setSheet} onSaved={saved} onLock={lock} onClose={() => setSheet(null)} />
+              <Sheet view={view} state={sheet} options={options} onChange={setSheet} onSaved={saved} onLock={lock} onRemoved={removed} onEdit={edit} onClose={() => setSheet(null)} />
             )}
           </>
         )}

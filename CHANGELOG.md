@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- T-048 (RF-16, RN-60, RN-61): tela 11 nos detalhes da Semana e do Dia. Remover um compromisso fixo ou uma sessão pergunta "Só esta ocorrência" ou "Todas", com "Cancelar" em foco; editar o item pelos detalhes volta à mesma tela. A Semana avisa em texto quando há sessão que "precisa reajustar". Recusas (aba só para leitura, sem espaço, item que não existe mais) têm mensagem própria. Um fixo removido num dia que depois passa a virar a noite não deixa mais a madrugada daquela noite (na mesma semana). A confirmação de remover tipo em uso diz que o histórico também conta. O "Desfazer" existe só para a sessão removida "só esta ocorrência"; o resto fica para a T-082. Sem dependência nova.
 - T-047 (RF-16, RF-17), sem interface: remover um fixo "só esta ocorrência" (par noturno: as duas metades da noite); editar ou remover "todas" atualiza a semana atual e as futuras gravadas e marca "precisa reajustar", sem apagar sessões; inverso em cada caso. Remover "todas" uma atividade com sessão em semana passada a arquiva: as passadas ficam como estão, a atual e as futuras ficam sem ela e ela sai das listas, da proposta e do limite de 40. O desfazer devolve só o que o passo mudou e recusa se isso mudou depois.
 
 ### Corrigido

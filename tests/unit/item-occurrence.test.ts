@@ -158,6 +158,13 @@ describe('só esta ocorrência (RN-60, RN-65, RN-66)', () => {
     expect(Object.fromEntries(weeks.map((w) => [w.weekStart, w.suppressed.map((s) => `${s.fixedId}:${s.day}`).sort()]))).toEqual(expected);
   });
 
+  it('RN-66: fixo suprimido que depois vira noturno não deixa a madrugada daquela noite', async () => {
+    await must(createFixed(db, { title: 'Plantão', typeId: 1, days: [2], start: h(18), end: h(23) }, clock.nowSeconds()));
+    await execute(removeFixedOccurrenceUseCase(deps, 1, '2026-12-23'));
+    await execute(updateFixedUseCase(deps, 1, { title: 'Plantão', typeId: 1, days: [2], start: h(22), end: h(6) }));
+    expect((await stored())!.suppressed.map((x) => `${x.fixedId}:${x.day}`).sort()).toEqual(['1:2', '2:3']);
+  });
+
   it.each([
     ['semana passada', '2026-12-16', 'WEEK_FROZEN'],
     ['dia em que o fixo não acontece', '2026-12-26', 'INVALID_INPUT'],

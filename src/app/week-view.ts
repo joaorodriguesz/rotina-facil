@@ -24,6 +24,8 @@ export interface WeekBlock {
   readonly kind: 'fixed' | 'session';
   /** Coluna 0..6, na ordem em que a semana começa. */
   readonly column: number;
+  /** Só em fixo: o registro da regra semanal (no par noturno, a metade tocada). */
+  readonly fixedId: Id | null;
   /** Só em sessão: o registro que o ajuste altera e a atividade dele. */
   readonly sessionId: Id | null;
   readonly activityId: Id | null;
@@ -101,6 +103,7 @@ export function weekBlocks(input: {
       out.push({
         key: `f${f.id}-${day}`,
         kind: 'fixed',
+        fixedId: f.id,
         sessionId: null,
         activityId: null,
         column: columnOf(day, input.weekStartDay),
@@ -124,6 +127,7 @@ export function weekBlocks(input: {
     out.push({
       key: `s${s.id}`,
       kind: 'session',
+      fixedId: null,
       sessionId: s.id,
       activityId: s.activityId,
       column: columnOf(s.day, input.weekStartDay),

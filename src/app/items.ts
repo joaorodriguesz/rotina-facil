@@ -5,6 +5,7 @@ import type { DataError } from '../domain/model/data-error';
 import type { Activity, FixedItem, Id } from '../domain/model/types';
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
+import type { DateStr } from '../domain/time/calendar';
 import { listActivities } from '../persistence/repositories/activities-repository';
 import { fixedGroup } from '../persistence/repositories/fixed-repository';
 import type { DataDb } from '../persistence/db';
@@ -23,6 +24,7 @@ import {
 import {
   loadManageState,
   removeActivityUseCase,
+  removeFixedOccurrenceUseCase,
   removeFixedUseCase,
   updateActivityUseCase,
   updateFixedUseCase,
@@ -142,8 +144,45 @@ export async function removeItem(item: ItemRef, clock: Clock = systemClock, open
   return run(() => useCase.run(before.value));
 }
 
+/** Por que não removeu; a UI traduz. */
+export type RemoveProblem = 'read-only' | 'full' | 'gone' | 'frozen' | 'failed';
+
+export function removeProblem(error: DataError | undefined): RemoveProblem {
+  if (error?.code === 'READ_ONLY') return 'read-only';
+  if (error?.code === 'STORAGE_FULL') return 'full';
+  return error?.code === 'NOT_FOUND' ? 'gone' : 'failed';
+}
+
+/** "Só esta ocorrência" de um fixo (RN-60, RN-65): `date` é o dia do bloco tocado. */
+export async function removeOccurrence(
+  fixedId: Id,
+  date: DateStr,
+  clock: Clock = systemClock,
+  open: typeof appDb = appDb,
+): Promise<'removed' | RemoveProblem> {
+  const db = await open();
+  if (!db.ok) return removeProblem(db.error);
+  try {
+    await removeFixedOccurrenceUseCase({ db: db.value, clock }, fixedId, date).run(NOTHING);
+    return 'removed';
+  } catch (e) {
+    if (!(e instanceof WeekUseCaseError)) return 'failed';
+    if (e.code === 'WEEK_FROZEN') return 'frozen';
+    return e.code === 'NO_CHANGE' || e.code === 'INVALID_INPUT' ? 'gone' : removeProblem(e.error);
+  }
+}
+
+/** O rascunho do item `ref`; a metade de um par noturno leva ao item inteiro. */
+export function findDraft(items: Items, ref: ItemRef): Draft | undefined {
+  if (ref.kind === 'activity') return items.activities.find((d) => d.key === ref.id);
+  const first = fixedGroup(items.context.fixed, ref.id)[0];
+  return items.fixed.find((d) => d.key === first?.id);
+}
+
 // Passagem entre a lista e o formulário: só em memória (o hash não leva dado, SEC-01).
-let editTarget: ItemRef | null = null;
+/** `from`: a tela de onde se abriu a edição, para voltar a ela. */
+export type EditTarget = ItemRef & { readonly from?: 'semana' | 'dia' };
+let editTarget: EditTarget | null = null;
 let notice: 'saved' | null = null;
 
 // "Adicionar aqui" (T-043): o formulário novo abre com o dia e o horário da lacuna. Vale uma vez.
@@ -155,8 +194,8 @@ export const takeNewPrefill = (): Prefill | null => {
   return value;
 };
 
-export const setEditTarget = (item: ItemRef): void => void (editTarget = item);
-export const getEditTarget = (): ItemRef | null => editTarget;
+export const setEditTarget = (item: EditTarget): void => void (editTarget = item);
+export const getEditTarget = (): EditTarget | null => editTarget;
 export const setSavedNotice = (): void => void (notice = 'saved');
 export function takeNotice(): 'saved' | null {
   const current = notice;

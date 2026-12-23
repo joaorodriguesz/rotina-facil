@@ -1,5 +1,7 @@
 // Folha dos blocos (T-041, T-042), usada pela Semana e pelo Dia (T-043): detalhes, travar, ajustar, remover e opções.
+// Tela 11 (T-048; RF-16, RN-60, RN-61): remover pergunta "só esta ocorrência" ou "todas"; editar abre o formulário do item.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { removeItem, removeOccurrence, removeProblem, type ItemRef, type RemoveProblem } from '../../app/items';
 import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import type { BlockMark, WeekBlock, WeekDay, WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
@@ -9,6 +11,7 @@ import { useTapGuard } from '../tap-guard';
 import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
+import { REMOVE_PROBLEMS } from './remove-problems';
 
 export const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 
@@ -43,6 +46,9 @@ interface SheetProps {
   readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
   readonly onClose: () => void;
   readonly onLock: (block: WeekBlock) => void;
+  /** Remoção sem "Desfazer" (fixo, ou todas as ocorrências). */
+  readonly onRemoved: (message: MessageKey) => void;
+  readonly onEdit: (block: WeekBlock, item: ItemRef) => void;
   readonly options: readonly Option[];
 }
 
@@ -53,7 +59,7 @@ export interface Option {
 }
 
 /** Uma só folha (diálogo): detalhes e, a partir deles, o ajuste; ou as opções da semana. */
-export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock }: SheetProps) {
+export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock, onRemoved, onEdit }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
   useEffect(() => dialog.current?.showModal(), []);
@@ -62,13 +68,13 @@ export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock
   useTapGuard(state.kind);
   return (
     <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
-      <h2 id="sheet-title">{t(SHEET_TITLES[state.kind])}</h2>
+      <h2 id="sheet-title">{t(state.kind === 'remove' && state.block.kind === 'fixed' ? 'items.removeFixedTitle' : SHEET_TITLES[state.kind])}</h2>
       {state.kind === 'details' ? (
-        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} onLock={onLock} />
+        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} onLock={onLock} onEdit={onEdit} />
       ) : state.kind === 'options' ? (
         <Options options={options} onClose={close} />
       ) : state.kind === 'remove' ? (
-        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onCancel={close} />
+        <RemoveConfirm view={view} block={state.block} onSaved={onSaved} onRemoved={onRemoved} onCancel={close} />
       ) : (
         <AdjustForm key={state.kind} view={view} mode={state} onSaved={onSaved} onCancel={close} />
       )}
@@ -76,30 +82,52 @@ export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock
   );
 }
 
-type RemoveProps = Pick<SheetProps, 'view' | 'onSaved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
+type RemoveProps = Pick<SheetProps, 'view' | 'onSaved' | 'onRemoved'> & { readonly block: WeekBlock; readonly onCancel: () => void };
 
-/** RF-16, RN-61: remover pede confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
-function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
-  const [error, setError] = useState<WeekErrorCode | null>(null);
+/** RF-16, RN-61: remover pede o alcance e confirmação. "Cancelar" vem primeiro e recebe o foco: toque duplo ou Enter não apaga. */
+function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const busy = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => cancel.current?.focus(), []);
   const day = view.days[block.column]!;
-  const remove = () => {
-    if (busy.current) return;
-    busy.current = true;
+  const fixed = block.kind === 'fixed';
+
+  const refused = (problem: RemoveProblem) => {
+    busy.current = false;
+    setError(t(REMOVE_PROBLEMS[problem]));
+  };
+  const removeAll = () =>
+    removeItem(fixed ? { kind: 'fixed', id: block.fixedId! } : { kind: 'activity', id: block.activityId! }).then(
+      (result) => (result.ok ? onRemoved(fixed ? 'items.removedFixed' : 'items.removedActivity') : refused(removeProblem(result.error))),
+      () => refused('failed'),
+    );
+  const removeThisFixed = () =>
+    removeOccurrence(block.fixedId!, day.date).then(
+      (result) => (result === 'removed' ? onRemoved('items.removedOnce') : refused(result)),
+      () => refused('failed'),
+    );
+  // a sessão é o único caso com "Desfazer" (o dos demais é da T-082)
+  const removeThisSession = () =>
     applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
       (outcome) => {
         busy.current = false;
         if (outcome.status === 'saved') onSaved('remove', outcome.undo);
-        else if (outcome.status === 'error') setError(outcome.code);
+        else if (outcome.status === 'error') setError(adjustError(outcome.code));
       },
       () => {
         busy.current = false;
-        setError('DATA_ERROR');
+        setError(adjustError('DATA_ERROR'));
       },
     );
+  const remove = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
+    void (all ? removeAll() : fixed ? removeThisFixed() : removeThisSession());
   };
+
   return (
     <div class="adjust" role="alertdialog" aria-labelledby="sheet-title" aria-describedby="remove-question">
       <div id="remove-question">
@@ -111,9 +139,26 @@ function RemoveConfirm({ view, block, onSaved, onCancel }: RemoveProps) {
             end: clockLabel(block.end),
           })}
         </p>
-        <p class="hint">{t('adjust.removeHint')}</p>
+        {(block.continues || block.continued) && <p class="hint">{t('items.removeNight')}</p>}
       </div>
-      {error !== null && <ErrorLine text={adjustError(error)} />}
+      <fieldset class="question">
+        <legend>{t('items.scope')}</legend>
+        <label class="chip">
+          <input type="radio" name="scope" checked={!all} aria-describedby="scope-one" onChange={() => setAll(false)} />
+          <span>{t('items.scopeOne')}</span>
+        </label>
+        <p class="hint" id="scope-one">
+          {t(fixed ? 'items.scopeOneFixed' : 'items.scopeOneSession')}
+        </p>
+        <label class="chip">
+          <input type="radio" name="scope" checked={all} aria-describedby="scope-all" onChange={() => setAll(true)} />
+          <span>{t('items.scopeAll')}</span>
+        </label>
+        <p class="hint" id="scope-all">
+          {t(fixed ? 'items.scopeAllFixed' : 'items.scopeAllActivity')}
+        </p>
+      </fieldset>
+      {error !== null && <ErrorLine text={error} />}
       <div class="confirm">
         <button ref={cancel} type="button" class="btn" onClick={onCancel}>
           {t('items.cancel')}
@@ -157,9 +202,9 @@ function Options({ options, onClose }: { options: readonly Option[]; onClose: ()
   );
 }
 
-type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose' | 'onLock'> & { readonly blocks: readonly WeekBlock[] };
+type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose' | 'onLock' | 'onEdit'> & { readonly blocks: readonly WeekBlock[] };
 
-function Details({ view, blocks, onChange, onClose, onLock }: DetailsProps) {
+function Details({ view, blocks, onChange, onClose, onLock, onEdit }: DetailsProps) {
   const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
     <button
       type="button"
@@ -211,6 +256,13 @@ function Details({ view, blocks, onChange, onClose, onLock }: DetailsProps) {
                     {action(block, t('adjust.move'), () => onChange({ kind: 'move', block }))}
                     {action(block, t('adjust.changeDuration'), () => onChange({ kind: 'duration', block }))}
                     {view.canBuild && action(block, t('adjust.addAnother'), () => onChange({ kind: 'add', activityId: block.activityId }))}
+                    {block.title !== null && action(block, t('review.edit'), () => onEdit(block, { kind: 'activity', id: block.activityId! }))}
+                    {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
+                  </div>
+                )}
+                {block.fixedId !== null && !view.frozen && (
+                  <div class="actions">
+                    {action(block, t('review.edit'), () => onEdit(block, { kind: 'fixed', id: block.fixedId! }))}
                     {action(block, t('adjust.remove'), () => onChange({ kind: 'remove', block }), true)}
                   </div>
                 )}
