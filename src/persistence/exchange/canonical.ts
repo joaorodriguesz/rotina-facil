@@ -88,17 +88,18 @@ export function canonicalize(state: AppState, header: ExportHeader): string {
     ...pick(state.settings, SETTINGS),
     reminders: sorted(state.settings.reminders, (a, b) => a.typeId - b.typeId).map((r) => pick(r, REMINDER)),
   };
-  const data = [
-    `"types": ${lines(sorted(state.types, byId).map((t) => ({ ...pick(t, TYPE), windows: t.windows.map((w) => pick(w, WINDOW)) })), '    ')}`,
-    `"fixed": ${lines(sorted(state.fixed, byId).map((f) => pick(f, FIXED)), '    ')}`,
-    `"activities": ${lines(sorted(state.activities, byId).map((a) => ({ ...pick(a, ACTIVITY), window: a.window === null ? null : pick(a.window, WINDOW) })), '    ')}`,
-    `"weeks": ${lines(sorted(state.weeks, (a, b) => (a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : 0)).map(week), '    ')}`,
-    `"tasks": ${lines(sorted(state.tasks, byId).map((t) => pick(t, TASK)), '    ')}`,
-    `"subroutine": {"items": ${lines(sorted(state.subroutineItems, byId).map((i) => pick(i, ITEM)), '    ')}}`,
-    `"settings": ${json(settings)}`,
-    `"usage": ${json(pick(state.usage, USAGE))}`,
-    `"meta": ${json({ counters: pick(state.counters, COUNTERS) })}`,
-  ];
+  // uma entrada por campo de `AppState`: campo novo sem lugar no arquivo não compila. A ordem aqui é a do arquivo.
+  const data: Readonly<Record<keyof AppState, string>> = {
+    types: `"types": ${lines(sorted(state.types, byId).map((t) => ({ ...pick(t, TYPE), windows: t.windows.map((w) => pick(w, WINDOW)) })), '    ')}`,
+    fixed: `"fixed": ${lines(sorted(state.fixed, byId).map((f) => pick(f, FIXED)), '    ')}`,
+    activities: `"activities": ${lines(sorted(state.activities, byId).map((a) => ({ ...pick(a, ACTIVITY), window: a.window === null ? null : pick(a.window, WINDOW) })), '    ')}`,
+    weeks: `"weeks": ${lines(sorted(state.weeks, (a, b) => (a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : 0)).map(week), '    ')}`,
+    tasks: `"tasks": ${lines(sorted(state.tasks, byId).map((t) => pick(t, TASK)), '    ')}`,
+    subroutineItems: `"subroutine": {"items": ${lines(sorted(state.subroutineItems, byId).map((i) => pick(i, ITEM)), '    ')}}`,
+    settings: `"settings": ${json(settings)}`,
+    usage: `"usage": ${json(pick(state.usage, USAGE))}`,
+    counters: `"meta": ${json({ counters: pick(state.counters, COUNTERS) })}`,
+  };
   return [
     '{',
     `  "format": ${quote(EXPORT_FORMAT)},`,
@@ -106,7 +107,7 @@ export function canonicalize(state: AppState, header: ExportHeader): string {
     `  "exportedAt": ${quote(header.exportedAt)},`,
     `  "appVersion": ${quote(header.appVersion)},`,
     '  "data": {',
-    data.map((entry) => `    ${entry}`).join(',\n'),
+    Object.values(data).map((entry) => `    ${entry}`).join(',\n'),
     '  }',
     '}',
     '',

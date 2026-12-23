@@ -2,8 +2,9 @@
 // de importação usam esta mesma lista de caracteres proibidos. Puro: sem DOM nem localidade.
 import { codePointLength } from './limits';
 
-/** Controle C0/C1, U+200E/200F, U+2028/2029, U+202A..202E, U+2066..2069, U+061C e U+FEFF. */
-const FORBIDDEN = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/u;
+/** Controle C0/C1, U+200E/200F, U+2028/2029, U+202A..202E, U+2066..2069, U+061C, U+FEFF e surrogate solto (com a flag `u`,
+ * o par de um emoji não casa): o solto viraria U+FFFD ao gravar o arquivo em UTF-8. */
+const FORBIDDEN = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C\uFEFF\uD800-\uDFFF]/u;
 
 export function hasForbiddenChars(text: string): boolean {
   return FORBIDDEN.test(text);

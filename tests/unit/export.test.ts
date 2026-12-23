@@ -2,10 +2,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { exportFileName } from '../../src/domain/model/export-format';
+import { createTaskUseCase, removeTaskUseCase, updateTaskUseCase } from '../../src/app/usecases/task-use-cases';
+import { exportFileName, headerProblems } from '../../src/domain/model/export-format';
 import type { AppState } from '../../src/domain/model/types';
 import { LIMITS, codePointLength } from '../../src/domain/limits';
 import { ok } from '../../src/domain/result';
+import { textProblem } from '../../src/domain/text';
 import { openDb, runTransaction } from '../../src/persistence/db';
 import type { DataDb } from '../../src/persistence/db';
 import {
@@ -13,6 +15,9 @@ import {
   decodeTask, decodeUsage, decodeWeek,
 } from '../../src/persistence/decoders';
 import { canonicalize, readAll, replaceAll } from '../../src/persistence/exchange';
+import { seedInitialTypes } from '../../src/persistence/repositories';
+import { createFakeClock } from '../../src/platform/clock';
+import { T0 } from './data-fixtures';
 import { HEADER, maxState, v1State } from './export-fixtures';
 
 const fixtureUrl = (name: string): URL => new URL(`../fixtures/${name}`, import.meta.url);
@@ -105,7 +110,11 @@ describe.each(CASES)('fixture %s', (name, build) => {
     const positions = new Map<string, number[]>();
     for (const i of s.subroutineItems) positions.set(`i${i.typeId}`, [...(positions.get(`i${i.typeId}`) ?? []), i.position]);
     for (const t of s.tasks) if (t.position !== null) positions.set(t.date, [...(positions.get(t.date) ?? []), t.position]);
-    for (const list of positions.values()) expect([...list].sort((a, b) => a - b)).toEqual(list.map((_, i) => i + 1));
+    for (const [key, list] of positions) {
+      // I-08: itens em 1..n; tarefas só únicas por data e >= 1 (lacunas aceitas)
+      if (key.startsWith('i')) expect([...list].sort((a, b) => a - b)).toEqual(list.map((_, i) => i + 1));
+      else expect([new Set(list).size, Math.min(...list) >= 1]).toEqual([list.length, true]);
+    }
   });
 
   it('gravado no banco e lido de volta dá o mesmo texto', async () => {
@@ -147,6 +156,26 @@ describe('formato', () => {
     expect(file).toContain('"appVersion": "a\\"b\\\\c\\u000a\\u0001\\u001f/é\u2028e\u0301",');
   });
 
+  it('leva todos os campos de `AppState`', () => {
+    const { data } = JSON.parse(canonicalize(v1State(), HEADER)) as { data: Record<string, unknown> };
+    const inFile: Partial<Record<keyof AppState, string>> = { subroutineItems: 'subroutine', counters: 'meta' };
+    expect((Object.keys(v1State()) as (keyof AppState)[]).map((k) => inFile[k] ?? k).sort()).toEqual(Object.keys(data).sort());
+  });
+
+  it('surrogate solto é texto proibido; o par de um emoji não', () => {
+    for (const text of ['x\uD83C', '\uDFCAx']) expect(textProblem(text, 1, 80)).toBe('CONTROL_CHARS');
+    expect(textProblem('Natação \u{1F3CA}', 1, 80)).toBeNull();
+  });
+
+  it('cabeçalho: domínio de `exportedAt` e `appVersion`', () => {
+    expect(headerProblems(HEADER)).toEqual([]);
+    expect(headerProblems({ exportedAt: '2026-12-20T23:59:59Z', appVersion: 'a'.repeat(64) })).toEqual([]);
+    for (const exportedAt of ['2026-12-20T14:03:00.000Z', new Date(0).toISOString(), '2026-02-29T10:00:00Z', '2026-12-20T24:00:00Z', '2026-12-20T14:03:00+14:15', '2026-12-20T14:03:00']) {
+      expect(headerProblems({ ...HEADER, exportedAt })).toEqual(['exportedAt']);
+    }
+    for (const appVersion of ['', 'a b', 'a'.repeat(65)]) expect(headerProblems({ ...HEADER, appVersion })).toEqual(['appVersion']);
+  });
+
   it('`archived` só aparece quando verdadeiro', () => {
     expect(canonicalize(v1State(), HEADER)).not.toContain('archived');
     expect(canonicalize(maxState(), HEADER).match(/"archived":true/g)).toHaveLength(1);
@@ -154,6 +183,25 @@ describe('formato', () => {
 
   it('nome do arquivo leva a data', () => {
     expect(exportFileName('2026-12-20')).toBe('rotinafacil-2026-12-20.json');
+  });
+});
+
+describe('estado produzido pelos casos de uso (I-08)', () => {
+  it('depois de remover, mudar a data e dar horário, as tarefas saem com lacunas e sem posição repetida', async () => {
+    const db = await open();
+    const deps = { db, clock: createFakeClock(T0) };
+    await seedInitialTypes(db, T0);
+    const input = (title: string) => ({ title, date: '2026-12-21', start: null, minutes: null });
+    for (const title of ['a', 'b', 'c', 'd', 'e', 'f']) await createTaskUseCase(deps, input(title)).run([]);
+    await removeTaskUseCase(deps, 1).run([]);
+    await updateTaskUseCase(deps, 3, { ...input('c'), date: '2026-12-22' }).run([]);
+    await updateTaskUseCase(deps, 5, { ...input('e'), start: 600, minutes: 30 }).run([]);
+    const state = await readAll(db);
+    if (!state.ok) throw new Error(state.error.code);
+    const { tasks } = (JSON.parse(canonicalize(state.value, HEADER)) as FileShape).data;
+    expect(tasks.filter((t) => t.date === '2026-12-21' && t.position !== null).map((t) => [t.title, t.position])).toEqual([['b', 2], ['d', 4], ['f', 6]]);
+    expect(tasks.map((t) => decodeTask(t)).filter((r) => !r.ok)).toEqual([]);
+    db.close();
   });
 });
 

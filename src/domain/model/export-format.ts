@@ -1,5 +1,6 @@
 // Identidade do arquivo de exportação (T-054; DATA_MODEL "Formato do arquivo de exportação"; RF-19, D-45).
 // Só regras puras sem I/O: o texto canônico e (T-055) o validador ficam em `persistence/exchange` (D-68).
+import { isValidDate } from '../time/calendar';
 import type { DateStr } from '../time/calendar';
 
 export const EXPORT_FORMAT = 'rotinafacil-backup';
@@ -12,6 +13,18 @@ export interface ExportHeader {
   readonly exportedAt: string;
   /** 1..64 caracteres de `[0-9A-Za-z.+_-]`. */
   readonly appVersion: string;
+}
+
+const EXPORTED_AT = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/;
+const APP_VERSION = /^[0-9A-Za-z.+_-]{1,64}$/;
+
+/** Campos do cabeçalho fora do domínio. Quem exporta confere antes de `canonicalize`; atenção: `toISOString()` traz fração. */
+export function headerProblems(header: ExportHeader): readonly (keyof ExportHeader)[] {
+  const problems: (keyof ExportHeader)[] = [];
+  const at = EXPORTED_AT.exec(header.exportedAt);
+  if (at === null || !isValidDate(at[1])) problems.push('exportedAt');
+  if (!APP_VERSION.test(header.appVersion)) problems.push('appVersion');
+  return problems;
 }
 
 /** `rotinafacil-AAAA-MM-DD.json`, com a data local de quem exporta. */

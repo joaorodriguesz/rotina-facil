@@ -167,7 +167,7 @@
 - **Contexto:** T-053 (cópia e substituição atômica) vem antes de importar e migrar; T-054 fecha o esquema exportado; T-055 e T-056 separam o validador das fixtures hostis por categoria; T-059 (motor) e T-060 (Chromium real) separam migração em `fake-indexeddb` e em navegador. Marco M2 ao fim: ponto de corte seguro.
 - **Riscos:** R-10, R-15, R-19, R-20.
 - **Referências:** RF-19, RF-24, RN-71, RN-72, RN-84, SEC-07..11, SEC-14, SEC-28, SEC-29, SEC-34, SEC-35, D-45, D-50, D-63.
-- **DoD extra (T-060):** teste em Chromium real, não só `fake-indexeddb`. **(T-055):** revisão por `security-privacy` registrada.
+- **DoD extra (T-060):** teste em Chromium real, não só `fake-indexeddb`. **(T-055):** revisão por `security-privacy` registrada. **Notas para T-055 (revisão da T-054):** tarefas aceitam lacunas de `position` (I-08); decidir o limite de tarefas concluídas, porque o app não limita e a importação limita a 5000 (mais que isso gera arquivo recusado, M4).
 
 ### T-063 a T-068 — F5 PWA
 - **Objetivo:** app instalável e offline com atualização segura.
