@@ -94,8 +94,8 @@ Os casos de uso em `app` compõem as operações (criar fixo, confirmar revisão
 
 ### C-4 Exportação e importação
 ```ts
-// domain/exchange (puro)
-function canonicalize(state: AppState): string;                              // texto canônico, uma entidade por linha
+// persistence/exchange (funções puras, D-68); ExportHeader = { exportedAt, appVersion }, em domain/model/export-format
+function canonicalize(state: AppState, header: ExportHeader): string;        // texto canônico, uma entidade por linha
 function parseEnvelope(raw: unknown): Result<{ schemaVersion: number; raw: unknown }, ImportError[]>;  // format e versão, antes de tudo
 function migrateBackup(raw: unknown, fromVersion: number): Result<unknown, ImportError[]>;            // recebe dado NÃO validado; cadeia em memória vN -> atual; só Object.hasOwn, objetos novos
 function validate(raw: unknown): Result<{ backup: BackupV1; warnings: ImportWarning[] }, ImportError[]>;  // esquema atual: lista de permissão, domínio, invariantes duras; sobreposição só vira aviso

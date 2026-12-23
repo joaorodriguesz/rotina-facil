@@ -1,6 +1,6 @@
 // Ler e substituir o estado completo (T-053; ARCHITECTURE seção 2 "persistence/exchange", D-68; SEC-34).
 // Cada operação é UMA transação. A cópia de segurança não é feita aqui: quem importa chama `createBackup` antes.
-// Validação de arquivo (T-055) e formato canônico (T-054) entram nesta pasta.
+// O formato canônico (T-054) é `canonical.ts`; a validação de arquivo (T-055) entra nesta pasta.
 import type { DataError } from '../../domain/model/data-error';
 import type { AppState } from '../../domain/model/types';
 import { err, ok } from '../../domain/result';
@@ -9,6 +9,8 @@ import { runTransaction } from '../db';
 import type { DataDb, StoreRecords, Tx } from '../db';
 import { STORE } from '../storage-keys';
 import type { EntityStoreName } from '../storage-keys';
+
+export { canonicalize } from './canonical';
 
 /** `types` primeiro: `settings.reminders` referencia tipos. */
 const ENTITY_STORES: readonly EntityStoreName[] = [
