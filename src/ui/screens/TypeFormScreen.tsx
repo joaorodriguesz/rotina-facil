@@ -30,6 +30,11 @@ import { TYPE_ICONS } from './ItemFields';
 const START_TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 const END_TIMES = Array.from({ length: 96 }, (_, i) => (i + 1) * 15);
 
+function failureKey(code: string, other: MessageKey): MessageKey {
+  if (code === 'STORAGE_FULL') return 'review.full';
+  return code === 'READ_ONLY' ? 'storage.readOnlyWrite' : other;
+}
+
 const toList = () => {
   window.location.hash = '#/tipos';
 };
@@ -223,7 +228,7 @@ function TypeForm({ editing }: { editing: number | null }) {
         setTypeNotice('saved');
         return toList();
       }
-      setFailure(saved.error.code === 'STORAGE_FULL' ? 'review.full' : 'types.saveFailed');
+      setFailure(failureKey(saved.error.code, 'types.saveFailed'));
       await load();
     } catch {
       setFailure('types.saveFailed');
@@ -241,7 +246,7 @@ function TypeForm({ editing }: { editing: number | null }) {
         setTypeNotice('removed');
         return toList();
       }
-      setFailure(removed.error.code === 'STORAGE_FULL' ? 'review.full' : 'types.removeFailed');
+      setFailure(failureKey(removed.error.code, 'types.removeFailed'));
       // outra aba pode ter passado a usar o tipo: relê para pedir o destino
       await load();
     } catch {
