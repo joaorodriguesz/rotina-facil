@@ -111,7 +111,7 @@ interface ExchangePort {
 exportData(): Promise<Result<{ filename: string; text: string }, DataError>>;
 previewImport(file: File): Promise<Result<ImportSummary, ImportError[] | DataError>>;   // nada é alterado
 confirmImport(summary: ImportSummary): Promise<Result<{ backupDiscarded: boolean }, DataError>>;  // RN-72; lastExportAt = agora (D-45)
-markExported(): Promise<Result<void, DataError>>;                                        // a tela chama após baixar/compartilhar/copiar (D-45)
+markExported(): Promise<Result<void, DataError>>;                                        // a tela chama após baixar ou compartilhar; após copiar, só quando a pessoa confirma que guardou (D-45, T-062)
 ```
 Esquema do arquivo, exemplo, regras de validação, domínio dos campos e códigos de `ImportError`/`ImportWarning`: **DATA_MODEL.md, seção "Formato do arquivo de exportação"**.
 ```ts

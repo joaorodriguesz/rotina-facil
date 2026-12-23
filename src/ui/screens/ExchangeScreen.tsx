@@ -14,6 +14,7 @@ import {
   type ExportFile,
   type ImportSummary,
 } from '../../app/exchange';
+import { loadReminderInterval, saveReminderInterval } from '../../app/export-reminder';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faCircleCheck, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
@@ -23,6 +24,7 @@ import { reloadAfterImport } from '../import-notice';
 import { useTapGuard } from '../tap-guard';
 
 const SHOWN_ERRORS = 5;
+const INTERVALS = [7, 14, 30, 90];
 
 type Errors = Extract<Awaited<ReturnType<typeof previewImport>>, { ok: false }>['error'];
 type Import =
@@ -40,16 +42,65 @@ function lastExportText(days: number | null): string {
   return days === 1 ? t('exchange.yesterday') : t('exchange.daysAgo', { days });
 }
 
+/** "Alterável" (RN-72): o intervalo do lembrete. Não há opção de desligar. */
+function ReminderInterval({ onSaved }: { onSaved: () => void }) {
+  const [days, setDays] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void loadReminderInterval()
+      .then((d) => alive && setDays(d))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function change(next: number) {
+    const saved = await saveReminderInterval(next).catch(() => null);
+    setFailed(!saved?.ok);
+    // falhou: a lista volta a mostrar o que está gravado
+    setDays(saved?.ok ? next : await loadReminderInterval().catch(() => days));
+    if (saved?.ok) onSaved();
+  }
+
+  if (days === null) return null;
+  // um arquivo importado pode trazer outro número: ele também aparece
+  const options = INTERVALS.includes(days) ? INTERVALS : [...INTERVALS, days].sort((a, b) => a - b);
+  return (
+    <div class="other">
+      <label class="field">
+        {t('reminder.interval')}
+        <select value={String(days)} onChange={(event) => void change(Number(event.currentTarget.value))}>
+          {options.map((option) => (
+            <option key={option} value={String(option)}>
+              {option === 1 ? t('reminder.everyOne') : t('reminder.every', { days: option })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {failed && (
+        <p class="error" role="alert">
+          <Icon icon={faTriangleExclamation} />
+          <span>{t('reminder.intervalFailed')}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ExportSection() {
   // `undefined` = preparando; `null` = erro. O texto fica pronto antes do toque: compartilhar e copiar exigem o gesto.
   const [file, setFile] = useState<ExportFile | null | undefined>(undefined);
   const [days, setDays] = useState<number | null | undefined>(undefined);
   const [result, setResult] = useState<{ readonly ok: boolean; readonly text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // copiar não prova que a pessoa guardou o texto (T-058, M2): só conta quando ela confirma
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    setFile(undefined);
     void exportData()
       .then((r) => alive && setFile(r.ok ? r.value : null))
       .catch(() => alive && setFile(null));
@@ -72,12 +123,14 @@ function ExportSection() {
   }
 
   function download(ready: ExportFile) {
+    setCopied(false);
     downloadTextFile(ready.filename, ready.text);
     void exported(t('exchange.downloaded', { name: ready.filename }));
   }
 
   async function share(ready: ExportFile) {
     setResult(null);
+    setCopied(false);
     const outcome = await shareTextFile(ready.filename, ready.text);
     if (outcome === 'shared') await exported(t('exchange.shared'));
     else if (outcome === 'failed') setResult({ ok: false, text: t('exchange.shareFailed') });
@@ -85,8 +138,18 @@ function ExportSection() {
 
   async function copy(ready: ExportFile) {
     setResult(null);
-    if (await copyText(ready.text)) await exported(t('exchange.copied'));
-    else setResult({ ok: false, text: t('exchange.copyFailed') });
+    setCopied(false);
+    if (await copyText(ready.text)) {
+      setCopied(true);
+      setResult({ ok: true, text: t('exchange.copied') });
+    } else setResult({ ok: false, text: t('exchange.copyFailed') });
+  }
+
+  async function kept() {
+    const saved = await markExported().catch(() => null);
+    setCopied(!saved?.ok);
+    if (saved?.ok) setDays(0);
+    setResult({ ok: saved?.ok === true, text: t(saved?.ok ? 'exchange.copyNoted' : 'exchange.copyNotNoted') });
   }
 
   return (
@@ -109,7 +172,14 @@ function ExportSection() {
             <Icon icon={faTriangleExclamation} />
             <span>{t('exchange.exportFailed')}</span>
           </p>
-          <button type="button" class="btn" onClick={() => setAttempt(attempt + 1)}>
+          <button
+            type="button"
+            class="btn"
+            onClick={() => {
+              setFile(undefined);
+              setAttempt(attempt + 1);
+            }}
+          >
             {t('review.retry')}
           </button>
         </>
@@ -135,6 +205,13 @@ function ExportSection() {
           <span>{result.text}</span>
         </p>
       )}
+      {copied && (
+        <button type="button" class="btn" onClick={() => void kept()}>
+          {t('exchange.copyKept')}
+        </button>
+      )}
+      {/* o arquivo leva as configurações: é preparado de novo depois da mudança */}
+      <ReminderInterval onSaved={() => setAttempt((n) => n + 1)} />
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { claimWriterRole } from '../app/storage-status';
 import { purgeDoneTasks } from '../app/tasks';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
+import { ExportReminder } from './components/ExportReminder';
 import { ImportedNotice } from './components/ImportedNotice';
 import { Screen } from './components/Screen';
 import { StorageNotice } from './components/StorageNotice';
@@ -111,6 +112,7 @@ export function App() {
     <div class="app">
       <StorageNotice onExport={route === 'exportar' ? undefined : openExport} />
       <ImportedNotice />
+      {(route === 'inicio' || route === 'semana') && <ExportReminder key={route} />}
       <View />
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
