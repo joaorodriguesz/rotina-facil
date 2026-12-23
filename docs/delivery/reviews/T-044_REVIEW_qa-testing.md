@@ -7,6 +7,8 @@
 
 ## Veredito
 
+Veredito: aprovado
+
 **Aprovado com ressalvas. Nenhum grave.** M1 é uma parte do critério de aceite que só se completa quando a exportação existir.
 
 ## Conferido por leitura
