@@ -77,7 +77,7 @@ test('SEC-12: cache só com o pacote, restrito ao subcaminho, sem apagar caches 
     await fetch('/outro-site/');
     await fetch('./manifest.webmanifest?x=1');
   });
-  // mensagens são ignoradas (não há `skipWaiting`)
+  // mensagem de tipo desconhecido é ignorada (pwa-update.spec.ts cobre `SKIP_WAITING`)
   await page.evaluate(() => navigator.serviceWorker.controller?.postMessage({ type: 'QUALQUER' }));
   expect(await cached(page)).toEqual(all);
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);

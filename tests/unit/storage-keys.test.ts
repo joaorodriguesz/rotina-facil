@@ -19,7 +19,7 @@ export function offendingLines(source: string): string[] {
 
 describe('SEC-07: storage-keys.ts é a única fonte de nomes (prefixo rf-)', () => {
   it('banco, cópia, cache, canal e lock começam com rf-', () => {
-    for (const name of [STORAGE_KEYS.dbName, STORAGE_KEYS.backupDbName, STORAGE_KEYS.cachePrefix, STORAGE_KEYS.channelName, STORAGE_KEYS.writerLockName]) {
+    for (const name of [STORAGE_KEYS.dbName, STORAGE_KEYS.backupDbName, STORAGE_KEYS.cachePrefix, STORAGE_KEYS.channelName, STORAGE_KEYS.writerLockName, STORAGE_KEYS.unsavedLockName]) {
       expect(name.startsWith('rf-')).toBe(true);
     }
     expect(STORAGE_KEYS.dbName).toBe('rf-rotinafacil');

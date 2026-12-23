@@ -21,6 +21,7 @@ import type { ChecklistItem, Id, RoutineType } from '../../domain/model/types';
 import { Icon } from '../components/Icon';
 import { faArrowDown, faArrowLeft, faArrowUp, faPlus, faTrashCan, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { hasPreviousScreen } from '../routes';
 import { useTapGuard } from '../tap-guard';
 import { TYPE_ICONS } from './ItemFields';
@@ -52,6 +53,7 @@ function TextForm({ item, onSaved, onCancel }: TextFormProps) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
+  useUnsaved(text !== item.text);
   const submit = async (event: Event) => {
     event.preventDefault();
     if (busy.current) return;
@@ -140,6 +142,7 @@ function List({ typeId }: { typeId: Id }) {
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<Id | null>(null);
   const [text, setText] = useState('');
+  useUnsaved(text !== '');
   const [problem, setProblem] = useState<ItemProblem | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);

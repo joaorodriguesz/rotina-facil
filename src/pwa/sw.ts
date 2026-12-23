@@ -1,6 +1,7 @@
 // Service worker do RotinaFácil (T-094; SEC-12, SEC-13, ARCHITECTURE seção 10). Saída fixa: dist/sw.js.
 // Só responde GET de mesma origem, dentro do escopo, e só com os arquivos do pré-cache. Nada é cacheado em uso,
-// nada é lido do IndexedDB. Sem `skipWaiting`: a versão nova entra na próxima abertura (o botão é de T-066).
+// nada é lido do IndexedDB. Sem `skipWaiting` automático (SEC-13): a versão nova
+// espera o toque em "Atualizar" (mensagem `SKIP_WAITING`) ou o fechamento de todas as janelas.
 // A origem github.io é compartilhada com outros sites: os caches têm o prefixo `rf-<caminho do escopo>|` e só
 // eles são apagados. Este arquivo não importa nada (roda como script clássico).
 
@@ -17,8 +18,14 @@ interface Fetching {
   readonly request: Request;
   respondWith(response: Promise<Response>): void;
 }
+interface Messaging {
+  readonly data: unknown;
+  readonly source: { readonly url?: string } | null;
+}
 interface WorkerScope {
   readonly registration: { readonly scope: string };
+  skipWaiting(): Promise<void>;
+  addEventListener(type: 'message', listener: (event: Messaging) => void): void;
   addEventListener(type: 'install' | 'activate', listener: (event: Lifecycle) => void): void;
   addEventListener(type: 'fetch', listener: (event: Fetching) => void): void;
 }
@@ -51,6 +58,14 @@ async function precache(): Promise<void> {
 
 worker.addEventListener('install', (event) => {
   event.waitUntil(precache());
+});
+
+// SEC-12: a única mensagem aceita é `{ type: 'SKIP_WAITING' }`, só com essa chave e só de uma janela deste app (a origem
+// é compartilhada com outros sites). Qualquer outra é ignorada.
+worker.addEventListener('message', ({ data, source }) => {
+  if (!source?.url?.startsWith(scope.href)) return;
+  if (typeof data !== 'object' || data === null || Object.keys(data).join() !== 'type') return;
+  if ((data as { type: unknown }).type === 'SKIP_WAITING') void worker.skipWaiting();
 });
 
 worker.addEventListener('activate', (event) => {

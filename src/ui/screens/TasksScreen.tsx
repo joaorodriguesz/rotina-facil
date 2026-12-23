@@ -19,6 +19,7 @@ import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowDown, faArrowLeft, faArrowUp, faChevronRight, faListCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { useTapGuard } from '../tap-guard';
 import { clockLabel, durationLabel, timeMinutes, timeValue } from './format';
 import { UndoNotice, type Notice } from './UndoNotice';
@@ -64,6 +65,9 @@ function TaskForm({ task, date, onSaved, onCancel }: FormProps) {
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const id = task ? `task-${task.id}` : 'task-new';
+  useUnsaved(
+    title !== (task?.title ?? '') || time !== timeValue(task?.start ?? null) || minutes !== (task?.minutes ?? DEFAULT_MINUTES),
+  );
   useEffect(() => {
     if (task) input.current?.focus();
   }, []);

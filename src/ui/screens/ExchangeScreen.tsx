@@ -20,6 +20,7 @@ import { Screen } from '../components/Screen';
 import { faArrowLeft, faCircleCheck, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
 import { importErrorMessage } from '../i18n/import-error-message';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { reloadAfterImport } from '../import-notice';
 import { useTapGuard } from '../tap-guard';
 
@@ -288,6 +289,8 @@ function ImportSection() {
   }
 
   const busy = state.step === 'reading' || state.step === 'saving';
+  // T-066: trocar de versão no meio perderia a prévia ou interromperia a importação
+  useUnsaved(busy || state.step === 'preview');
 
   return (
     <section class="stack">
