@@ -7,6 +7,7 @@
   --text: #0f172a;
   --muted: #475569;
   --line: #e2e8f0;
+  --brand-soft: #e0f2f0;
   /* altura dos itens da barra inferior; o botão fixo da Semana se apoia nela */
   --nav-height: 3.75rem;
 }
@@ -117,8 +118,10 @@ main {
   justify-content: flex-end;
   gap: 4px;
   min-width: 44px;
-  min-height: var(--nav-height);
-  padding: 8px 0;
+  min-height: calc(var(--nav-height) - 8px);
+  margin: 4px 2px;
+  padding: 4px 0;
+  border-radius: 14px;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -133,11 +136,9 @@ main {
   color: var(--brand);
 }
 
-/* Destino atual não depende só de cor. */
-.nav a[aria-current='page'] > span:last-child {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+/* Destino atual não depende só de cor: ganha um fundo (forma), sem sublinhado. */
+.nav a[aria-current='page']:not(.nav-add) {
+  background: var(--brand-soft);
 }
 
 .nav-add-circle {
