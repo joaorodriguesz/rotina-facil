@@ -17,8 +17,10 @@ export const STORAGE_KEYS = {
   channelName: 'rf-channel',
   /** Web Lock do escritor único (RN-75). */
   writerLockName: 'rf-writer',
-  /** Chaves de localStorage/sessionStorage (nenhuma por enquanto). */
+  /** Chaves de localStorage/sessionStorage. */
   webStorageKeyPrefix: WEB_STORAGE_KEY_PREFIX,
+  /** localStorage: o tutorial já foi concluído, pulado ou dispensado (T-096). */
+  tutorialSeenKey: `${WEB_STORAGE_KEY_PREFIX}tutorial-seen`,
 } as const;
 
 /** Versão numérica do banco = versão do esquema (1 no MVP). */

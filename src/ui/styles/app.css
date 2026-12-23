@@ -103,7 +103,8 @@ main {
   z-index: 2;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* colunas iguais; se um rótulo não couber em 1/5 (fonte mais larga, 320 px), a coluna dele cresce */
+  grid-template-columns: repeat(5, minmax(min-content, 1fr));
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
   background: var(--surface);
@@ -1437,4 +1438,35 @@ html:has(.day-notice .notice.on) {
 .home-links .btn {
   padding: 0 8px;
   white-space: nowrap;
+}
+
+/* Tutorial da primeira abertura (T-096). "Voltar" some sem sair do lugar, para "Próximo" não se mover. */
+.tutorial-head,
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet .tutorial-head .btn {
+  width: auto;
+  margin: 0;
+}
+
+.tutorial-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* altura parecida entre os passos */
+  min-height: 11rem;
+  padding-top: 8px;
+}
+
+.sheet .tutorial-actions .btn {
+  flex: 1;
+}
+
+.tutorial-actions .hidden {
+  visibility: hidden;
 }

@@ -5,9 +5,8 @@ import { blockingViolations, expectAccessible } from './axe';
 const SCREENS = [
   { hash: 'inicio', nav: 'Início' },
   { hash: 'semana', nav: 'Semana' },
-  { hash: 'dia', nav: 'Dia' },
   { hash: 'adicionar', nav: 'Adicionar' },
-  { hash: 'tarefas', nav: 'Tarefas' },
+  { hash: 'dia', nav: 'Dia' },
   { hash: 'mais', nav: 'Mais' },
 ];
 
@@ -59,7 +58,7 @@ for (const { hash, nav } of SCREENS) {
 test('barra inferior: ordem, navegação por toque, voltar do navegador e hash desconhecido', async ({ page }) => {
   await page.goto('/');
   const links = page.getByRole('navigation').getByRole('link');
-  await expect(links).toHaveText(['Início', 'Semana', 'Dia', 'Adicionar', 'Tarefas', 'Mais']);
+  await expect(links).toHaveText(['Início', 'Semana', 'Adicionar', 'Dia', 'Mais']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
 
   for (const { hash, nav } of SCREENS) {
@@ -67,18 +66,51 @@ test('barra inferior: ordem, navegação por toque, voltar do navegador e hash d
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(nav);
     await expect(page).toHaveURL(new RegExp(`#/${hash}$`));
     await expect(page).toHaveTitle(`${nav} · RotinaFácil`);
-    // o formulário esconde a barra; sai por "Cancelar", que volta ao Dia
+    // o formulário esconde a barra; sai por "Cancelar", que volta à Semana
     if (hash === 'adicionar') await page.getByRole('link', { name: 'Cancelar' }).click();
   }
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarefas');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dia');
 
   await page.goto('/#/nao-existe');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
 });
 
-test('teclado: foco visível nos seis destinos, na ordem visual, e Enter navega', async ({ page }) => {
-  await page.goto('/');
+test('D-84: "Tarefas" é um item de "Mais", a rota continua e marca "Mais"; rótulos sem corte a 360 e 320 px', async ({ page }) => {
+  await page.goto('/#/mais');
+  await page.getByRole('main').getByRole('link', { name: 'Tarefas' }).click();
+  await expect(page).toHaveURL(/#\/tarefas$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tarefas');
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' });
+  await expect(nav.getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[aria-current="page"]')).toHaveCount(1);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  await expectAccessible(page);
+
+  await page.goto('/#/inicio');
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const link of await nav.getByRole('link').all()) {
+      const box = await link.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      // o rótulo cabe na própria coluna
+      expect(await link.locator('span').last().evaluate((el) => el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width)).toBe(true);
+    }
+    await page.screenshot({ path: `test-results/shots/menu-${width}.png` });
+  }
+
+  // fonte mais larga que a desta máquina (no Linux do CI, "Adicionar" passava de 1/5 de 320 px)
+  for (const link of await nav.getByRole('link').all()) await link.evaluate((el) => (el.style.fontSize = '1rem'));
+  for (const link of await nav.getByRole('link').all()) {
+    expect(await link.locator('span').last().evaluate((el) => el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width)).toBe(true);
+  }
+  expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test('teclado: foco visível nos cinco destinos, na ordem visual, e Enter navega', async ({ page }) => {
+  // tela sem links no conteúdo: no Início eles entram depois que os dados carregam e receberiam o primeiro Tab
+  await page.goto('/#/tarefas');
   for (const { nav } of SCREENS) {
     await page.keyboard.press('Tab');
     const link = page.getByRole('navigation').getByRole('link', { name: nav });

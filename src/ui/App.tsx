@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
+import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
@@ -37,6 +39,8 @@ export function App() {
   const { title, view: View } = SCREENS[route];
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
+  const [tutorial, setTutorial] = useState(false);
+  useEffect(() => void needsTutorial().then(setTutorial), []);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
@@ -44,6 +48,7 @@ export function App() {
     <div class="app">
       <View />
       <BottomNav route={route} />
+      {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
     </div>
   );
 }

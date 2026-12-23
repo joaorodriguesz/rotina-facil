@@ -68,6 +68,8 @@ test('listar, criar com erros por campo, renomear, cor, ícone e janelas, até 1
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page');
   await check(page, 't036-14-lista');
 
+  // "Novo tipo" fica no ponto onde estava "Tipos de rotina" em "Mais" (D-84): esperar a guarda de toque duplo
+  await page.waitForTimeout(600);
   await link(page, 'Novo tipo').click();
   await button(page, 'Salvar').click();
   await expect(name(page)).toHaveAttribute('aria-invalid', 'true');
