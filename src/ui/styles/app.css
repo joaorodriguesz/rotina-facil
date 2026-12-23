@@ -212,7 +212,8 @@ textarea.text-input {
 }
 
 .error,
-.success {
+.success,
+.status-line {
   display: flex;
   align-items: flex-start;
   gap: 8px;
