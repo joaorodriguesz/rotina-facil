@@ -6,6 +6,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 
 ## [Unreleased]
 
+### Adicionado
+- T-047 (RF-16, RF-17), sem interface: remover um fixo "só esta ocorrência" (par noturno: as duas metades da noite); editar ou remover "todas" atualiza a semana atual e as futuras gravadas e marca "precisa reajustar", sem apagar sessões; inverso em cada caso. Atividade com sessão em semana passada continua sem poder ser removida.
+
 ### Corrigido
 - T-044 (RN-75): em aparelho lento, uma aba sozinha não abre mais como "Aberto em outra aba". Quem decide é a resposta do próprio Web Lock, sem prazo; a segunda aba continua somente leitura. Sem dependência nova.
 
