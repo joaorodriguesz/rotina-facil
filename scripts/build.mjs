@@ -25,7 +25,14 @@ if (f0v) {
 }
 
 const file = path.join(outDir, 'index.html');
-await writeFile(file, injectCsp(await readFile(file, 'utf8')));
+let html = injectCsp(await readFile(file, 'utf8'));
+// Recuperação (T-067): script clássico, antes do módulo do app, para rodar mesmo que o app não inicie.
+if (!f0v) {
+  const app = '<script type="module"';
+  if (!html.includes(app)) throw new Error('build: index.html sem o script do app.');
+  html = html.replace(app, `<script src="./recover.js"></script>\n    ${app}`);
+}
+await writeFile(file, html);
 console.log(`build: CSP injetada em ${path.relative(root, file)}`);
 // Depois da CSP: a versão do pré-cache é o hash do conteúdo final (T-094).
 if (!f0v) {

@@ -10,5 +10,8 @@ const root = document.getElementById('app');
 if (isFramed(window)) document.documentElement.dataset.framed = 'true';
 else if (root) {
   render(<App />, root);
+  // pwa/recover.ts: o app iniciou; se a tela de recuperação já apareceu (aparelho lento), sai
+  (window as Window & { __rfBooted?: boolean }).__rfBooted = true;
+  document.getElementById('recover-panel')?.remove();
   registerServiceWorker({ waiting: offerUpdate, switched: versionSwitched });
 }

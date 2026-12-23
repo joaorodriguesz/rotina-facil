@@ -19,6 +19,8 @@ export const STORAGE_KEYS = {
   writerLockName: 'rf-writer',
   /** Web Lock compartilhado: alguma aba tem algo sem salvar (T-066). */
   unsavedLockName: 'rf-unsaved',
+  /** Web Lock compartilhado: uma posse por janela aberta, para o "Reparar" (T-067). */
+  openLockName: 'rf-open',
   /** Chaves de localStorage/sessionStorage. */
   webStorageKeyPrefix: WEB_STORAGE_KEY_PREFIX,
   /** localStorage: o tutorial já foi concluído, pulado ou dispensado (T-096). */
