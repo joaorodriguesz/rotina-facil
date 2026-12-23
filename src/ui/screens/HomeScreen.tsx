@@ -2,6 +2,8 @@
 // ajustar é no Dia e na Semana. Os lembretes são calculados com o app aberto. Nomes são dados da pessoa (SEC-01).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { localNow } from '../../app/day-view';
+import { isIos } from '../../app/install';
+import { hasNoItems } from '../../app/items';
 import { homeDay, weekReminders, type HomeDay, type HomeItem, type Reminder } from '../../app/home-view';
 import { loadHomeTasks, markCleanupShown, type HomeTasks } from '../../app/tasks';
 import { focusWeek } from '../../app/week-build';
@@ -13,6 +15,7 @@ import { t, type MessageKey } from '../i18n/pt-BR';
 import { iconOf, markIcons, titleOf, typeOf } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
 import { useNow } from './useNow';
+import { useInstall } from '../useInstall';
 
 interface Load {
   readonly view: WeekView | null;
@@ -137,7 +140,25 @@ function Tasks({ tasks }: { tasks: HomeTasks }) {
   );
 }
 
-function Today({ view, day, minute, hasTasks }: { view: WeekView; day: HomeDay; minute: number; hasTasks: boolean }) {
+/** Só sem nada cadastrado (T-068): onde os dados ficam e o convite para instalar, se ainda não instalado. */
+function FirstUse() {
+  const { installed } = useInstall();
+  return (
+    <>
+      <p class="hint">{t('install.deviceOnly')}</p>
+      {!installed && (
+        <>
+          {isIos() && <p class="warn">{t('install.invite.ios')}</p>}
+          <a class="btn" href="#/instalar">
+            {t('install.title')}
+          </a>
+        </>
+      )}
+    </>
+  );
+}
+
+function Today({ view, day, minute, hasTasks, empty }: { view: WeekView; day: HomeDay; minute: number; hasTasks: boolean; empty: boolean }) {
   if (day.items.length === 0) {
     return (
       <div class="home-empty">
@@ -147,6 +168,7 @@ function Today({ view, day, minute, hasTasks }: { view: WeekView; day: HomeDay; 
           <Icon icon={faPlus} />
           <span>{t('nav.add')}</span>
         </a>
+        {empty && !hasTasks && <FirstUse />}
       </div>
     );
   }
@@ -185,6 +207,8 @@ export function HomeScreen() {
   const now = useNow();
   const [tasks, setTasks] = useState<HomeTasks>({ today: [], warning: null, unsaved: false });
 
+  const [empty, setEmpty] = useState(false);
+
   const load = useCallback(() => {
     const ticket = ++latest.current;
     const done = (next: Load) => ticket === latest.current && setLoad(next);
@@ -194,6 +218,7 @@ export function HomeScreen() {
       (result) => result.ok && ticket === latest.current && setTasks(result.value),
       () => undefined,
     );
+    void hasNoItems().then((value) => ticket === latest.current && setEmpty(value));
     loadWeekView(localNow().date).then((result) => (result.ok ? done({ view: result.value, failed: false }) : fail()), fail);
   }, []);
   // relê quando o dia vira e quando o app volta à frente
@@ -229,7 +254,7 @@ export function HomeScreen() {
               month: t(`month.${today.month}` as MessageKey),
             })}
           </p>
-          <Today view={view} day={day} minute={now.minute} hasTasks={tasks.today.length > 0} />
+          <Today view={view} day={day} minute={now.minute} hasTasks={tasks.today.length > 0} empty={empty} />
           <Tasks tasks={tasks} />
           <Reminders view={view} />
           <div class="home-links">

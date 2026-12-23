@@ -1,6 +1,7 @@
 // Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
 // Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { focusWeek } from '../../app/week-build';
 import { findDraft, getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, takeNewPrefill, type EditTarget, type Items } from '../../app/items';
 import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
 import { Icon } from '../components/Icon';
@@ -162,6 +163,12 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
       // saiu da tela durante a gravação: não puxa a pessoa de volta
       if (saved.ok && !alive.current) return;
       if (saved.ok) {
+        // primeiro cadastro (E-01): vai para a semana, onde o que foi salvo aparece
+        if (fromAdd && items.fixed.length === 0 && items.activities.length === 0) {
+          focusWeek(null);
+          window.location.hash = '#/semana';
+          return;
+        }
         setSavedNotice();
         return leave();
       }
