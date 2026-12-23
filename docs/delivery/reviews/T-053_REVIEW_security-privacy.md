@@ -34,6 +34,13 @@
 - **M5:** faltam testes da ligação em `appDb` (abrir o app apaga a cópia marcada), do ramo `not_verified` e da quota no `commit` (hoje só `put` que lança).
 - **M6:** banco de cópia estranho (versão maior que 1, ou versão 1 sem o store, possível na origem compartilhada) faz `createBackup` falhar sempre, no primeiro caso com `NEWER_SCHEMA`, que induz a erro. O retorno de `retryPendingDiscard` é ignorado. T-057 precisa oferecer o descarte nesses casos.
 
+## Reavaliação (commit `9eccf1b`)
+
+Os achados acima descrevem o commit `63ba833`. Reavaliados só G1, M1, M2 e M3, por leitura do diff; rodados apenas `tests/unit/backup.test.ts` e `tests/unit/storage-keys.test.ts` (41 testes, todos passaram). M4 a M6 foram aceitos pela Engenharia com o motivo na tabela e, sendo menores, não bloqueiam.
+
+- **G1:** resolvido. A prova (`kv/replaced`) só existe se a transação da substituição confirmar; falha em qualquer gravação mantém a cópia; a prova antiga não apaga cópia nova; aba somente leitura não apaga. T-057 precisa passar o `id` de `createBackup` a `replaceAll` (o parâmetro é obrigatório, mas aceita `null`), e T-059 precisa gravar `kv/replaced` no upgrade.
+- **M1, M2, M3:** resolvidos. Observação sem ação obrigatória: se o tempo se esgotar na reabertura de verificação de `discard`, o erro sai como `TRANSACTION_FAILED` e não `BACKUP_DISCARD_FAILED`.
+
 ## Resolução
 
 | ID | Severidade | Situação | Responsável | Observação |
@@ -46,4 +53,4 @@
 | M5 | Menor | Aceito | Engenharia | Lacunas de teste sem defeito conhecido; a ligação em `appDb` e `not_verified` exigem dublês do navegador, e a T-060 exercita a cópia em Chromium real |
 | M6 | Menor | Aceito | Engenharia (T-057) | Exige a oferta de descarte na tela de importação (T-057); ainda não há quem chame a cópia |
 
-Veredito: reprovado
+Veredito: aprovado
