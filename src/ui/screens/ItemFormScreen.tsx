@@ -8,6 +8,7 @@ import { Screen } from '../components/Screen';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { hasPreviousScreen } from '../routes';
+import { daysInWords } from './format';
 import { Editor } from './ItemFields';
 
 const TOUCHES: Record<string, readonly DraftError[]> = {
@@ -138,6 +139,15 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
     change({ ...blankDraft(0, next, '', items.context.types), title: draft.title, typeId: draft.typeId, ...again } as Draft);
   };
 
+  // editar vale para o item inteiro, mesmo quando se chegou pelo bloco de um só dia (tela 11)
+  const saved = editing ? findDraft(items, editing) : undefined;
+  const scope =
+    saved === undefined
+      ? null
+      : saved.kind === 'fixed'
+        ? t('items.editAllFixed', { days: daysInWords(saved.days) })
+        : t('items.editActivity');
+
   const save = async () => {
     if (errors.length > 0) return setSubmitted(true);
     setBusy(true);
@@ -197,6 +207,7 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
         </>
       )}
       {failure && <Problem id={failure} />}
+      {scope && <p class="hint">{scope}</p>}
       {shown.length > 0 && <p class="hint">{t('form.fix')}</p>}
       <button
         type="button"

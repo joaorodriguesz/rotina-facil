@@ -9,7 +9,7 @@ import { faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-so
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { useTapGuard } from '../tap-guard';
 import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
-import { clockLabel } from './format';
+import { clockLabel, daysInWords } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { REMOVE_PROBLEMS } from './remove-problems';
 
@@ -93,6 +93,8 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
   useEffect(() => cancel.current?.focus(), []);
   const day = view.days[block.column]!;
   const fixed = block.kind === 'fixed';
+  // dias desta atividade na semana mostrada, para quem vai apagar todas
+  const sessionDays = fixed ? [] : view.blocks.filter((b) => b.activityId === block.activityId).map((b) => view.days[b.column]!.day);
 
   const refused = (problem: RemoveProblem) => {
     busy.current = false;
@@ -155,7 +157,14 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
           <span>{t('items.scopeAll')}</span>
         </label>
         <p class="hint" id="scope-all">
-          {t(fixed ? 'items.scopeAllFixed' : 'items.scopeAllActivity')}
+          {fixed ? (
+            t('items.scopeAllFixed', { days: daysInWords(block.itemDays) })
+          ) : (
+            <>
+              {new Set(sessionDays).size > 1 && `${t('items.scopeAllDays', { days: daysInWords(sessionDays) })} `}
+              {t('items.scopeAllActivity')}
+            </>
+          )}
         </p>
       </fieldset>
       {error !== null && <ErrorLine text={error} />}

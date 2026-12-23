@@ -113,6 +113,11 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   await expect(question(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await expect(question(page).getByRole('radio', { name: 'Só esta ocorrência' })).toBeChecked();
   await check(page, 't048-11-fixo');
+  await expect(question(page)).toContainText('Sai só neste dia. Nas próximas semanas ele volta. Não dá para desfazer.');
+  // G1: antes de escolher "Todas", a folha diz em quais dias o compromisso é apagado
+  await expect(question(page).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(
+    'Apaga o compromisso em: segunda, terça, quarta, quinta e sexta. Vale da semana de hoje em diante; semanas passadas não mudam. Não dá para desfazer.',
+  );
   await question(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(work(page, 'Qua')).toHaveCount(1);
   await act(page, work(page, 'Qua'), 'Remover');
@@ -136,6 +141,8 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   await act(page, work(page, 'Qui'), 'Editar');
   await expect(heading(page)).toHaveText('Editar item');
   await expect(page.getByRole('textbox', { name: 'Nome' })).toHaveValue('Trabalho');
+  await expect(page.getByText('As mudanças valem para o compromisso inteiro (segunda, terça, quarta, quinta e sexta)')).toBeVisible();
+  await check(page, 't048-12-editar-fixo');
   await page.getByLabel('Fim').fill('23:00');
   await button(page, 'Salvar').click();
   await expect(heading(page)).toHaveText('Semana');
@@ -151,6 +158,7 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   // todas: a atividade sai desta semana em diante e fica arquivada por causa da passada
   await act(page, page.getByRole('button', { name: /Academia.*precisa reajustar/ }), 'Remover', 'Academia');
   await question(page).getByText('Todas', { exact: true }).click();
+  await expect(question(page).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(/da semana de hoje em diante.*Não dá para desfazer\./);
   await check(page, 't048-11-todas');
   await question(page).getByRole('button', { name: 'Remover', exact: true }).click();
   await expect(status(page, 'Atividade removida.')).toBeFocused();
@@ -207,4 +215,25 @@ test('noturno: "só esta ocorrência" leva a noite inteira; aba só para leitura
   await question(page).getByRole('button', { name: 'Remover', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Plantão/ })).toHaveCount(0);
   expect((await weekOf(page, '2026-12-21'))!.suppressed).toHaveLength(2);
+});
+
+test('atividade: os textos dizem os dias e o que não muda; "só esta vez" em aba só para leitura explica a recusa', async ({ page, context }) => {
+  await page.clock.setFixedTime(TODAY);
+  await createItems(page);
+  await buildWeek(page);
+
+  await act(page, gym(page), 'Editar', 'Academia');
+  await expect(page.getByText('As sessões que já estão na semana continuam no mesmo dia, horário e duração.')).toBeVisible();
+  await link(page, 'Semana').click();
+
+  const other = await context.newPage();
+  await other.clock.setFixedTime(TODAY);
+  await other.goto('/#/semana');
+  await act(other, gym(other), 'Remover', 'Academia');
+  await expect(question(other).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(
+    /Na semana mostrada há sessões em: .+ e .+\. .*Não dá para desfazer\./,
+  );
+  await question(other).getByRole('button', { name: 'Remover', exact: true }).click();
+  await expect(question(other).getByRole('alert')).toContainText('só para leitura');
+  await other.close();
 });

@@ -29,6 +29,7 @@ const KNOWN: readonly WeekErrorCode[] = [
   'LIMIT_REACHED',
   'WEEK_FROZEN',
   'STALE_WEEK',
+  'READ_ONLY',
 ];
 /** Erros que pertencem a um campo; os demais valem para o formulário inteiro. */
 const FIELD: readonly WeekErrorCode[] = ['SESSION_OVER_FIXED', 'INVALID_PLACEMENT', 'NO_CHANGE'];

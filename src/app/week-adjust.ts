@@ -131,7 +131,10 @@ function useCaseFor(deps: SavedWeekDeps, change: AdjustChange, confirmed: readon
   }
 }
 
-const codeOf = (e: unknown): WeekErrorCode => (e instanceof WeekUseCaseError ? e.code : 'DATA_ERROR');
+const codeOf = (e: unknown): WeekErrorCode => {
+  if (!(e instanceof WeekUseCaseError)) return 'DATA_ERROR';
+  return e.error?.code === 'READ_ONLY' ? 'READ_ONLY' : e.code;
+};
 
 /** Uma ação confirmada = um passo (D-25, RN-64). `date` é um dia da semana mostrada. */
 export async function applyAdjust(

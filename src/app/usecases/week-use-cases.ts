@@ -76,6 +76,8 @@ export type WeekErrorCode =
   | 'UNDO_CONFLICT'
   /** Erro da camada de dados; o detalhe (só códigos) está em `error`. */
   | 'DATA_ERROR'
+  /** Aba aberta só para leitura (RN-75): tentar de novo nela não adianta. */
+  | 'READ_ONLY'
   /** Propor de novo não achou disposição diferente em 10 sementes: "esta é a única disposição possível" (RN-27). Nada muda. */
   | 'ONLY_ARRANGEMENT';
 

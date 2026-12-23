@@ -26,6 +26,8 @@ export interface WeekBlock {
   readonly column: number;
   /** Só em fixo: o registro da regra semanal (no par noturno, a metade tocada). */
   readonly fixedId: Id | null;
+  /** Só em fixo: os dias em que o compromisso começa (no par noturno, os da 1ª metade). */
+  readonly itemDays: readonly DayOfWeek[];
   /** Só em sessão: o registro que o ajuste altera e a atividade dele. */
   readonly sessionId: Id | null;
   readonly activityId: Id | null;
@@ -98,12 +100,14 @@ export function weekBlocks(input: {
   const marks = new Map<string, readonly BlockMark[]>();
   for (const f of input.fixed) {
     const other = f.pairId === null ? undefined : input.fixed.find((o) => o.pairId === f.pairId && o.id !== f.id);
+    const itemDays = other !== undefined && f.start === 0 ? other.days : f.days;
     for (const day of f.days) {
       if (input.suppressed.some((s) => s.fixedId === f.id && s.day === day)) continue;
       out.push({
         key: `f${f.id}-${day}`,
         kind: 'fixed',
         fixedId: f.id,
+        itemDays,
         sessionId: null,
         activityId: null,
         column: columnOf(day, input.weekStartDay),
@@ -128,6 +132,7 @@ export function weekBlocks(input: {
       key: `s${s.id}`,
       kind: 'session',
       fixedId: null,
+      itemDays: [],
       sessionId: s.id,
       activityId: s.activityId,
       column: columnOf(s.day, input.weekStartDay),
