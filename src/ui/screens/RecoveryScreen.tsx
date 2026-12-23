@@ -1,8 +1,9 @@
 // Tela de recuperação (T-060; UX 18, DATA_MODEL "despejo bruto", SEC-34, SEC-35, D-63): o que houve e as saídas.
 import { useState } from 'preact/hooks';
 import { downloadRawData } from '../../app/recovery';
-import type { Startup, StartupCause } from '../../app/startup';
+import type { RecoveryStartup, StartupCause } from '../../app/startup';
 import { BackupCopy } from '../components/BackupCopy';
+import { EraseConfirm } from '../components/EraseConfirm';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faCircleCheck, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
@@ -15,7 +16,8 @@ const CAUSE: Record<StartupCause, MessageKey> = {
   'other-window': 'recovery.otherWindow',
 };
 
-export function RecoveryScreen({ startup }: { startup: Exclude<Startup, { kind: 'ok' }> }) {
+export function RecoveryScreen({ startup }: { startup: RecoveryStartup }) {
+  const [erasing, setErasing] = useState(false);
   // `undefined` = ainda não baixou; `null` = falhou
   const [file, setFile] = useState<string | null | undefined>(undefined);
 
@@ -24,6 +26,17 @@ export function RecoveryScreen({ startup }: { startup: Exclude<Startup, { kind: 
       <Screen title={t('recovery.blockedTitle')}>
         <div class="stack">
           <p role="status">{t('recovery.blockedText')}</p>
+        </div>
+      </Screen>
+    );
+  }
+
+  // SEC-28 (c): a saída existe mesmo quando os dados não abrem, qualquer que seja o esquema
+  if (erasing) {
+    return (
+      <Screen title={t('erase.title')}>
+        <div class="stack">
+          <EraseConfirm recovery onCancel={() => setErasing(false)} />
         </div>
       </Screen>
     );
@@ -57,7 +70,10 @@ export function RecoveryScreen({ startup }: { startup: Exclude<Startup, { kind: 
             <span>{t('recovery.downloaded', { name: file })}</span>
           </p>
         )}
-        <BackupCopy />
+        <BackupCopy downloadable />
+        <button type="button" class="btn danger" onClick={() => setErasing(true)}>
+          {t('erase.title')}
+        </button>
       </div>
     </Screen>
   );

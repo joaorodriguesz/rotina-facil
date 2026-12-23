@@ -8,6 +8,7 @@ import type { Result } from '../domain/result';
 import { listenChannel, type ChannelLike } from '../persistence/channel';
 import { runTransaction, type DataDb, type DbHooks } from '../persistence/db';
 import { STORAGE_KEYS, STORE } from '../persistence/storage-keys';
+import { setStartup } from './startup';
 import { claimWriter, type WriterChannel } from '../platform/single-writer';
 import { persistRequest } from '../platform/storage-persist';
 
@@ -55,8 +56,11 @@ export function claimWriterRole(): Promise<boolean> {
 
 function listenForChanges(): void {
   if (typeof BroadcastChannel !== 'function') return;
-  listenChannel(new BroadcastChannel(STORAGE_KEYS.channelName) as ChannelLike, (action) => {
-    if (action === 'showReload') update({ stale: true });
+  listenChannel(new BroadcastChannel(STORAGE_KEYS.channelName) as ChannelLike, (action, { type }) => {
+    // "apagar tudo" em outra aba (T-061): esta deixa de mostrar os dados
+    if (action === 'closeConnection') setStartup({ kind: 'elsewhere', erased: false });
+    else if (type === 'data-erased') setStartup({ kind: 'elsewhere', erased: true });
+    else update({ stale: true });
   });
 }
 

@@ -3,7 +3,15 @@
 import type { DataError } from '../domain/model/data-error';
 
 export type StartupCause = 'migration' | 'not-verified' | 'newer' | 'other-window';
-export type Startup = { readonly kind: 'ok' } | { readonly kind: 'blocked' } | { readonly kind: 'failed'; readonly cause: StartupCause };
+/** O que impede de abrir por causa do banco. */
+export type RecoveryStartup = { readonly kind: 'blocked' } | { readonly kind: 'failed'; readonly cause: StartupCause };
+export type Startup =
+  | { readonly kind: 'ok' }
+  | RecoveryStartup
+  /** "Apagar tudo" confirmado e ainda não concluído nesta aba (T-061). */
+  | { readonly kind: 'erase' }
+  /** Outra aba está apagando (`erased: false`) ou já apagou. */
+  | { readonly kind: 'elsewhere'; readonly erased: boolean };
 
 /** Falha que não é de migração nem de versão (ex.: navegador sem banco) fica com o aviso de cada tela. */
 export function startupFailure(error: DataError, migrating: boolean): Startup {
@@ -25,6 +33,9 @@ export const getStartup = (): Startup => startup;
 export const fatalStartupError = (): DataError | null => fatal;
 
 export function setStartup(next: Startup, error?: DataError): void {
+  // depois de "apagar tudo", uma abertura atrasada do banco não traz as telas de volta
+  if (startup.kind === 'erase' && next.kind !== 'elsewhere') return;
+  if (startup.kind === 'elsewhere' && next.kind !== 'elsewhere') return;
   startup = next;
   if (next.kind === 'failed') fatal = error ?? null;
   listeners.forEach((listener) => listener(next));
