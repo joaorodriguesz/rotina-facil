@@ -96,6 +96,23 @@ Regras RN sem RF dedicado (RN-01..RN-84): rastreadas por ID nos testes N1; a mat
 
 Relógio, semente e armazenamento são controlados pelo teste. Falha: reprodução por passos + trace do Playwright (sem dados reais).
 
+### 5.1 E2E com o servidor desligado (N8, T-065)
+Faixa: `tests/e2e/pwa-*.spec.ts` (projeto `chromium`, dentro de `npm run test:e2e`; exige `npm run build`). O app abre sob subcaminho em perfil persistente, o service worker assume, o servidor próprio do teste é encerrado e, nos fluxos, o navegador também fica sem rede. Relógio fixo, dados fictícios. Apoio comum em `tests/e2e/pwa.ts`. Não é o app instalado em janela própria, nem aparelho real, nem o modo avião de um telefone (seção 9).
+
+| RF | Sem servidor | Onde |
+|---|---|---|
+| RF-06 a RF-11 | Formulário, fixos reservados, montar, "Não coube", mover, propor de novo, aceitar | `pwa-flows` |
+| RF-12 | Criar tipo, usá-lo num item e filtrar a semana. Renomear e remover com destino só em `types.spec` (rede cortada, sem service worker) | `pwa-flows` |
+| RF-13, RF-14 | Grade da semana (sem as medidas de tela, que ficam em `week.spec`), dia e "Adicionar aqui" | `pwa-flows` |
+| RF-15, RF-16 | Tarefas (criar, reordenar, concluir, remover, pendente para hoje); editar e remover "só esta ocorrência". "Todas" só em `edit-remove.spec` | `pwa-flows` |
+| RF-17 | Só o "Desfazer" que já existe (ajuste e tarefa); o aviso de 10 s e o histórico são de T-082 | `pwa-flows` |
+| RF-18 | Recarregar, fechar e abrir janela, segunda janela só leitura. Armazenamento cheio só em `storage.spec` | `pwa-flows` |
+| RF-19, RF-24 | Exportar, apagar tudo, importar, lembrete | `pwa-offline` |
+| RF-20 | Abrir sem servidor, cache igual ao pacote, sem `eval`, `new Function` ou `importScripts` no `sw.js` | `pwa-flows`, `pwa-package` |
+| RF-23 | Só a tela "Meu uso" base (armazenamento). Contadores e taxa na tela são de T-049 | `pwa-flows` |
+
+Não cobertos: RF-01, RF-03 a RF-05 (entrada por texto removida por D-81) e RF-02 (voz, removida por D-81); RF-21 (T-081) e RF-22 (T-068), ainda não feitas; RF-25 a RF-29 fora do escopo de T-065. Atualização v1->v2 e build que não inicia (E-08) são de T-066 e T-067.
+
 ## 6. Acessibilidade (WCAG 2.2 AA, D-32, NFR-08)
 - **Automático (axe-core nas 24 telas e nos estados principais):** zero violações de impacto `serious`/`critical`; nenhum controle sem nome acessível; `lang="pt-BR"`; contraste das combinações cor/ícone da paleta fechada calculado em teste (as estimativas dos mockups devem ser **reverificadas**, Área 3).
 - **Verificações próprias:** alvos >= 44 px, texto >= 12 px, zoom de texto a 200% sem perda de função, informação nunca só por cor (tipo = cor + ícone + nome; fixo sólido x sessão tracejada), alternativa por toque e teclado a toda ação de arrastar, foco visível e ordem de foco, modais com foco preso e devolução do foco.
