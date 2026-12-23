@@ -68,14 +68,18 @@ export async function exportData({ clock = systemClock, open = appDb, appVersion
   return ok({ filename: exportFileName(header.exportedAt.slice(0, 10)), text: canonicalize(withInitialTypes(state.value, clock.nowSeconds()), header) });
 }
 
-/** D-45: grava `lastExportAt` = agora. `READ_ONLY` na aba somente leitura. */
+/** Dia de calendário local do instante, para contar dias entre dois carimbos. */
+export const localDay = (clock: Clock, seconds: number): number => Math.floor((seconds + clock.utcOffsetMinutes() * 60) / 86_400);
+
+/** D-45: grava `lastExportAt` = agora e desfaz o adiamento do lembrete. `READ_ONLY` na aba somente leitura. */
 export async function markExported({ clock = systemClock, open = appDb }: ExchangeOptions = {}): Promise<Result<void, DataError>> {
   const db = await open();
   if (!db.ok) return db;
   return runTransaction(db.value, [], 'readwrite', async (tx) => {
     const device = await tx.device();
     if (!device.ok) return device;
-    const saved = await tx.putDevice({ ...device.value, lastExportAt: clock.nowSeconds() });
+    const { exportSnoozedAt: _snooze, ...rest } = device.value;
+    const saved = await tx.putDevice({ ...rest, lastExportAt: clock.nowSeconds() });
     return saved.ok ? ok(undefined) : saved;
   });
 }
@@ -86,8 +90,7 @@ export async function daysSinceExport({ clock = systemClock, open = appDb }: Exc
   if (!db.ok) return null;
   const device = await runTransaction(db.value, [], 'readonly', (tx) => tx.device());
   if (!device.ok || device.value.lastExportAt === undefined) return null;
-  const day = (seconds: number): number => Math.floor((seconds + clock.utcOffsetMinutes() * 60) / 86_400);
-  return Math.max(0, day(clock.nowSeconds()) - day(device.value.lastExportAt));
+  return Math.max(0, localDay(clock, clock.nowSeconds()) - localDay(clock, device.value.lastExportAt));
 }
 
 export type EntityName = 'types' | 'fixed' | 'activities' | 'weeks' | 'tasks' | 'subroutineItems';
