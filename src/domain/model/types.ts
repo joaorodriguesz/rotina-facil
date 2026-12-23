@@ -58,6 +58,8 @@ export interface Activity extends Stamps {
   readonly priority: Priority;
   readonly window: TimeWindow | null;
   readonly windowStrict: boolean;
+  /** Removida com sessão em semana passada (RN-65): só dá nome ao histórico. Ausente = ativa. */
+  readonly archived?: true;
 }
 
 export interface Session {

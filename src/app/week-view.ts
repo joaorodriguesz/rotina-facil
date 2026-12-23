@@ -6,7 +6,7 @@ import type { Activity, FixedCopy, Id, RoutineType, Session, Suppression, Week }
 import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { addDays, diffDays, type DateStr, type DayOfWeek } from '../domain/time/calendar';
-import { listActivities } from '../persistence/repositories/activities-repository';
+import { listAllActivities } from '../persistence/repositories/activities-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
@@ -190,8 +190,9 @@ export async function loadWeekView(
   const { state: week, context } = loaded;
   const settings = await getSettings(db.value);
   if (!settings.ok) return settings;
-  const activities = await listActivities(db.value);
+  const activities = await listAllActivities(db.value);
   if (!activities.ok) return activities;
+  const active = activities.value.filter((a) => !a.archived);
   // Banco novo ainda sem os tipos iniciais: não há nada a pintar.
   let types: readonly RoutineType[] = [];
   if (week.fixed.length > 0 || activities.value.length > 0) {
@@ -224,8 +225,8 @@ export async function loadWeekView(
     types,
     frozen: week.frozen,
     acceptance: acceptanceOf(week.record),
-    canBuild: !week.frozen && activities.value.length > 0,
-    ...weekSummary(db.value, week, context, activities.value),
+    canBuild: !week.frozen && active.length > 0,
+    ...weekSummary(db.value, week, context, active),
   });
 }
 

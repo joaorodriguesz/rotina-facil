@@ -128,13 +128,16 @@ export function decodeFixedItem(raw: unknown): Decoded<FixedItem> {
 
 export function decodeActivity(raw: unknown): Decoded<Activity> {
   const issues = new Issues();
+  // `archived` é a única chave opcional, e só com o valor `true`
+  const archived = typeof raw === 'object' && raw !== null && Object.hasOwn(raw, 'archived');
   const o = readObject(
     raw,
-    ['id', 'title', 'typeId', 'sessions', 'sessionMinutes', 'priority', 'window', 'windowStrict', 'createdAt', 'updatedAt'],
+    ['id', 'title', 'typeId', 'sessions', 'sessionMinutes', 'priority', 'window', 'windowStrict', 'createdAt', 'updatedAt', ...(archived ? ['archived'] : [])],
     '',
     issues,
   );
   if (o === null) return err(issues.list);
+  if (archived && o.archived !== true) issues.add('WRONG_TYPE', 'archived');
   const id = readId(o.id, 'id', issues);
   const title = readText(o.title, 'title', issues, 1, LIMITS.itemTitleMax);
   const typeId = readId(o.typeId, 'typeId', issues);
@@ -150,6 +153,7 @@ export function decodeActivity(raw: unknown): Decoded<Activity> {
   return finish(issues, () => ({
     id: id!, title: title!, typeId: typeId!, sessions: sessions!, sessionMinutes: sessionMinutes!, priority: priority!,
     window: window!, windowStrict: windowStrict!, createdAt: createdAt!, updatedAt: updatedAt!,
+    ...(archived ? { archived: true as const } : {}),
   }));
 }
 

@@ -41,8 +41,8 @@ export type { SavedWeekDeps, WeekState } from './saved-week-use-cases';
 export {
   loadManageState,
   removeActivityUseCase,
+  removeFixedOccurrenceUseCase,
   removeFixedUseCase,
-  restoreManaged,
   updateActivityUseCase,
   updateFixedUseCase,
 } from './item-use-cases';
