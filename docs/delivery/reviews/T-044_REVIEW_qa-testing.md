@@ -38,7 +38,7 @@ Nenhum.
 | Item | Decisão | Evidência |
 |---|---|---|
 | M1 | | |
-| M2 | | |
+| M2 | Corrigido: a resposta do próprio lock decide (`ifAvailable`); a espera só existe com o lock ocupado e termina em nova pergunta ao lock | `tests/unit/storage-status.test.ts`, lock lento |
 | M3 | | |
 | M4 | | |
 | M5 | | |

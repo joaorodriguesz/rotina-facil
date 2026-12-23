@@ -6,6 +6,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 
 ## [Unreleased]
 
+### Corrigido
+- T-044 (RN-75): em aparelho lento, uma aba sozinha não abre mais como "Aberto em outra aba". Quem decide é a resposta do próprio Web Lock, sem prazo; a segunda aba continua somente leitura. Sem dependência nova.
+
 ### Alterado
 - D-84: barra inferior com cinco destinos (Início, Semana, Adicionar no centro, Dia, Mais). "Tarefas" passa a ser um item de "Mais"; a rota `#/tarefas` continua e marca "Mais". Rótulo mais largo que um quinto da barra (fonte maior, 320 px) alarga a própria coluna em vez de vazar. Sem dependência nova.
 

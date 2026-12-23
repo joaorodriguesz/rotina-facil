@@ -6,16 +6,34 @@ import { openDb, runTransaction, type DataDb, type DbHooks } from '../../src/per
 import { claimWriter, type WriterChannel, type WriterLocks } from '../../src/platform/single-writer';
 import { aFixed, aType } from './data-fixtures';
 
-/** Web Locks de mentira: um dono por nome; quem chega depois espera até o sinal abortar. */
-function fakeLocks(): WriterLocks {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Web Locks de mentira: um dono por nome, fila, `ifAvailable` e sinal. `delayMs` atrasa toda resposta (aparelho lento);
+ * como no navegador, sinal abortado antes da entrega perde o lock mesmo que ele esteja livre.
+ */
+function fakeLocks(delayMs = 0): WriterLocks & { release(name: string): void } {
   const held = new Set<string>();
+  const queue: { name: string; grant: () => void }[] = [];
   return {
-    request: (name, { signal }, callback) => {
-      if (!held.has(name)) {
-        held.add(name);
-        return callback();
-      }
-      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('AbortError'))));
+    request: (name, { signal, ifAvailable }, callback) =>
+      new Promise((resolve, reject) => {
+        const grant = () => {
+          held.add(name);
+          void callback({ name }).then(resolve);
+        };
+        signal?.addEventListener('abort', () => reject(new Error('AbortError')));
+        setTimeout(() => {
+          if (signal?.aborted) return;
+          if (!held.has(name)) grant();
+          else if (ifAvailable) void callback(null).then(resolve);
+          else queue.push({ name, grant: () => void (signal?.aborted || grant()) });
+        }, delayMs);
+      }),
+    release: (name) => {
+      held.delete(name);
+      const next = queue.findIndex((q) => q.name === name);
+      if (next >= 0) queue.splice(next, 1)[0]!.grant();
     },
   };
 }
@@ -38,6 +56,37 @@ describe('RN-75: escritor único', () => {
     const options = { lockName: 'x', locks: fakeLocks(), openChannel: undefined, waitMs: 5 };
     expect(await claimWriter(options)).toBe(true);
     expect(await claimWriter(options)).toBe(false);
+  });
+
+  it('lock lento não vira "outra aba": a aba única grava', async () => {
+    expect(await claimWriter({ lockName: 'x', locks: fakeLocks(30), openChannel: undefined, waitMs: 5 })).toBe(true);
+  });
+
+  it('com Web Locks lentos, a segunda aba continua somente leitura', async () => {
+    const options = { lockName: 'x', locks: fakeLocks(30), openChannel: undefined, waitMs: 5 };
+    expect(await claimWriter(options)).toBe(true);
+    expect(await claimWriter(options)).toBe(false);
+  });
+
+  it('recarregamento: o lock solto durante a espera, ou logo depois dela, é da nova página', async () => {
+    for (const [releaseAt, waitMs] of [[30, 200], [50, 5]] as const) {
+      const locks = fakeLocks(20);
+      const options = { lockName: 'x', locks, openChannel: undefined, waitMs };
+      await claimWriter(options);
+      const reloaded = claimWriter(options);
+      await sleep(releaseAt);
+      locks.release('x');
+      expect(await reloaded).toBe(true);
+    }
+  });
+
+  it('a somente leitura não fica na fila: fechada a primeira, quem recarrega grava', async () => {
+    const locks = fakeLocks();
+    const options = { lockName: 'x', locks, openChannel: undefined, waitMs: 5 };
+    await claimWriter(options);
+    expect(await claimWriter(options)).toBe(false);
+    locks.release('x');
+    expect(await claimWriter(options)).toBe(true);
   });
 
   it('recusa que não é o fim da espera não deixa o app sem gravar', async () => {
