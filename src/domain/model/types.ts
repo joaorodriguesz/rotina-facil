@@ -188,5 +188,7 @@ export interface DeviceState {
   readonly persist?: PersistResult;
   /** Última exportação da pessoa (D-45); importar um arquivo também a marca como agora. */
   readonly lastExportAt?: Timestamp;
+  /** "Depois" no lembrete de exportar (T-062): quando a pessoa adiou. */
+  readonly exportSnoozedAt?: Timestamp;
   readonly cleanup?: TaskCleanupNotice;
 }
