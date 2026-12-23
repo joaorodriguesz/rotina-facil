@@ -194,7 +194,7 @@ Raiz: `format` (`"rotinafacil-backup"`), `schemaVersion` (inteiro), `exportedAt`
     "subroutine": { "items": [
       {"id":9,"typeId":1,"text":"Responder e-mails","position":1,"done":false,"createdAt":1766200600,"updatedAt":1766200600}
     ] },
-    "settings": {"activeStart":360,"activeEnd":1320,"minGap":0,"exportReminderDays":14,"noticeText":"generic","reminders":[{"typeId":1,"enabled":true,"intervalMin":30}]},
+    "settings": {"weekStartDay":0,"activeStart":360,"activeEnd":1320,"minGap":0,"exportReminderDays":14,"noticeText":"generic","reminders":[{"typeId":1,"enabled":true,"intervalMin":30}]},
     "usage": {"phrasesTotal":0,"phrasesUnderstood":0},
     "meta": {"counters":{"type":5,"fixed":1,"activity":0,"session":0,"task":5,"subroutineItem":9}}
   }

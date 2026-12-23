@@ -17,3 +17,4 @@ export * from './model/settings';
 export * from './rules/routine-types';
 export * from './rules/subroutine';
 export * from './proposal';
+export * from './model/export-format';

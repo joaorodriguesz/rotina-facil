@@ -1,0 +1,31 @@
+{
+  "format": "rotinafacil-backup",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-20T14:03:00-03:00",
+  "appVersion": "0.1.0+abc1234",
+  "data": {
+    "types": [
+      {"id":1,"name":"Trabalho","colorId":"blue","iconId":"briefcase","isDefault":false,"windows":[{"start":480,"end":720},{"start":780,"end":1080}],"createdAt":1766200000,"updatedAt":1766200000},
+      {"id":2,"name":"Outros","colorId":"slate","iconId":"shapes","isDefault":true,"windows":[],"createdAt":1766200000,"updatedAt":1766200000}
+    ],
+    "fixed": [
+      {"id":1,"title":"Expediente \"central\" / sala 2 \\ anexo","typeId":1,"days":[0,1,2,3,4],"start":540,"end":1080,"pairId":null,"createdAt":1766200000,"updatedAt":1766200000}
+    ],
+    "activities": [
+      {"id":1,"title":"Natação 🏊 às terças","typeId":1,"sessions":3,"sessionMinutes":60,"priority":"media","window":{"start":1080,"end":1320},"windowStrict":false,"createdAt":1766200000,"updatedAt":1766200000}
+    ],
+    "weeks": [
+      {"weekStart":"2026-12-21","weekStartDay":0,"seed":0,"accepted":1766200060,"adjustments":1,"adjustmentsAtAcceptance":1,"fixedCopy":[{"id":1,"title":"Expediente","typeId":1,"days":[0,1,2,3,4],"start":540,"end":1080,"pairId":null}],"suppressed":[{"fixedId":1,"day":2}],"sessions":[{"id":1,"activityId":1,"day":0,"start":1050,"minutes":60,"locked":false,"manual":false,"needsReadjust":true,"reason":"janela_atendida"}],"createdAt":1766200000,"updatedAt":1766200000}
+    ],
+    "tasks": [
+      {"id":1,"title":"Pagar boleto","date":"2026-12-21","typeId":null,"start":null,"minutes":null,"position":1,"done":false,"doneAt":null,"createdAt":1766200000,"updatedAt":1766200000},
+      {"id":2,"title":"Médico","date":"2026-12-21","typeId":2,"start":600,"minutes":30,"position":null,"done":false,"doneAt":null,"createdAt":1766200000,"updatedAt":1766200000}
+    ],
+    "subroutine": {"items": [
+      {"id":1,"typeId":1,"text":"Responder e-mails","position":1,"done":false,"createdAt":1766200000,"updatedAt":1766200000}
+    ]},
+    "settings": {"weekStartDay":0,"activeStart":360,"activeEnd":1320,"minGap":15,"exportReminderDays":14,"noticeText":"generic","reminders":[{"typeId":1,"enabled":true,"intervalMin":30}]},
+    "usage": {"phrasesTotal":3,"phrasesUnderstood":2},
+    "meta": {"counters":{"type":2,"fixed":1,"activity":1,"session":1,"task":2,"subroutineItem":1}}
+  }
+}
