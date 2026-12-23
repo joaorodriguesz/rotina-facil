@@ -1,25 +1,26 @@
 // Editar e remover fixos e atividades cadastrados (T-035, T-047; RF-06, RF-16, RN-60..63, RN-65, RN-66).
 // Criar é o caso de uso `confirmReview` (mesma gravação atômica). Cada `run` é UMA transação.
 // Editar ou remover um fixo age no item inteiro (o par noturno junto). Remover atividade tira, na MESMA transação, as
-// sessões dela das semanas não passadas (RN-63), para a semana não ficar com referência solta (`DANGLING_REF`, I-03);
-// se uma semana passada (congelada, RN-65) a usa, nada é removido (`REFERENCED_BY_PAST_WEEK`).
+// sessões dela das semanas não passadas (RN-63). Se uma semana passada (congelada, RN-65) a usa, o registro não é apagado:
+// fica arquivado (`archived`), só para dar nome ao histórico (I-03), fora das listas, da proposta e do limite de 40.
 // Editar ou remover um fixo ("todas") regrava, na mesma transação, a semana atual e as futuras gravadas: cópia dos fixos,
 // "precisa reajustar" e supressões (`refreshSavedWeeksIn`); as passadas não mudam.
 // "Só esta ocorrência" de um fixo é uma supressão na semana da data (`removeFixedOccurrenceUseCase`); o par noturno perde as
 // duas metades da mesma noite, mesmo em semanas diferentes. De uma atividade, é remover a sessão (`removeSavedSession`).
-// Critério de T-016: inverso exato (itens e semanas) e `adjustDelta` 0 (editar a regra não é ajuste da proposta, D-25).
-// O inverso vale em ordem de pilha, como os demais; semana que virou passada depois não é regravada.
+// Critério de T-016: inverso exato e `adjustDelta` 0 (editar a regra não é ajuste da proposta, D-25). O inverso devolve só o
+// que o passo tocou e recusa se isso mudou depois (`UNDO_CONFLICT`); semana que virou passada depois não é regravada.
 import type { UseCase } from '../use-case';
 import type { DataError } from '../../domain/model/data-error';
-import type { Id, Suppression, Week } from '../../domain/model/types';
+import type { Activity, FixedItem, Id, Suppression, Week } from '../../domain/model/types';
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { addDays, dayOfWeek, firstDayOfWeek, isPastWeek, isValidDate, type DateStr, type DayOfWeek } from '../../domain';
+import { LIMITS } from '../../domain/limits';
 import { runTransaction } from '../../persistence/db';
 import type { DataDb, Tx } from '../../persistence/db';
-import { updateActivity, type NewActivityInput } from '../../persistence/repositories/activities-repository';
+import { requireActivityRoom, updateActivityIn, type NewActivityInput } from '../../persistence/repositories/activities-repository';
 import { fixedGroup, removeFixedGroupIn, replaceFixedIn, type NewFixedInput } from '../../persistence/repositories/fixed-repository';
-import { restoreItemsIn, type ItemsState } from '../../persistence/repositories/review-repository';
+import type { ItemsState } from '../../persistence/repositories/review-repository';
 import { findWeekIn, saveWeekIn, WEEK_STORES } from '../../persistence/repositories/weeks-repository';
 import type { Clock } from '../../platform/clock';
 import { ReviewUseCaseError } from './review-use-cases';
@@ -60,90 +61,40 @@ const thenRefresh = async (tx: Tx, deps: ItemDeps, change: Promise<Result<unknow
   return done.ok ? refreshSavedWeeksIn(tx, deps.clock) : done;
 };
 
-/** Uma transação: aplica `change` e devolve o estado lido nela. */
-const step = (deps: ItemDeps, change: (tx: Tx) => Promise<Result<unknown, DataError>>): Promise<ManageState> =>
-  unwrap(
-    runTransaction(deps.db, WEEK_STORES, 'readwrite', async (tx) => {
-      const done = await change(tx);
-      return done.ok ? read(tx) : done;
-    }),
-  );
-
-export function restoreManaged(deps: ItemDeps, snapshot: ManageState): UseCase<ManageState> {
-  return {
-    name: 'items.restore',
-    adjustDelta: 0,
-    run: () =>
-      step(deps, async (tx) => {
-        const items = await restoreItemsIn(tx, snapshot);
-        if (!items.ok) return items;
-        const today = deps.clock.localNow().date;
-        for (const week of snapshot.weeks) {
-          if (isPastWeek(week.weekStart, today)) continue;
-          const current = await tx.get('weeks', week.weekStart);
-          if (!current.ok) return current;
-          if (JSON.stringify(current.value) === JSON.stringify(week)) continue;
-          const saved = await saveWeekIn(tx, week);
-          if (!saved.ok) return saved;
-        }
-        return ok(undefined);
-      }),
-    inverse: (current) => restoreManaged(deps, current),
-  };
+/** Um registro que o passo mudou: como era e como ficou, lidos na transação dele (`null` = não existia). */
+interface Delta<T> {
+  readonly key: number | string;
+  readonly before: T | null;
+  readonly after: T | null;
 }
 
-const useCase = (deps: ItemDeps, name: string, run: () => Promise<ManageState>): UseCase<ManageState> => ({
-  name,
-  adjustDelta: 0,
-  run,
-  inverse: (before) => restoreManaged(deps, before),
-});
-
-export const updateFixedUseCase = (deps: ItemDeps, id: Id, input: NewFixedInput): UseCase<ManageState> =>
-  useCase(deps, 'items.updateFixed', () => step(deps, (tx) => thenRefresh(tx, deps, replaceFixedIn(tx, id, input, deps.clock.nowSeconds()))));
-
-export const removeFixedUseCase = (deps: ItemDeps, id: Id): UseCase<ManageState> =>
-  useCase(deps, 'items.removeFixed', () => step(deps, (tx) => thenRefresh(tx, deps, removeFixedGroupIn(tx, id))));
-
-export const updateActivityUseCase = (deps: ItemDeps, id: Id, input: NewActivityInput): UseCase<ManageState> =>
-  useCase(deps, 'items.updateActivity', async () => {
-    await unwrap(updateActivity(deps.db, id, input, deps.clock.nowSeconds()));
-    return unwrap(loadManageState(deps.db));
-  });
-
-async function removeActivityIn(tx: Tx, id: Id, deps: ItemDeps): Promise<Result<void, DataError>> {
-  const current = await tx.get('activities', id);
-  if (!current.ok) return current;
-  if (current.value === null) return err({ code: 'NOT_FOUND', store: 'activities', key: id });
-  const weeks = await tx.getAll('weeks');
-  if (!weeks.ok) return weeks;
-  const using = weeks.value.filter((w) => w.sessions.some((s) => s.activityId === id));
-  const today = deps.clock.localNow().date;
-  if (using.some((w) => isPastWeek(w.weekStart, today))) return err({ code: 'REFERENCED_BY_PAST_WEEK', store: 'activities', key: id });
-  const deleted = await tx.delete('activities', id);
-  if (!deleted.ok) return deleted;
-  const now = deps.clock.nowSeconds();
-  for (const week of using) {
-    const sessions = week.sessions.filter((s) => s.activityId !== id);
-    const saved = await saveWeekIn(tx, { ...week, sessions, updatedAt: Math.max(now, week.createdAt) });
-    if (!saved.ok) return saved;
-  }
-  return ok(undefined);
-}
-
-export const removeActivityUseCase = (deps: ItemDeps, id: Id): UseCase<ManageState> =>
-  useCase(deps, 'items.removeActivity', () => step(deps, (tx) => removeActivityIn(tx, id, deps)));
-
-/** Uma semana que o passo tocou: como era (`null` = não existia) e como a gravação a devolveu (`null` = apagada). */
+/** Só o que o passo tocou: é o que o inverso confere e devolve. */
 interface Touched {
-  readonly weekStart: DateStr;
-  readonly before: Week | null;
-  readonly after: Week | null;
+  readonly fixed: readonly Delta<FixedItem>[];
+  readonly activities: readonly Delta<Activity>[];
+  readonly weeks: readonly Delta<Week>[];
+  /** Todas as semanas como o passo as deixou (JSON): distingue as criadas ou mudadas depois dele. */
+  readonly left: ReadonlySet<string>;
 }
+
+function delta<T>(before: readonly T[], after: readonly T[], keyOf: (record: T) => number | string): Delta<T>[] {
+  const olds = new Map(before.map((r) => [keyOf(r), r]));
+  const news = new Map(after.map((r) => [keyOf(r), r]));
+  return [...new Set([...olds.keys(), ...news.keys()])]
+    .map((key) => ({ key, before: olds.get(key) ?? null, after: news.get(key) ?? null }))
+    .filter((d) => JSON.stringify(d.before) !== JSON.stringify(d.after));
+}
+
+const touchedBetween = (before: ManageState, after: ManageState): Touched => ({
+  fixed: delta(before.fixed, after.fixed, (f) => f.id),
+  activities: delta(before.activities, after.activities, (a) => a.id),
+  weeks: delta(before.weeks, after.weeks, (w) => w.weekStart),
+  left: new Set(after.weeks.map((w) => JSON.stringify(w))),
+});
 
 /** Preenchida pelo `run`, lida pelo inverso; uma por execução (a store chama `inverse` antes de `run`). */
 interface Box {
-  touched: readonly Touched[] | null;
+  touched: Touched | null;
 }
 
 function slot() {
@@ -158,42 +109,145 @@ function slot() {
   };
 }
 
-/** Devolve as semanas tocadas ao que eram. Recusa, sem gravar, se alguma mudou depois (`UNDO_CONFLICT`) ou virou passada. */
-function restoreWeeks(deps: ItemDeps, source: Box): UseCase<ManageState> {
+const changedSince = <T>(current: readonly T[], deltas: readonly Delta<T>[], keyOf: (record: T) => number | string): boolean =>
+  deltas.some((d) => JSON.stringify(current.find((r) => keyOf(r) === d.key) ?? null) !== JSON.stringify(d.after));
+
+/** Devolve fixos e atividades tocados ao que eram, conferindo tipo e limites (RN-73). */
+async function restoreItems(tx: Tx, touched: Touched): Promise<Result<void, DataError>> {
+  const types = await tx.getAll('types');
+  if (!types.ok) return types;
+  const typeIds = new Set(types.value.map((t) => t.id));
+  for (const store of ['fixed', 'activities'] as const) {
+    for (const { key, before } of touched[store]) {
+      if (before === null) {
+        const deleted = await tx.delete(store, key);
+        if (!deleted.ok) return deleted;
+        continue;
+      }
+      if (!typeIds.has(before.typeId)) return err({ code: 'INVALID_RECORD', store, issues: [{ code: 'DANGLING_REF', path: 'typeId' }] });
+      const saved = await tx.put(store, before);
+      if (!saved.ok) return saved;
+    }
+  }
+  if (touched.fixed.some((d) => d.before !== null && d.after === null)) {
+    const count = await tx.count('fixed');
+    if (!count.ok) return count;
+    if (count.value > LIMITS.fixedMax) return err({ code: 'LIMIT_REACHED', store: 'fixed' });
+  }
+  const revived = touched.activities.some((d) => d.before !== null && !d.before.archived && (d.after === null || d.after.archived));
+  return revived ? requireActivityRoom(tx, 0).then((room) => (room.ok ? ok(undefined) : room)) : ok(undefined);
+}
+
+/**
+ * Inverso de um passo (RF-17): devolve SÓ o que ele tocou. Recusa, sem gravar, se algum desses registros mudou depois
+ * (`UNDO_CONFLICT`); o que não foi tocado, ou foi criado depois, fica como está. Semana que virou passada não se regrava:
+ * `refuse` recusa o passo inteiro, `skip` devolve o resto.
+ */
+function restoreStep(deps: ItemDeps, source: Box, past: 'refuse' | 'skip'): UseCase<ManageState> {
   const boxes = slot();
   return {
-    name: 'items.restoreWeeks',
+    name: 'items.restore',
     adjustDelta: 0,
     run: async () => {
       const box = boxes.forRun();
       const done = await transact(deps, 'readwrite', async (tx) => {
-        if (source.touched === null) throw new WeekUseCaseError('INVALID_INPUT');
+        const step = source.touched;
+        if (step === null) throw new WeekUseCaseError('INVALID_INPUT');
+        const current = await read(tx);
+        if (!current.ok) return current;
         const today = deps.clock.localNow().date;
-        const touched: Touched[] = [];
-        for (const { weekStart, before, after } of source.touched) {
-          if (isPastWeek(weekStart, today)) throw new WeekUseCaseError('WEEK_FROZEN');
-          const current = await tx.get('weeks', weekStart);
-          if (!current.ok) return current;
-          if (JSON.stringify(current.value) !== JSON.stringify(after)) throw new WeekUseCaseError('UNDO_CONFLICT');
-          if (before === null) {
-            const deleted = await tx.delete('weeks', weekStart);
-            if (!deleted.ok) return deleted;
-            touched.push({ weekStart, before: current.value, after: null });
-          } else {
-            const saved = await saveWeekIn(tx, before);
-            if (!saved.ok) return saved;
-            touched.push({ weekStart, before: current.value, after: saved.value });
-          }
+        const weeks = step.weeks.filter((d) => !isPastWeek(String(d.key), today));
+        if (past === 'refuse' && weeks.length < step.weeks.length) throw new WeekUseCaseError('WEEK_FROZEN');
+        if (
+          changedSince(current.value.fixed, step.fixed, (f) => f.id) ||
+          changedSince(current.value.activities, step.activities, (a) => a.id) ||
+          changedSince(current.value.weeks, weeks, (w) => w.weekStart)
+        ) {
+          throw new WeekUseCaseError('UNDO_CONFLICT');
+        }
+        const items = await restoreItems(tx, step);
+        if (!items.ok) return items;
+        for (const { key, before } of weeks) {
+          const saved = before === null ? await tx.delete('weeks', key) : await saveWeekIn(tx, before);
+          if (!saved.ok) return saved;
+        }
+        // semana criada ou mudada DEPOIS do passo tem a cópia dos fixos do passo: passa a acompanhar os devolvidos (RN-65)
+        if (step.fixed.length > 0) {
+          const untouched = current.value.weeks.filter((w) => step.left.has(JSON.stringify(w))).map((w) => w.weekStart);
+          const restored = step.weeks.map((d) => String(d.key));
+          const refreshed = await refreshSavedWeeksIn(tx, deps.clock, new Set([...untouched, ...restored]));
+          if (!refreshed.ok) return refreshed;
         }
         const state = await read(tx);
-        return state.ok ? ok({ state: state.value, touched }) : state;
+        return state.ok ? ok({ state: state.value, touched: touchedBetween(current.value, state.value) }) : state;
       });
       box.touched = done.touched;
       return done.state;
     },
-    inverse: () => restoreWeeks(deps, boxes.forInverse()),
+    inverse: () => restoreStep(deps, boxes.forInverse(), past),
   };
 }
+
+/** Passo sobre o cadastro: uma transação que lê, aplica `change`, lê de novo e guarda o que mudou. */
+function itemStep(deps: ItemDeps, name: string, change: (tx: Tx) => Promise<Result<unknown, DataError>>): UseCase<ManageState> {
+  const boxes = slot();
+  return {
+    name,
+    adjustDelta: 0,
+    run: async () => {
+      const box = boxes.forRun();
+      const done = await unwrap(
+        runTransaction(deps.db, WEEK_STORES, 'readwrite', async (tx) => {
+          const before = await read(tx);
+          if (!before.ok) return before;
+          const changed = await change(tx);
+          if (!changed.ok) return changed;
+          const after = await read(tx);
+          return after.ok ? ok({ state: after.value, touched: touchedBetween(before.value, after.value) }) : after;
+        }),
+      );
+      box.touched = done.touched;
+      return done.state;
+    },
+    inverse: () => restoreStep(deps, boxes.forInverse(), 'skip'),
+  };
+}
+
+export const updateFixedUseCase = (deps: ItemDeps, id: Id, input: NewFixedInput): UseCase<ManageState> =>
+  itemStep(deps, 'items.updateFixed', (tx) => thenRefresh(tx, deps, replaceFixedIn(tx, id, input, deps.clock.nowSeconds())));
+
+export const removeFixedUseCase = (deps: ItemDeps, id: Id): UseCase<ManageState> =>
+  itemStep(deps, 'items.removeFixed', (tx) => thenRefresh(tx, deps, removeFixedGroupIn(tx, id)));
+
+export const updateActivityUseCase = (deps: ItemDeps, id: Id, input: NewActivityInput): UseCase<ManageState> =>
+  itemStep(deps, 'items.updateActivity', (tx) => updateActivityIn(tx, id, input, deps.clock.nowSeconds()));
+
+async function removeActivityIn(tx: Tx, id: Id, deps: ItemDeps): Promise<Result<void, DataError>> {
+  const current = await tx.get('activities', id);
+  if (!current.ok) return current;
+  const activity = current.value;
+  if (activity === null || activity.archived) return err({ code: 'NOT_FOUND', store: 'activities', key: id });
+  const weeks = await tx.getAll('weeks');
+  if (!weeks.ok) return weeks;
+  const using = weeks.value.filter((w) => w.sessions.some((s) => s.activityId === id));
+  const today = deps.clock.localNow().date;
+  const now = deps.clock.nowSeconds();
+  // com sessão em semana passada (congelada), o registro fica arquivado para o histórico
+  const gone = using.some((w) => isPastWeek(w.weekStart, today))
+    ? await tx.put('activities', { ...activity, archived: true, updatedAt: Math.max(now, activity.createdAt) })
+    : await tx.delete('activities', id);
+  if (!gone.ok) return gone;
+  for (const week of using) {
+    if (isPastWeek(week.weekStart, today)) continue;
+    const sessions = week.sessions.filter((s) => s.activityId !== id);
+    const saved = await saveWeekIn(tx, { ...week, sessions, updatedAt: Math.max(now, week.createdAt) });
+    if (!saved.ok) return saved;
+  }
+  return ok(undefined);
+}
+
+export const removeActivityUseCase = (deps: ItemDeps, id: Id): UseCase<ManageState> =>
+  itemStep(deps, 'items.removeActivity', (tx) => removeActivityIn(tx, id, deps));
 
 interface Target {
   readonly record: Week | null;
@@ -251,7 +305,7 @@ export function removeFixedOccurrenceUseCase(deps: ItemDeps, id: Id, date: DateS
 
         const copy = [...all.value].sort((a, b) => a.id - b.id).map(toCopy);
         const now = deps.clock.nowSeconds();
-        const touched: Touched[] = [];
+        const written: Delta<Week>[] = [];
         for (const [weekStart, { record, weekStartDay, suppress }] of targets) {
           if (suppress.length === 0) continue;
           const base: Week = record ?? {
@@ -260,14 +314,14 @@ export function removeFixedOccurrenceUseCase(deps: ItemDeps, id: Id, date: DateS
           };
           const saved = await saveWeekIn(tx, refreshWeek(base, copy, [...base.suppressed, ...suppress], now));
           if (!saved.ok) return saved;
-          touched.push({ weekStart, before: record, after: saved.value });
+          written.push({ key: weekStart, before: record, after: saved.value });
         }
         const state = await read(tx);
-        return state.ok ? ok({ state: state.value, touched }) : state;
+        return state.ok ? ok({ state: state.value, touched: { fixed: [], activities: [], weeks: written, left: new Set<string>() } }) : state;
       });
       box.touched = done.touched;
       return done.state;
     },
-    inverse: () => restoreWeeks(deps, boxes.forInverse()),
+    inverse: () => restoreStep(deps, boxes.forInverse(), 'refuse'),
   };
 }

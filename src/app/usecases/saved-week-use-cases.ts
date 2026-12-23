@@ -155,7 +155,7 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
     },
     fixed: blocksOf(loaded.fixed, loaded.record?.suppressed ?? []),
     // Janela da própria atividade; sem ela, as janelas do tipo, sempre como preferência (RN-12, RN-13).
-    activities: loaded.activities.map((a) => ({
+    activities: loaded.activities.filter((a) => !a.archived).map((a) => ({
       id: a.id,
       sessions: a.sessions,
       minutes: a.sessionMinutes,
@@ -183,7 +183,7 @@ export function refreshWeek(week: Week, fixed: readonly FixedCopy[], suppressed:
 }
 
 /** Depois de editar ou remover um fixo: atualiza, na mesma transação, a semana atual e as futuras gravadas (RF-16). */
-export async function refreshSavedWeeksIn(tx: Tx, clock: Clock): Promise<Result<void, DataError>> {
+export async function refreshSavedWeeksIn(tx: Tx, clock: Clock, skip?: ReadonlySet<DateStr>): Promise<Result<void, DataError>> {
   const fixed = await tx.getAll('fixed');
   if (!fixed.ok) return fixed;
   const weeks = await tx.getAll('weeks');
@@ -191,7 +191,7 @@ export async function refreshSavedWeeksIn(tx: Tx, clock: Clock): Promise<Result<
   const copy = [...fixed.value].sort((a, b) => a.id - b.id).map(toCopy);
   const today = clock.localNow().date;
   for (const week of weeks.value) {
-    if (isPastWeek(week.weekStart, today)) continue;
+    if (isPastWeek(week.weekStart, today) || skip?.has(week.weekStart)) continue;
     const next = refreshWeek(week, copy, week.suppressed, clock.nowSeconds());
     if (next === week) continue;
     const saved = await saveWeekIn(tx, next);
@@ -279,7 +279,7 @@ const fixedKey = (f: FixedCopy): string => JSON.stringify([f.id, f.days, f.start
 
 /** Recusa a restauração que deixaria a semana inconsistente com o cadastro de agora. */
 function checkRestore(record: Week, current: Week | null, loaded: Loaded, seen: readonly FixedCopy[]): void {
-  if (record.sessions.some((s) => !loaded.activities.some((a) => a.id === s.activityId))) {
+  if (record.sessions.some((s) => !loaded.activities.some((a) => a.id === s.activityId && !a.archived))) {
     throw new WeekUseCaseError('ACTIVITY_NOT_FOUND');
   }
   const known = new Set(seen.map(fixedKey));

@@ -28,6 +28,7 @@ import {
   updateFixedUseCase,
 } from './usecases/item-use-cases';
 import { ReviewUseCaseError } from './usecases/review-use-cases';
+import { WeekUseCaseError } from './usecases/week-use-cases';
 
 export interface ItemRef {
   readonly kind: Draft['kind'];
@@ -96,6 +97,7 @@ async function run(work: () => unknown): Promise<Result<void, DataError>> {
     return ok(undefined);
   } catch (e) {
     if (e instanceof ReviewUseCaseError) return err(e.error);
+    if (e instanceof WeekUseCaseError) return err(e.error ?? { code: 'TRANSACTION_FAILED' });
     throw e;
   }
 }

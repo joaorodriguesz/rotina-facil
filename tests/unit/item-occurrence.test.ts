@@ -3,6 +3,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  addSavedSession,
   buildSavedWeek,
   createStore,
   loadManageState,
@@ -17,9 +18,11 @@ import {
   updateFixedUseCase,
 } from '../../src/app';
 import type { ItemDeps, ManageState, UseCase } from '../../src/app';
+import { loadItems } from '../../src/app/items';
+import { loadWeekView } from '../../src/app/week-view';
 import { openDb, runTransaction } from '../../src/persistence/db';
 import type { DataDb } from '../../src/persistence/db';
-import { createActivity, createFixed, getWeek, saveWeek, seedInitialTypes } from '../../src/persistence/repositories';
+import { createActivity, createFixed, getWeek, listActivities, saveWeek, seedInitialTypes } from '../../src/persistence/repositories';
 import { createFakeClock } from '../../src/platform/clock';
 import type { FakeClock } from '../../src/platform/clock';
 import { aWeek } from './data-fixtures';
@@ -244,6 +247,142 @@ describe('todas e edição nas semanas gravadas (RN-62, RN-63, RN-65)', () => {
     const reader = await must(openDb(factory, { canWrite: () => false, afterWrite: () => undefined }));
     await expect(act({ db: reader, clock }).run(before)).rejects.toThrow();
     reader.close();
+    expect(await state()).toEqual(before);
+  });
+});
+
+const swim = { title: 'Natação', typeId: 4, sessions: 2, sessionMinutes: 45, priority: 'alta' as const, window: null, windowStrict: false };
+const open = async () => ({ ok: true as const, value: db });
+
+describe('remover "todas" de atividade com sessão em semana passada (RF-16, RN-65)', () => {
+  beforeEach(async () => {
+    await training();
+    await savedWeeks();
+  });
+  const remove = () => execute(removeActivityUseCase(deps, 1));
+
+  it('RN-65a: sai da semana atual e das futuras; a passada fica intacta e o cadastro é arquivado', async () => {
+    const past = await stored(PAST);
+    const { after } = await remove();
+    expect(await stored(PAST)).toEqual(past);
+    expect((await stored())!.sessions).toEqual([]);
+    expect((await stored(NEXT))!.sessions).toEqual([]);
+    expect(after.activities).toMatchObject([{ id: 1, archived: true }]);
+  });
+
+  it('RN-63: não reaparece em lista, proposta nem ajuste; a semana passada mostra o nome', async () => {
+    await remove();
+    expect(await must(listActivities(db))).toEqual([]);
+    expect((await must(loadItems(db))).activities).toEqual([]);
+    for (const start of [MONDAY, NEXT, '2027-01-04']) {
+      const store = createStore(await loadWeek(deps, start));
+      await store.execute(buildSavedWeek(deps));
+      expect((await stored(start))?.sessions ?? []).toEqual([]);
+    }
+    const store = createStore(await loadWeek(deps, MONDAY));
+    await expect(store.execute(addSavedSession(deps, 1, 0, h(18), 60))).rejects.toMatchObject({ code: 'ACTIVITY_NOT_FOUND' });
+    const past = await must(loadWeekView(PAST, clock, open));
+    expect(past.blocks.map((b) => b.title)).toEqual(['Treino']);
+    expect((await must(loadWeekView(MONDAY, clock, open))).canBuild).toBe(false);
+    await expect(updateActivityUseCase(deps, 1, swim).run(await state())).rejects.toMatchObject({ error: { code: 'NOT_FOUND' } });
+    await expect(removeActivityUseCase(deps, 1).run(await state())).rejects.toMatchObject({ error: { code: 'NOT_FOUND' } });
+  });
+
+  it('RF-17: desfazer devolve cadastro e sessões; refazer arquiva de novo', async () => {
+    const before = await state();
+    const { after, undo } = await remove();
+    expect(await undo()).toEqual(before);
+    expect(shape(await undo())).toEqual(shape(after));
+  });
+
+  it('RN-73: arquivada não ocupa vaga no limite de 40; desfazer com o limite cheio é recusado', async () => {
+    const removed = await remove();
+    for (let i = 0; i < 40; i += 1) await training();
+    expect(await must(listActivities(db))).toHaveLength(40);
+    const full = await state();
+    await expect(removed.undo()).rejects.toMatchObject({ code: 'LIMIT_REACHED' });
+    expect(await state()).toEqual(full);
+  });
+
+  it('desfazer a remoção de uma sessão, feita antes, não traz a atividade arquivada de volta à semana', async () => {
+    const store = createStore(await loadWeek(deps, MONDAY));
+    const step = await store.execute(removeSavedSession(deps, 1));
+    await remove();
+    await expect(store.execute(step.inverse)).rejects.toMatchObject({ code: 'ACTIVITY_NOT_FOUND' });
+    expect((await stored())!.sessions).toEqual([]);
+  });
+});
+
+describe('desfazer não sobrescreve mudança posterior (RF-17)', () => {
+  beforeEach(async () => {
+    await office();
+    await training();
+    await savedWeeks();
+    await execute(updateFixedUseCase(deps, 1, officeInput(h(18)))); // semanas com a cópia do fixo, como no app
+  });
+  const move = async () => {
+    const store = createStore(await loadWeek(deps, MONDAY));
+    await store.execute(moveSavedSession(deps, 1, 0, h(20)));
+  };
+
+  it('editar atividade, mover sessão e desfazer: o cadastro volta e a sessão movida fica', async () => {
+    const edited = await execute(updateActivityUseCase(deps, 1, swim));
+    await move();
+    expect((await edited.undo()).activities).toMatchObject([{ title: 'Treino' }]);
+    expect((await stored())!.sessions[0]!.start).toBe(h(20));
+  });
+
+  it.each([
+    ['remover fixo', () => removeFixedUseCase(deps, 1)],
+    ['editar fixo', () => updateFixedUseCase(deps, 1, officeInput(h(19)))],
+  ])('sessão movida depois de %s: UNDO_CONFLICT sem gravar', async (_name, act) => {
+    const done = await execute(act());
+    await move();
+    const before = await state();
+    await expect(done.undo()).rejects.toMatchObject({ code: 'UNDO_CONFLICT' });
+    expect(await state()).toEqual(before);
+  });
+
+  it('sessão acrescentada depois de remover atividade: UNDO_CONFLICT sem gravar', async () => {
+    const done = await execute(removeActivityUseCase(deps, 1));
+    await training();
+    const store = createStore(await loadWeek(deps, MONDAY));
+    await store.execute(addSavedSession(deps, 2, 0, h(20), 60));
+    const before = await state();
+    await expect(done.undo()).rejects.toMatchObject({ code: 'UNDO_CONFLICT' });
+    expect(await state()).toEqual(before);
+  });
+
+  it.each([
+    ['fixo', () => updateFixedUseCase(deps, 1, officeInput(h(19))), () => updateFixedUseCase(deps, 1, officeInput(h(20)))],
+    ['atividade', () => updateActivityUseCase(deps, 1, swim), () => updateActivityUseCase(deps, 1, { ...swim, title: 'Remo' })],
+  ])('cadastro mudado depois de editar %s: UNDO_CONFLICT sem gravar', async (_name, first, second) => {
+    const done = await execute(first());
+    await execute(second());
+    const before = await state();
+    await expect(done.undo()).rejects.toMatchObject({ code: 'UNDO_CONFLICT' });
+    expect(await state()).toEqual(before);
+  });
+
+  it('itens e semanas criados depois sobrevivem; a semana nova acompanha o fixo devolvido', async () => {
+    const removed = await execute(removeFixedUseCase(deps, 1));
+    await training();
+    const later = '2027-01-04';
+    const store = createStore(await loadWeek(deps, later));
+    await store.execute(buildSavedWeek(deps));
+    const undone = await removed.undo();
+    expect(undone.fixed).toHaveLength(1);
+    expect(undone.activities).toHaveLength(2);
+    expect((await stored(later))!.fixedCopy).toHaveLength(1);
+  });
+
+  it('o inverso não depende do estado que o chamador passou', async () => {
+    const nothing = { fixed: [], activities: [], weeks: [] };
+    const before = await state();
+    const useCase = updateActivityUseCase(deps, 1, swim);
+    const inverse = useCase.inverse(nothing);
+    await useCase.run(nothing);
+    await inverse.run(nothing);
     expect(await state()).toEqual(before);
   });
 });

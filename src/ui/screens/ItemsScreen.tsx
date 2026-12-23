@@ -113,7 +113,7 @@ export function ItemsScreen() {
       if (removed.ok) {
         await load();
         setDone('items.removed');
-      } else setFailure(removed.error.code === 'REFERENCED_BY_PAST_WEEK' ? 'items.pastWeek' : 'items.removeFailed');
+      } else setFailure('items.removeFailed');
     } catch {
       setFailure('items.removeFailed');
     }

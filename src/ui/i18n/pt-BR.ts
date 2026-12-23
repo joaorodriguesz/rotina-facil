@@ -427,7 +427,6 @@ export const ptBR = {
   'items.confirmActivity': 'Remover {name}? As sessões dela nas semanas atual e futuras também saem.',
   'items.confirmYes': 'Sim, remover',
   'items.cancel': 'Cancelar',
-  'items.pastWeek': 'Esta atividade tem sessões em semanas passadas, que não mudam. Ainda não é possível removê-la. Nada foi alterado.',
   'items.removeFailed': 'Não consegui remover. Nada foi alterado. Tente de novo.',
   'form.newTitle': 'Novo item',
   'form.editTitle': 'Editar item',

@@ -43,7 +43,6 @@ export {
   removeActivityUseCase,
   removeFixedOccurrenceUseCase,
   removeFixedUseCase,
-  restoreManaged,
   updateActivityUseCase,
   updateFixedUseCase,
 } from './item-use-cases';
