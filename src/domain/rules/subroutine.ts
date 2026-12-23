@@ -41,3 +41,30 @@ export function moveItemsToType(items: readonly ChecklistItem[], from: Id, to: I
       : [{ ...item, typeId: to, position: i + 1, updatedAt: Math.max(now, item.updatedAt) }],
   );
 }
+
+/** Item que volta a um tipo (desfazer ou refazer a remoção): onde estava e o carimbo que passa a ter. */
+export interface ItemArrival {
+  readonly id: Id;
+  readonly typeId: Id;
+  readonly position: number;
+  readonly updatedAt: Timestamp;
+}
+
+/**
+ * Leva cada item de `arrivals` ao tipo e à posição pedidos e deixa 1..n as listas de onde saiu e para onde foi (I-08),
+ * mantendo a ordem atual dos demais. Item que não existe mais é ignorado. Devolve a lista completa.
+ */
+export function placeItems(items: readonly ChecklistItem[], arrivals: readonly ItemArrival[]): readonly ChecklistItem[] {
+  const next = new Map(items.map((i) => [i.id, i]));
+  const found = arrivals.filter((a) => next.has(a.id));
+  const moving = new Set(found.map((a) => a.id));
+  const touched = new Set(found.flatMap((a) => [a.typeId, next.get(a.id)!.typeId]));
+  for (const typeId of touched) {
+    const list = [...itemsOfType(items, typeId).filter((i) => !moving.has(i.id))];
+    for (const a of found.filter((x) => x.typeId === typeId).sort((x, y) => x.position - y.position)) {
+      list.splice(a.position - 1, 0, { ...next.get(a.id)!, typeId, updatedAt: a.updatedAt });
+    }
+    list.forEach((item, i) => next.set(item.id, { ...item, position: i + 1 }));
+  }
+  return [...next.values()];
+}

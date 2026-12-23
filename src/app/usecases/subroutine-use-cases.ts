@@ -21,7 +21,7 @@ export interface SubroutineDeps {
   readonly clock: Clock;
 }
 
-export type SubroutineErrorCode = 'NOT_FOUND' | 'INVALID' | 'LIMIT' | 'CHANGED' | 'STORAGE';
+export type SubroutineErrorCode = 'NOT_FOUND' | 'TYPE_NOT_FOUND' | 'INVALID' | 'LIMIT' | 'CHANGED' | 'STORAGE';
 
 /** `error` traz o detalhe sem o texto do item: em 'INVALID', `issues[].path` diz o campo; em 'LIMIT', `details`. */
 export class SubroutineUseCaseError extends Error {
@@ -95,19 +95,19 @@ async function commit(deps: SubroutineDeps, plan: Plan): Promise<{ items: Items;
 
 const same = (a: ChecklistItem | null, b: ChecklistItem | null): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** A lista que a reposição deixaria: até 30 por tipo, posições sem repetir e tipo ainda existente. */
+/** As listas que a reposição deixaria: até 30 por tipo, posições 1..n e tipo ainda existente. */
 async function canRestore(items: Items, changes: readonly Change[], tx: Tx): Promise<Result<true, DataError>> {
   const next = new Map(items.map((i) => [i.id, i]));
   for (const c of changes) {
     if (c.after === null) next.delete(c.id);
     else next.set(c.id, c.after);
   }
-  for (const typeId of new Set(changes.flatMap((c) => (c.after === null ? [] : [c.after.typeId])))) {
+  for (const typeId of new Set(changes.flatMap((c) => [c.before, c.after].flatMap((i) => (i === null ? [] : [i.typeId]))))) {
     const list = itemsOfType([...next.values()], typeId);
     const type = await tx.get(STORE.types, typeId);
     if (!type.ok) return type;
-    const repeated = new Set(list.map((i) => i.position)).size !== list.length;
-    if (type.value === null || repeated || list.length > LIMITS.checklistItemsPerTypeMax) throw new SubroutineUseCaseError('CHANGED');
+    const broken = list.some((i, at) => i.position !== at + 1);
+    if ((type.value === null && list.length > 0) || broken || list.length > LIMITS.checklistItemsPerTypeMax) throw new SubroutineUseCaseError('CHANGED');
   }
   return ok(true);
 }
@@ -180,7 +180,10 @@ export const addSubroutineItemUseCase = (deps: SubroutineDeps, typeId: Id, text:
   useCase(deps, 'subroutine.add', async (items, tx) => {
     const clean = validText(text);
     const type = await requireType(tx, typeId, STORE.subroutineItems);
-    if (!type.ok) return type;
+    if (!type.ok) {
+      if (type.error.issues?.[0]?.code === 'DANGLING_REF') throw new SubroutineUseCaseError('TYPE_NOT_FOUND', type.error);
+      return type;
+    }
     const room = checkItemRoom(items, typeId, 1);
     if (!room.ok) throw new SubroutineUseCaseError('LIMIT', room.error);
     const list = itemsOfType(items, typeId);

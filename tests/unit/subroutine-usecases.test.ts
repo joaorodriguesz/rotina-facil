@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addSubroutineItemUseCase,
   createStore,
+  createTypeUseCase,
   loadSubroutine,
   removeSubroutineItemUseCase,
   removeTypeUseCase,
@@ -99,8 +100,17 @@ describe('subrotina (RF-25)', () => {
     expect(await view(2)).toEqual(['1:cabe']);
   });
 
+  it('I-08: desfazer "adicionar" fora de ordem não deixa lacuna (recusa)', async () => {
+    const first = await store.execute(addSubroutineItemUseCase(deps, 1, 'a'));
+    await add(1, 'b');
+    expect((await failure(store.execute(first.inverse))).code).toBe('CHANGED');
+    expect(await view(1)).toEqual(['1:a', '2:b']);
+  });
+
   it('tipo inexistente e item inexistente são recusados', async () => {
-    expect((await failure(store.execute(addSubroutineItemUseCase(deps, 99, 'a')))).error?.issues).toEqual([{ code: 'DANGLING_REF', path: 'typeId' }]);
+    const missing = await failure(store.execute(addSubroutineItemUseCase(deps, 99, 'a')));
+    expect(missing.code).toBe('TYPE_NOT_FOUND');
+    expect(missing.error?.issues).toEqual([{ code: 'DANGLING_REF', path: 'typeId' }]);
     expect((await failure(store.execute(removeSubroutineItemUseCase(deps, 99)))).code).toBe('NOT_FOUND');
     expect(await stored()).toEqual([]);
   });
@@ -177,6 +187,54 @@ describe('remover tipo com subrotina (D-49)', () => {
     expect(await view(3)).toEqual([]);
     await typeStore.execute(removed.inverse);
     expect(await stored()).toEqual(before);
+  });
+
+  it('RF-17: o desfazer usa os itens movidos na remoção, não o retrato antigo da store de tipos; refazer volta', async () => {
+    await add(5, 'x');
+    await add(3, 'a', 'b');
+    const typeStore = await types(); // retrato anterior às mudanças abaixo
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('b'), -1));
+    await add(3, 'c');
+    const removed = await typeStore.execute(removeTypeUseCase(deps, 3, 5));
+    const after = await stored();
+    const undone = await typeStore.execute(removed.inverse);
+    expect(await view(3)).toEqual(['1:b', '2:a', '3:c']);
+    expect(await view(5)).toEqual(['1:x']);
+    const redone = await typeStore.execute(undone.inverse);
+    expect(await stored()).toEqual(after);
+    await typeStore.execute(redone.inverse);
+    expect(await view(3)).toEqual(['1:b', '2:a', '3:c']);
+  });
+
+  it('I-08: mexer no destino antes de desfazer não duplica posição', async () => {
+    await add(5, 'x');
+    await add(3, 'a', 'b');
+    const typeStore = await types();
+    const removed = await typeStore.execute(removeTypeUseCase(deps, 3, 5));
+    await add(5, 'y');
+    for (let i = 0; i < 3; i += 1) await store.execute(reorderSubroutineItemUseCase(deps, idOf('y'), -1));
+    await typeStore.execute(removed.inverse);
+    expect(await view(3)).toEqual(['1:a', '2:b']);
+    expect(await view(5)).toEqual(['1:y', '2:x']);
+  });
+
+  it('I-02: desfazer "criar tipo" ou refazer a remoção com item no tipo é recusado e nada muda', async () => {
+    const typeStore = await types();
+    const created = await typeStore.execute(createTypeUseCase(deps, { name: 'Novo', colorId: 'blue', iconId: 'user' }));
+    const newId = typeStore.getState().types.at(-1)!.id;
+    await add(newId, 'a');
+    const state = await must(loadTypesState(db));
+    const e = await typeStore.execute(created.inverse).catch((x: unknown) => x);
+    expect((e as TypeUseCaseError).error.code).toBe('TYPE_REFERENCED');
+    expect(await must(loadTypesState(db))).toEqual(state);
+
+    const removed = await typeStore.execute(removeTypeUseCase(deps, newId, 5));
+    const undone = await typeStore.execute(removed.inverse);
+    await add(newId, 'b');
+    const restored = await must(loadTypesState(db));
+    const again = await typeStore.execute(undone.inverse).catch((x: unknown) => x);
+    expect((again as TypeUseCaseError).error.code).toBe('TYPE_REFERENCED');
+    expect(await must(loadTypesState(db))).toEqual(restored);
   });
 
   it('RN-77c: destino que passaria de 30 recusa a remoção e nada é descartado nem muda', async () => {

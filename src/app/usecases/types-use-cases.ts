@@ -12,7 +12,7 @@ import type { Id, TimeWindow } from '../../domain/model/types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { Result } from '../../domain/result';
 import { createType, removeType, restoreTypesState, updateType } from '../../persistence/repositories/types-repository';
-import type { TypesState, WeekTypeRef } from '../../persistence/repositories/types-repository';
+import type { ItemMove, TypesState, WeekTypeRef } from '../../persistence/repositories/types-repository';
 import type { DataDb } from '../../persistence/db';
 import type { Clock } from '../../platform/clock';
 
@@ -42,15 +42,22 @@ async function settle(result: Promise<Result<TypesState, DataError>>): Promise<T
 
 /**
  * Inverso de todos os casos de uso de tipos: volta ao estado `before`. O inverso do inverso é refazer.
- * `weekRefs` são as cópias de semana que o passo reatribuiu (D-49); a lista é lida só quando o inverso roda.
+ * `weekRefs` são as cópias de semana que o passo reatribuiu (D-49) e `itemMoves` os itens de subrotina que ele moveu;
+ * as listas são lidas só quando o inverso roda.
  */
-export function restoreTypes(deps: TypesDeps, before: TypesState, weekRefs: readonly WeekTypeRef[] = []): UseCase<TypesState> {
+export function restoreTypes(
+  deps: TypesDeps,
+  before: TypesState,
+  weekRefs: readonly WeekTypeRef[] = [],
+  itemMoves: readonly ItemMove[] = [],
+): UseCase<TypesState> {
   let replaced: WeekTypeRef[] = []; // uma lista por execução (a store chama `inverse` antes de `run`)
+  let moved: ItemMove[] = [];
   return {
     name: 'types.restore',
     adjustDelta: 0 - ADJUST_DELTA,
-    run: () => settle(restoreTypesState(deps.db, before, weekRefs, replaced)),
-    inverse: (current) => restoreTypes(deps, current, (replaced = [])),
+    run: () => settle(restoreTypesState(deps.db, before, weekRefs, replaced, itemMoves, moved)),
+    inverse: (current) => restoreTypes(deps, current, (replaced = []), (moved = [])),
   };
 }
 
@@ -87,10 +94,11 @@ export const setTypeAppearance = (deps: TypesDeps, id: Id, colorId: ColorId, ico
  */
 export function removeTypeUseCase(deps: TypesDeps, id: Id, destinationId?: Id): UseCase<TypesState> {
   let replaced: WeekTypeRef[] = [];
+  let moved: ItemMove[] = [];
   return {
     name: 'types.remove',
     adjustDelta: ADJUST_DELTA,
-    run: () => settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds(), replaced)),
-    inverse: (before) => restoreTypes(deps, before, (replaced = [])),
+    run: () => settle(removeType(deps.db, id, destinationId, deps.clock.nowSeconds(), replaced, moved)),
+    inverse: (before) => restoreTypes(deps, before, (replaced = []), (moved = [])),
   };
 }
