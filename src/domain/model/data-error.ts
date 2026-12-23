@@ -50,6 +50,8 @@ export const DATA_ERROR_CODES = [
   /** Atividade com sessões em semana passada gravada (congelada, RN-65): remover deixaria referência solta (I-03). */
   /** Banco com versão maior que a do código (ARCHITECTURE seção 8). */
   'NEWER_SCHEMA',
+  /** A migração do esquema falhou ou não foi verificada; a cópia de segurança fica guardada (SEC-34). */
+  'MIGRATION_FAILED',
   /** Falta de espaço ao gravar (tela 19). */
   'STORAGE_FULL',
   /** Outra aba é a escritora (RN-75): nada é gravado por esta. */
