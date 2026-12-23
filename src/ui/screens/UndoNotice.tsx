@@ -35,7 +35,8 @@ export function UndoNotice({ notice, onUndone, onFocusLost }: Props) {
     if (!notice) return;
     expired.current = false;
     busy.current = false;
-    button.current?.focus();
+    // o botão é fixo na tela: sem rolar, senão o `scroll-padding` tira da vista o que a pessoa tocou
+    button.current?.focus({ preventScroll: true });
     const timer = setTimeout(() => {
       expired.current = true;
       if (button.current?.matches(':focus-visible')) return;

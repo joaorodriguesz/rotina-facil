@@ -18,6 +18,7 @@ import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
 import { MoreScreen } from './screens/skeletons';
+import { SubroutineScreen } from './screens/SubroutineScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { WeekScreen } from './screens/WeekScreen';
 
@@ -38,6 +39,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
   'nao-coube': { title: 'notFit.title', view: NotFitScreen },
   uso: { title: 'myUse.title', view: MyUseScreen },
+  subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
 
 export function App() {

@@ -2,24 +2,27 @@
 // Cada operação é UMA transação (I-01): lê o estado atual, aplica a regra pura de `domain/rules/routine-types.ts` e grava;
 // qualquer erro faz `abort` e nada muda. O relógio não é lido aqui: o carimbo `now` vem do caso de uso.
 // A remoção reatribui também o `typeId` das cópias de fixo das semanas, inclusive passadas (T-029, D-49), sem mudar dias,
-// horários, sessões, contagens nem carimbos da semana. Ponto de extensão que falta (README): itens da subrotina com o limite
-// de 30 do destino (T-050); até lá, essa referência recusa a remoção (`TYPE_REFERENCED`), nunca deixa referência solta (I-02).
+// horários, sessões, contagens nem carimbos da semana. Os itens da subrotina vão para o fim da lista do destino; se ele
+// passaria de 30, a remoção é recusada (`LIMIT_REACHED`) e nada é descartado (T-050, RN-77, D-49).
 import { buildInitialTypes, checkTypeRemoval, createRoutineType, INITIAL_TYPE_COUNT, reassignType, updateRoutineType } from '../../domain/rules/routine-types';
 import type { NewTypeInput, TypePatch } from '../../domain/rules/routine-types';
 import type { DataError } from '../../domain/model/data-error';
-import type { Activity, FixedItem, Id, ReminderSetting, RoutineType, Task, Timestamp, Week } from '../../domain/model/types';
+import type { Activity, ChecklistItem, FixedItem, Id, ReminderSetting, RoutineType, Task, Timestamp, Week } from '../../domain/model/types';
+import { checkItemRoom, moveItemsToType, placeItems } from '../../domain/rules/subroutine';
+import { LIMITS } from '../../domain/limits';
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { runTransaction } from '../db';
 import type { DataDb, Tx } from '../db';
 import { STORE } from '../storage-keys';
 
-/** Fatia dos dados que os casos de uso de tipos enxergam: tipos, fixos, atividades, tarefas e lembretes por tipo (`kv/settings`). */
+/** Fatia dos dados que os casos de uso de tipos enxergam: tipos, fixos, atividades, tarefas, itens da subrotina e lembretes por tipo (`kv/settings`). */
 export interface TypesState {
   readonly types: readonly RoutineType[];
   readonly fixed: readonly FixedItem[];
   readonly activities: readonly Activity[];
   readonly tasks: readonly Task[];
+  readonly subroutine: readonly ChecklistItem[];
   readonly reminders: readonly ReminderSetting[];
 }
 
@@ -28,6 +31,12 @@ export interface WeekTypeRef {
   readonly weekStart: string;
   readonly fixedId: Id;
   readonly typeId: Id;
+}
+
+/** Item de subrotina que um passo mudou de tipo, lido dentro da própria transação (antes e depois). */
+export interface ItemMove {
+  readonly before: ChecklistItem;
+  readonly after: ChecklistItem;
 }
 
 const STORES = [STORE.types, STORE.fixed, STORE.activities, STORE.weeks, STORE.tasks, STORE.subroutineItems] as const;
@@ -57,6 +66,8 @@ async function readState(tx: Tx): Promise<Result<TypesState, DataError>> {
   if (!activities.ok) return activities;
   const tasks = await tx.getAll(STORE.tasks);
   if (!tasks.ok) return tasks;
+  const subroutine = await tx.getAll(STORE.subroutineItems);
+  if (!subroutine.ok) return subroutine;
   const settings = await tx.settings();
   if (!settings.ok) return settings;
   return ok({
@@ -64,16 +75,18 @@ async function readState(tx: Tx): Promise<Result<TypesState, DataError>> {
     fixed: byId(fixed.value),
     activities: byId(activities.value),
     tasks: byId(tasks.value),
+    subroutine: byId(subroutine.value),
     reminders: settings.value.reminders,
   });
 }
 
-/** RN-42 e D-49: algum fixo, atividade, tarefa ou cópia de fixo de semana aponta para o tipo? (regra única de "em uso") */
+/** RN-42 e D-49: algum fixo, atividade, tarefa, item de subrotina ou cópia de fixo de semana aponta para o tipo? (regra única de "em uso") */
 function isTypeInUse(state: TypesState, weeks: readonly Week[], id: Id): boolean {
   return (
     state.fixed.some((f) => f.typeId === id) ||
     state.activities.some((a) => a.typeId === id) ||
     state.tasks.some((t) => t.typeId === id) ||
+    state.subroutine.some((i) => i.typeId === id) ||
     weeks.some((w) => w.fixedCopy.some((c) => c.typeId === id))
   );
 }
@@ -145,17 +158,11 @@ export function updateType(db: DataDb, id: Id, patch: TypePatch, now: Timestamp)
   });
 }
 
-/** Algum registro dos stores que a remoção ainda não sabe reatribuir aponta para o tipo? (extensão: T-050). */
-async function unhandledReference(tx: Tx, typeId: Id): Promise<Result<string | null, DataError>> {
-  const items = await tx.getAll(STORE.subroutineItems);
-  if (!items.ok) return items;
-  return ok(items.value.some((i) => i.typeId === typeId) ? STORE.subroutineItems : null);
-}
-
 /**
  * Remove um tipo (RN-42, DATA_MODEL "Remover tipo"), tudo numa transação: "Outros" é protegido; em uso exige destino;
- * reatribui fixos, atividades, tarefas e cópias das semanas; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
- * `replaced`, se informado, recebe as cópias alteradas com o `typeId` anterior (só vale se o resultado for `ok`).
+ * reatribui fixos, atividades, tarefas, itens da subrotina (limite de 30 no destino) e cópias das semanas; tira o lembrete do tipo removido (o do destino fica); apaga o tipo.
+ * `replaced`, se informado, recebe as cópias alteradas com o `typeId` anterior; `moved`, os itens de subrotina movidos
+ * (os dois só valem se o resultado for `ok`).
  */
 export function removeType(
   db: DataDb,
@@ -163,21 +170,28 @@ export function removeType(
   destinationId: Id | undefined,
   now: Timestamp,
   replaced?: WeekTypeRef[],
+  moved?: ItemMove[],
 ): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
     const state = await readState(tx);
     if (!state.ok) return state;
-    const { types, fixed, activities, tasks } = state.value;
+    const { types, fixed, activities, tasks, subroutine } = state.value;
     const weeks = await tx.getAll(STORE.weeks);
     if (!weeks.ok) return weeks;
     const inUse = isTypeInUse(state.value, weeks.value, id);
     const plan = checkTypeRemoval(types, id, destinationId, inUse);
     if (!plan.ok) return plan;
-    const other = await unhandledReference(tx, id);
-    if (!other.ok) return other;
-    if (other.value !== null) return err({ code: 'TYPE_REFERENCED', store: other.value, key: id });
     if (plan.value.destination !== null) {
       const to = plan.value.destination.id;
+      // RN-77: confere antes de qualquer gravação.
+      const room = checkItemRoom(subroutine, to, subroutine.filter((i) => i.typeId === id).length);
+      if (!room.ok) return err({ ...room.error, store: STORE.subroutineItems });
+      for (const item of moveItemsToType(subroutine, id, to, now)) {
+        const saved = await tx.put(STORE.subroutineItems, item);
+        if (!saved.ok) return saved;
+        const before = subroutine.find((i) => i.id === item.id)!;
+        if (before.typeId === id) moved?.push({ before, after: saved.value });
+      }
       for (const item of reassignType(fixed, id, to, now).filter((f, i) => f !== fixed[i])) {
         const saved = await tx.put(STORE.fixed, item);
         if (!saved.ok) return saved;
@@ -215,15 +229,19 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 
 /**
  * Desfazer: leva os tipos, o `typeId` de fixos e atividades e os lembretes de volta ao `snapshot` (estado anterior ao passo),
- * registro a registro, com os mesmos carimbos. Não apaga fixo nem atividade e não devolve ID (contador só cresce, I-09).
- * Ordem: tipos do snapshot, fixos, atividades, tarefas, cópias das semanas (`weekRefs`), lembretes e, por fim, os tipos que não
- * existiam no snapshot. `replaced`, se informado, recebe o que as cópias tinham antes (inverso do inverso).
+ * registro a registro, com os mesmos carimbos. Os itens de subrotina NÃO saem do `snapshot` (a store deles é outra e ele pode
+ * estar velho): só os de `itemMoves` voltam ao tipo anterior, com as listas em 1..n. Recusa se passaria de 30
+ * (`LIMIT_REACHED`) ou se apagaria um tipo que ainda tem item (`TYPE_REFERENCED`, I-02). Não apaga fixo nem atividade e não devolve ID (contador só cresce, I-09).
+ * Ordem: tipos do snapshot, fixos, atividades, tarefas, subrotina, cópias das semanas (`weekRefs`), lembretes e, por fim, os tipos que não
+ * existiam no snapshot. `replaced` e `moved`, se informados, recebem o que as cópias e os itens tinham antes (inverso do inverso).
  */
 export function restoreTypesState(
   db: DataDb,
   snapshot: TypesState,
   weekRefs: readonly WeekTypeRef[] = [],
   replaced?: WeekTypeRef[],
+  itemMoves: readonly ItemMove[] = [],
+  moved?: ItemMove[],
 ): Promise<Result<TypesState, DataError>> {
   return runTransaction(db, STORES, 'readwrite', async (tx) => {
     const current = await readState(tx);
@@ -252,6 +270,30 @@ export function restoreTypesState(
       const saved = await tx.put(STORE.tasks, item);
       if (!saved.ok) return saved;
     }
+    // Subrotina: só tipo, posição e carimbo mudam; texto e "feito" ficam como estão.
+    const arrivals = itemMoves.flatMap(({ before, after }) => {
+      const live = now.subroutine.find((i) => i.id === before.id);
+      if (live === undefined) return [];
+      // Carimbo anterior só se o item não mudou depois do passo.
+      const updatedAt = live.updatedAt === after.updatedAt ? before.updatedAt : live.updatedAt;
+      return [{ id: before.id, typeId: before.typeId, position: before.position, updatedAt }];
+    });
+    const items = placeItems(now.subroutine, arrivals);
+    const keep = new Set(snapshot.types.map((t) => t.id));
+    const orphaned = now.types.find((t) => !keep.has(t.id) && items.some((i) => i.typeId === t.id));
+    if (orphaned !== undefined) return err({ code: 'TYPE_REFERENCED', store: STORE.types, key: orphaned.id });
+    for (const arrival of arrivals) {
+      const count = items.filter((i) => i.typeId === arrival.typeId).length;
+      const max = LIMITS.checklistItemsPerTypeMax;
+      if (count > max) return err({ code: 'LIMIT_REACHED', store: STORE.subroutineItems, key: arrival.typeId, details: { count, max } });
+    }
+    for (const item of items) {
+      const live = now.subroutine.find((i) => i.id === item.id)!;
+      if (same(item, live)) continue;
+      const saved = await tx.put(STORE.subroutineItems, item);
+      if (!saved.ok) return saved;
+      if (arrivals.some((x) => x.id === item.id)) moved?.push({ before: live, after: saved.value });
+    }
     for (const weekStart of new Set(weekRefs.map((r) => r.weekStart))) {
       const week = await tx.get(STORE.weeks, weekStart);
       if (!week.ok) return week;
@@ -272,7 +314,6 @@ export function restoreTypesState(
       const saved = await tx.putSettings({ ...settings.value, reminders: snapshot.reminders });
       if (!saved.ok) return saved;
     }
-    const keep = new Set(snapshot.types.map((t) => t.id));
     for (const type of now.types) {
       if (keep.has(type.id)) continue;
       const deleted = await tx.delete(STORE.types, type.id);

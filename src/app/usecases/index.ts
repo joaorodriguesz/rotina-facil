@@ -10,6 +10,17 @@ export {
   updateTypeUseCase,
 } from './types-use-cases';
 export type { TypesDeps } from './types-use-cases';
+export {
+  addSubroutineItemUseCase,
+  loadSubroutine,
+  removeSubroutineItemUseCase,
+  reorderSubroutineItemUseCase,
+  setSubroutineItemDoneUseCase,
+  SubroutineUseCaseError,
+  uncheckAllSubroutineUseCase,
+  updateSubroutineItemUseCase,
+} from './subroutine-use-cases';
+export type { SubroutineDeps, SubroutineErrorCode } from './subroutine-use-cases';
 export { confirmReview, restoreItems, ReviewUseCaseError } from './review-use-cases';
 export type { ItemsState, ReviewDeps, ReviewedItem } from './review-use-cases';
 export {

@@ -4,8 +4,10 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { dayEntries, focusDay, gapPrefill, localNow, nowMark, shiftDay, takeFocusedDay, type DayEntry } from '../../app/day-view';
 import { setEditTarget, setNewPrefill, takeNotice, type ItemRef } from '../../app/items';
+import { loadProgress, setSubroutineTarget, type Progress } from '../../app/subroutine';
 import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
+import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
 import { faChevronRight } from '../icons/fa-solid';
@@ -13,6 +15,8 @@ import { t, type MessageKey } from '../i18n/pt-BR';
 import { adjustError, type AdjustKind } from './AdjustForm';
 import { iconOf, markIcons, Sheet, titleOf, typeOf, type SheetState } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
+import { TYPE_ICONS } from './ItemFields';
+import { progressLabel } from './subroutine-summary';
 import { UndoNotice, type Notice } from './UndoNotice';
 import { useNow } from './useNow';
 import { PX_PER_HOUR } from './week-geometry';
@@ -116,7 +120,31 @@ function Rows({ view, entries, minute, onOpen, onAdd }: RowsProps) {
   );
 }
 
+/** Um cartão por tipo com bloco no dia (D-39), na ordem do primeiro bloco: abre a subrotina dele. */
+function TypeCards({ types, progress, onOpen }: { types: readonly RoutineType[]; progress: ReadonlyMap<Id, Progress> | null; onOpen: (id: Id) => void }) {
+  if (types.length === 0) return null;
+  return (
+    <ul class="rows">
+      {types.map((type) => (
+        <li key={type.id}>
+          <a class="row" href="#/subrotina" onClick={() => onOpen(type.id)}>
+            <span class={`swatch c-${type.colorId}`}>
+              <Icon icon={TYPE_ICONS[type.iconId]} />
+            </span>
+            <span class="row-text">
+              <b>{t('subroutine.card', { name: type.name })}</b>
+              <span class="hint">{progress ? progressLabel(progress.get(type.id)) : t('subroutine.open')}</span>
+            </span>
+            <Icon icon={faChevronRight} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface Load {
+  readonly progress?: ReadonlyMap<Id, Progress> | null;
   readonly view: WeekView | null;
   /** O dia a que `view` responde. */
   readonly date: DateStr | null;
@@ -129,7 +157,7 @@ export function DayScreen() {
     const back = takeFocusedDay();
     return back === localNow().date ? null : back;
   });
-  const [{ view, date: loaded, failed }, setLoad] = useState<Load>({ view: null, date: null, failed: false });
+  const [{ view, date: loaded, failed, progress = null }, setLoad] = useState<Load>({ view: null, date: null, failed: false });
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [problem, setProblem] = useState<WeekErrorCode | null>(null);
@@ -149,7 +177,12 @@ export function DayScreen() {
     // só a leitura mais recente vale (toques rápidos em "próximo dia")
     const done = (next: Load) => ticket === latest.current && setLoad(next);
     const fail = () => done({ view: null, date: null, failed: true });
-    loadWeekView(wanted).then((result) => (result.ok ? done({ view: result.value, date: wanted, failed: false }) : fail()), fail);
+    loadWeekView(wanted).then(async (result) => {
+      if (!result.ok) return fail();
+      // sem a subrotina o dia aparece do mesmo jeito; os cartões só não contam os itens
+      const counts = await loadProgress().catch(() => null);
+      done({ view: result.value, date: wanted, failed: false, progress: counts?.ok ? counts.value : null });
+    }, fail);
   }, [date]);
   // relê também quando o dia vira
   useEffect(() => load(), [load, now.date]);
@@ -177,6 +210,16 @@ export function DayScreen() {
   const dayName = day ? t(`day.long.${day.day}` as MessageKey) : '';
   const heading = day && view ? t('day.heading', { day: dayName, date: day.dayOfMonth, month: t(`month.${day.month}` as MessageKey) }) : '';
   const full = day && view && day.year !== view.currentYear ? t('week.withYear', { range: heading, year: day.year }) : heading;
+
+  const dayTypes = view
+    ? [...new Set([...view.blocks].filter((b) => b.column === column).sort((a, b) => a.start - b.start).map((b) => b.typeId))].flatMap(
+        (id) => view.types.find((x) => x.id === id) ?? [],
+      )
+    : [];
+  const openList = (id: Id) => {
+    focusDay(day!.date);
+    setSubroutineTarget(id);
+  };
 
   const add = (gap: DayEntry) => {
     focusDay(day!.date);
@@ -278,6 +321,7 @@ export function DayScreen() {
         {view && day && (
           <>
             {view.frozen && <p class="hint">{t('day.past')}</p>}
+            <TypeCards types={dayTypes} progress={progress} onOpen={openList} />
             <ol class="day-line" aria-label={t('day.timeline', { day: full })}>
               <Rows
                 view={view}

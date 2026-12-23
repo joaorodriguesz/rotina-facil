@@ -17,7 +17,7 @@ import {
 import type { Task } from '../../domain/model/types';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
-import { faArrowDown, faArrowLeft, faArrowUp, faChevronRight, faTriangleExclamation } from '../icons/fa-solid';
+import { faArrowDown, faArrowLeft, faArrowUp, faChevronRight, faListCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { useTapGuard } from '../tap-guard';
 import { clockLabel, durationLabel, timeMinutes, timeValue } from './format';
@@ -295,6 +295,14 @@ export function TasksScreen() {
             </ul>
           </section>
         )}
+        <a class="row" href="#/tipos">
+          <Icon icon={faListCheck} />
+          <span class="row-text">
+            <b>{t('subroutine.shortcut')}</b>
+            <span class="hint">{t('subroutine.shortcutHint')}</span>
+          </span>
+          <Icon icon={faChevronRight} />
+        </a>
         <div class="day-notice">
           <UndoNotice notice={notice} onUndone={() => void load()} onFocusLost={() => list.current?.focus()} />
         </div>

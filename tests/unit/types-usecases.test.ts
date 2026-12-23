@@ -282,11 +282,8 @@ describe('remover tipo (RN-42a, D-49)', () => {
     expect(await must(loadTypesState(db))).toEqual(before);
   });
 
-  it('RN-42a: referência em subrotina (T-050) recusa a remoção e nada muda; cópia de semana é reatribuída (T-029, D-49)', async () => {
+  it('RN-42a: cópia de semana é reatribuída (T-029, D-49)', async () => {
     const before = await must(loadTypesState(db));
-    await must(runTransaction(db, ['subroutine_items'], 'readwrite', (tx) => tx.create('subroutine_items', (id) => anItem({ id, typeId: 3 }))));
-    expect(await removeType(db, 3, 5, T0 + 1)).toMatchObject({ ok: false, error: { code: 'TYPE_REFERENCED', store: 'subroutine_items' } });
-    await must(runTransaction(db, ['subroutine_items'], 'readwrite', (tx) => tx.delete('subroutine_items', 1)));
 
     await must(
       runTransaction(db, ['fixed', 'weeks'], 'readwrite', async (tx) => {

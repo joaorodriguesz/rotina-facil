@@ -10,6 +10,15 @@ const row = (page: Page, name: string) => page.getByRole('link').filter({ has: p
 const name = (page: Page) => page.getByRole('textbox', { name: 'Nome' });
 const radio = (page: Page, group: string, label: string) => page.getByRole('group', { name: group }).getByText(label, { exact: true });
 
+// a linha abre a subrotina (21); editar o tipo fica no modo "Editar" dela (T-051)
+const editType = async (page: Page, type: string) => {
+  await row(page, type).click();
+  await page.waitForTimeout(600);
+  await button(page, 'Editar').click();
+  await page.waitForTimeout(600);
+  await link(page, 'Editar tipo').click();
+};
+
 const check = async (page: Page, file: string) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   for (const target of await page.locator('a.btn, a.row, button, label.chip, select, input[type="text"]').all()) {
@@ -64,7 +73,7 @@ test.afterEach(() => {
 test('listar, criar com erros por campo, renomear, cor, ícone e janelas, até 10', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveCount(5);
   await expect(row(page, 'Outros')).toContainText('não removível');
-  await expect(row(page, 'Trabalho')).toContainText('sem janela preferida');
+  await expect(row(page, 'Trabalho')).toContainText('Subrotina: vazia');
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page');
   await check(page, 't036-14-lista');
 
@@ -101,12 +110,12 @@ test('listar, criar com erros por campo, renomear, cor, ícone e janelas, até 1
   await check(page, 't036-14-novo');
   await button(page, 'Salvar').click();
   await expect(page.getByRole('status')).toHaveText('Tipo salvo.');
-  await expect(row(page, '<i>Idiomas</i>')).toContainText('10:00–12:00');
+  await expect(row(page, '<i>Idiomas</i>')).toContainText('Subrotina: vazia');
   await expect(page.locator('#app i')).toHaveCount(0);
 
   // mesmo ponto do toque anterior: esperar a guarda de toque duplo, como uma pessoa esperaria
   await page.waitForTimeout(600);
-  await row(page, '<i>Idiomas</i>').click();
+  await editType(page, '<i>Idiomas</i>');
   await expect(heading(page)).toHaveText('Editar tipo');
   await name(page).fill('Línguas');
   await radio(page, 'Cor', 'Roxo').click();
@@ -119,7 +128,7 @@ test('listar, criar com erros por campo, renomear, cor, ícone e janelas, até 1
 
   // "Outros" pode ser editado, mas não removido
   await page.waitForTimeout(600); // mesmo ponto do "Salvar"
-  await row(page, 'Outros').click();
+  await editType(page, 'Outros');
   await expect(page.getByText('O tipo “Outros” não pode ser removido.')).toBeVisible();
   await expect(button(page, 'Remover tipo')).toHaveCount(0);
   await link(page, 'Tipos').click();
@@ -150,7 +159,7 @@ test('remover em uso exige destino e reatribui; sem uso só confirma', async ({ 
 
   await page.getByRole('navigation').getByRole('link', { name: 'Mais' }).click();
   await link(page, 'Tipos de rotina').click();
-  await row(page, 'Treino').click();
+  await editType(page, 'Treino');
   await button(page, 'Remover tipo').click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
@@ -167,7 +176,8 @@ test('remover em uso exige destino e reatribui; sem uso só confirma', async ({ 
   await expect(page.getByRole('listitem')).toHaveCount(4);
   expect(await all(page, 'activities')).toMatchObject([{ title: 'Academia', typeId: 4 }]);
 
-  await row(page, 'Estudos').click();
+  await page.waitForTimeout(600);
+  await editType(page, 'Estudos');
   await button(page, 'Remover tipo').click();
   await expect(dialog.getByLabel('Mover os itens para')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Sim, remover' }).click();
