@@ -144,7 +144,11 @@ export function openDb(
         else if (plan.upgrade === undefined) return tx.abort();
         plan.upgrade?.(request.result, tx, event.oldVersion);
       } catch {
-        tx.abort(); // nada muda: o banco fica na versão anterior
+        try {
+          tx.abort(); // nada muda: o banco fica na versão anterior
+        } catch {
+          // a própria etapa já abortou
+        }
       }
     };
     request.onsuccess = () => {

@@ -160,6 +160,7 @@ Arquivo `rotinafacil-raw-AAAA-MM-DD.json` gerado só na tela de recuperação, c
 
 ## Estratégia de migração (esquema versionado)
 - Versão do esquema = versão do banco (1). Migração é por **abrir sem versão → cópia no banco de backup → fechar → reabrir com a versão nova** e etapas `n→n+1` dentro de `onupgradeneeded` (atômico). `blocked` é espera, não falha; versão do banco maior que a do código = recusa (`NEWER_SCHEMA`). Falha leva à tela de recuperação com o despejo bruto; nada é apagado. Sequência completa e estados de falha: ARCHITECTURE seção 8 e ADR-0004; diagrama `update-migration.drawio`.
+- Implementado na T-060: tela de recuperação (tentar de novo, despejo bruto, "Descartar cópia") para falha de migração e `NEWER_SCHEMA`; tela "Feche as outras janelas" em `blocked`. Com a cópia de uma migração não verificada guardada, uma migração seguinte é recusada até a pessoa descartar a cópia. "Tentar atualizar" e "Reparar o app" da UX ficam para as tarefas de atualização e reparo (T-066, T-067).
 - **Migração destrutiva** (remove campo ou dado): **não existe no MVP** (v1 não tem versão anterior). Qualquer etapa futura que descarte dado exige ADR, o "sim" da pessoa e a cópia refeita antes.
 - O arquivo de exportação tem a **mesma** cadeia de migração, em memória (`persistence/exchange.migrateBackup`), aplicada **antes** da validação com o esquema atual (ver validação).
 - Pré-requisito: teste v1→v2 sintético em Chromium real (sucesso, falha injetada, `blocked`, morte no meio).

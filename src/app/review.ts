@@ -21,6 +21,7 @@ import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
+import { fatalStartupError, setStartup, startupFailure } from './startup';
 import { claimWriterRole, STORAGE_HOOKS } from './storage-status';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
@@ -104,6 +105,9 @@ let opening: Promise<Result<DataDb, DataError>> | null = null;
 /** Conexão do app, aberta na primeira vez que alguém precisa dela. Falha não fica guardada. */
 export async function appDb(): Promise<Result<DataDb, DataError>> {
   if (opened) return ok(opened);
+  // falha de migração ou banco mais novo: só uma recarga ("Tentar de novo") repete a abertura
+  const fatal = fatalStartupError();
+  if (fatal) return err(fatal);
   // uma abertura por vez: duas migrações ao mesmo tempo disputariam a cópia de segurança
   opening ??= openAppDb().finally(() => (opening = null));
   return opening;
@@ -112,8 +116,19 @@ export async function appDb(): Promise<Result<DataDb, DataError>> {
 async function openAppDb(): Promise<Result<DataDb, DataError>> {
   await claimWriterRole(); // RN-75: a resposta vem antes da primeira gravação
   // Migra se preciso (cópia antes) e repete o descarte de cópia pendente (SEC-34).
-  const result = await openMigrated({ canWrite: STORAGE_HOOKS.canWrite, takenAt: systemClock.nowSeconds(), hooks: STORAGE_HOOKS });
-  if (!result.ok) return result;
+  let migrating = false;
+  const result = await openMigrated({
+    canWrite: STORAGE_HOOKS.canWrite,
+    takenAt: systemClock.nowSeconds(),
+    hooks: STORAGE_HOOKS,
+    onMigrating: () => (migrating = true),
+    onBlocked: () => setStartup({ kind: 'blocked' }),
+  });
+  if (!result.ok) {
+    setStartup(startupFailure(result.error, migrating), result.error);
+    return result;
+  }
+  setStartup({ kind: 'ok' });
   opened = result.value.db;
   return ok(opened);
 }
