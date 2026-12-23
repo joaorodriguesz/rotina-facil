@@ -5,7 +5,7 @@ import type { DataError } from '../model/data-error';
 import type { ChecklistItem, Id, Timestamp } from '../model/types';
 import { err, ok } from '../result';
 import type { Result } from '../result';
-import { textProblem } from '../text';
+import { normalizeTyped, textProblem } from '../text';
 
 /** Itens de um tipo na ordem da pessoa (RN-84); o `id` desempata posições repetidas (dados importados). */
 export function itemsOfType(items: readonly ChecklistItem[], typeId: Id): readonly ChecklistItem[] {
@@ -14,7 +14,7 @@ export function itemsOfType(items: readonly ChecklistItem[], typeId: Id): readon
 
 /** O texto como será gravado (espaços colapsados, NFC, aparado), de 1 a 80 pontos de código; o erro aponta o campo `text`. */
 export function checkItemText(raw: string): Result<string, DataError> {
-  const text = raw.replace(/\s+/g, ' ').normalize('NFC').trim();
+  const text = normalizeTyped(raw);
   const problem = textProblem(text, 1, LIMITS.checklistTextMax);
   return problem === null ? ok(text) : err({ code: 'INVALID_RECORD', issues: [{ code: problem, path: 'text' }] });
 }

@@ -1,0 +1,10 @@
+{
+  "about": "HTML e script em campo (SEC-14). Curto, em texto livre, é dado legítimo (ver teste); longo ou em campo fechado é recusado sem eco.",
+  "cases": [
+    {"name":"HTML longo no nome do tipo","find":"\"name\":\"Trabalho\"","put":"\"name\":\"<img src=x onerror=alert(1)><script>HOSTIL</script>\"","expect":["OUT_OF_RANGE@data.types[0].name"]},
+    {"name":"HTML em enumeração","find":"\"iconId\":\"briefcase\"","put":"\"iconId\":\"<svg onload=HOSTIL>\"","expect":["INVALID_ENUM@data.types[0].iconId"]},
+    {"name":"CSS na cor","find":"\"colorId\":\"blue\"","put":"\"colorId\":\"red;background:url(HOSTIL)\"","expect":["INVALID_ENUM@data.types[0].colorId"]},
+    {"name":"HTML onde vai booleano","find":"\"windowStrict\":false","put":"\"windowStrict\":\"<b>HOSTIL</b>\"","expect":["WRONG_TYPE@data.activities[0].windowStrict"]},
+    {"name":"HTML como formato","find":"\"rotinafacil-backup\"","put":"\"<script>HOSTIL</script>\"","expect":["BAD_FORMAT@format"]}
+  ]
+}

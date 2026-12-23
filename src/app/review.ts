@@ -9,7 +9,7 @@ import type { Result } from '../domain/result';
 import { findFixedOverlaps, type FixedLike, type FixedOverlapKind } from '../domain/rules/fixed-overlap';
 import { splitOvernight } from '../domain/rules/overnight';
 import { buildInitialTypes, INITIAL_TYPE_COUNT } from '../domain/rules/routine-types';
-import { textProblem } from '../domain/text';
+import { normalizeTyped, textProblem } from '../domain/text';
 import { createRulesInterpreter } from '../interpreter';
 import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
@@ -261,7 +261,7 @@ export function splitMismatch(draft: Draft): SplitMismatch | null {
 export const needsAcceptance = (draft: Draft): boolean =>
   draft.kind === 'activity' && !draft.splitAccepted && splitMismatch(draft) !== null;
 
-export const cleanTitle = (title: string): string => title.replace(/\s+/g, ' ').normalize('NFC').trim();
+export const cleanTitle = (title: string): string => normalizeTyped(title);
 
 export type DraftError =
   | 'title-empty'

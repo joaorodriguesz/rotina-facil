@@ -1,0 +1,10 @@
+{
+  "about": "Texto gigante, 10 MB em campo (SEC-08, SEC-14). {{GIANT}} é gerado no teste: nada grande é versionado.",
+  "cases": [
+    {"name":"10 MB no título","find":"\"title\":\"Pagar boleto\"","put":"\"title\":\"{{GIANT}}\"","expect":["OUT_OF_RANGE@data.tasks[0].title"],"giant":{"unit":"HOSTIL<b>","bytes":10485760}},
+    {"name":"10 MB em enumeração","find":"\"colorId\":\"blue\"","put":"\"colorId\":\"{{GIANT}}\"","expect":["INVALID_ENUM@data.types[0].colorId"],"giant":{"unit":"HOSTIL<b>","bytes":10485760}},
+    {"name":"10 MB no cabeçalho","find":"\"2026-12-20T14:03:00-03:00\"","put":"\"{{GIANT}}\"","expect":["INVALID_DATE@exportedAt"],"giant":{"unit":"HOSTIL<b>","bytes":10485760}},
+    {"name":"10 MB em nome de chave","find":"\"title\":\"Pagar boleto\"","put":"\"title\":\"Pagar boleto\",\"{{GIANT}}\":1","expect":["UNKNOWN_KEY@data.tasks[0]"],"giant":{"unit":"HOSTIL<b>","bytes":10485760}},
+    {"name":"arquivo acima do limite","find":"\"Pagar boleto\"","put":"\"{{GIANT}}\"","expect":["FILE_TOO_LARGE@"],"giant":{"unit":"HOSTIL<b>","bytes":27262976}}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "about": "Tipo errado (SEC-09).",
+  "cases": [
+    {"name":"número onde vai texto","find":"\"title\":\"Pagar boleto\"","put":"\"title\":987654321","expect":["WRONG_TYPE@data.tasks[0].title"]},
+    {"name":"texto onde vai número","find":"\"start\":600","put":"\"start\":\"HOSTIL\"","expect":["WRONG_TYPE@data.tasks[1].start"]},
+    {"name":"objeto onde vai lista","find":"\"days\":[0,1,2,3,4]","put":"\"days\":{\"HOSTIL\":1}","expect":["WRONG_TYPE@data.fixed[0].days"]}
+  ]
+}

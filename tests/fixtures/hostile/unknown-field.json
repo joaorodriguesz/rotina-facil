@@ -1,0 +1,8 @@
+{
+  "about": "Campo desconhecido (SEC-09). O nome da chave nunca sai no erro (SEC-14).",
+  "cases": [
+    {"name":"na raiz","find":"\"format\":","put":"\"HOSTIL\": 1,\n  \"format\":","expect":["UNKNOWN_KEY@"]},
+    {"name":"em um registro","find":"\"title\":\"Pagar boleto\"","put":"\"title\":\"Pagar boleto\",\"HOSTIL<img src=x>\":\"HOSTIL\"","expect":["UNKNOWN_KEY@data.tasks[0]"]},
+    {"name":"em objeto aninhado","find":"\"noticeText\":\"generic\"","put":"\"noticeText\":\"generic\",\"HOSTIL\":true","expect":["UNKNOWN_KEY@data.settings"]}
+  ]
+}
