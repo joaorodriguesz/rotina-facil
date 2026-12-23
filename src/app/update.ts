@@ -60,7 +60,8 @@ export function markUnsaved(): () => void {
   };
 }
 
-async function unsavedAnywhere(): Promise<boolean> {
+/** Há algo sem salvar nesta ou em outra aba. */
+export async function unsavedAnywhere(): Promise<boolean> {
   if (hasUnsaved()) return true;
   try {
     const held = (await globalThis.navigator?.locks?.query())?.held ?? [];

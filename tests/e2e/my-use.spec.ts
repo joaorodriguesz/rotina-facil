@@ -21,7 +21,7 @@ async function addFixed(page: Page) {
   await expect(page.getByRole('heading', { name: 'Curso', exact: true })).toBeVisible();
 }
 
-test('acesso por "Mais", ainda sem resposta; nada sai do aparelho e não há botão de reparo ou cópia', async ({ page, baseURL }) => {
+test('acesso por "Mais", ainda sem resposta; nada sai do aparelho e não há botão de cópia', async ({ page, baseURL }) => {
   const outside: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).origin !== new URL(baseURL!).origin || request.method() !== 'GET') outside.push(request.url());
@@ -31,7 +31,7 @@ test('acesso por "Mais", ainda sem resposta; nada sai do aparelho e não há bot
   await expect(heading(page)).toHaveText('Meu uso');
   await expect(text(page, 'Ainda sem resposta do navegador')).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button')).toHaveText(['Reparar o app']);
   await expectAccessible(page);
   expect(outside).toEqual([]);
 });
