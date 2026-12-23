@@ -21,7 +21,8 @@ import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
-import { fatalStartupError, setStartup, startupFailure } from './startup';
+import { erasePending } from './erase';
+import { fatalStartupError, setStartup, startupFailure, getStartup } from './startup';
 import { claimWriterRole, STORAGE_HOOKS } from './storage-status';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
@@ -104,6 +105,9 @@ let opening: Promise<Result<DataDb, DataError>> | null = null;
 
 /** Conexão do app, aberta na primeira vez que alguém precisa dela. Falha não fica guardada. */
 export async function appDb(): Promise<Result<DataDb, DataError>> {
+  // "apagar tudo" pendente ou em curso: o banco não é reaberto nem recriado (SEC-28)
+  const { kind } = getStartup();
+  if (kind === 'erase' || kind === 'elsewhere' || erasePending()) return err({ code: 'DB_UNAVAILABLE' });
   if (opened) return ok(opened);
   // falha de migração ou banco mais novo: só uma recarga ("Tentar de novo") repete a abertura
   const fatal = fatalStartupError();

@@ -50,9 +50,9 @@ Nenhum.
 
 | Achado | Severidade | Situação | Quando |
 |---|---|---|---|
-| M1 | Menor | Aberto | Próximo ajuste de texto |
+| M1 | Menor | Corrigido (textos) | T-061: em "Meu uso" e na tela 24 o texto diz que Exportar não leva a cópia; na recuperação, manda usar "Baixar meus dados" |
 | M2 | Menor | Aberto | Antes da primeira etapa real de migração |
-| M3 | Menor | Aberto | Próximo ajuste de texto |
+| M3 | Menor | Corrigido | T-061: o aviso do arquivo bruto diz que ele traz também itens já apagados, se houver cópia |
 | M4 | Menor | Aberto | Antes da primeira etapa real de migração |
 | M5 | Menor | Aberto | Quando houver conveniência |
 | M6 | Menor | Aberto | Antes da primeira etapa real de migração |

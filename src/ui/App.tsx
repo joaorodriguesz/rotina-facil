@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
-import { getStartup, subscribeStartup } from '../app/startup';
+import { erasePending } from '../app/erase';
+import { getStartup, setStartup as publishStartup, subscribeStartup } from '../app/startup';
 import { claimWriterRole } from '../app/storage-status';
 import { purgeDoneTasks } from '../app/tasks';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
 import { ImportedNotice } from './components/ImportedNotice';
+import { Screen } from './components/Screen';
 import { StorageNotice } from './components/StorageNotice';
 import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
@@ -12,6 +14,7 @@ import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
+import { EraseProgress, EraseScreen } from './screens/EraseScreen';
 import { ExchangeScreen } from './screens/ExchangeScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
@@ -44,6 +47,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   'nao-coube': { title: 'notFit.title', view: NotFitScreen },
   uso: { title: 'myUse.title', view: MyUseScreen },
   exportar: { title: 'exchange.title', view: ExchangeScreen },
+  apagar: { title: 'erase.title', view: EraseScreen },
   subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
 
@@ -60,7 +64,12 @@ export function App() {
   useEffect(() => void needsTutorial().then(setTutorial), []);
   // RN-53: só ao abrir o app, e só o que já foi avisado
   useEffect(() => void purgeDoneTasks().catch(() => undefined), []);
-  const [startup, setStartup] = useState(getStartup);
+  const [startup, setStartup] = useState(() => {
+    // um "apagar tudo" que não terminou é retomado antes de qualquer tela
+    if (erasePending()) publishStartup({ kind: 'erase' });
+    return getStartup();
+  });
+  useTapGuard(startup.kind);
   useEffect(() => {
     const unsubscribe = subscribeStartup(setStartup);
     setStartup(getStartup());
@@ -70,6 +79,27 @@ export function App() {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
   // os dados não abriram: só as saídas, sem as telas que dependem deles
+  if (startup.kind === 'erase') {
+    return (
+      <div class="app">
+        <EraseProgress />
+      </div>
+    );
+  }
+  if (startup.kind === 'elsewhere') {
+    return (
+      <div class="app">
+        <Screen title={t('erase.title')}>
+          <div class="stack">
+            <p role="status">{t(startup.erased ? 'erase.elsewhereDone' : 'erase.elsewhereStarted')}</p>
+            <button type="button" class="btn primary" onClick={() => window.location.reload()}>
+              {t('storage.reload')}
+            </button>
+          </div>
+        </Screen>
+      </div>
+    );
+  }
   if (startup.kind !== 'ok') {
     return (
       <div class="app">

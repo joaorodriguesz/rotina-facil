@@ -67,6 +67,10 @@ export const DATA_ERROR_CODES = [
   'STALE_PREVIEW',
   /** A importação JÁ substituiu os dados, mas a conferência depois de gravar falhou; a cópia de segurança fica guardada. */
   'IMPORT_NOT_VERIFIED',
+  /** "Apagar tudo": o navegador não concluiu a remoção a tempo (outra janela segura o banco). Nunca significa que apagou. */
+  'DELETE_BLOCKED',
+  /** "Apagar tudo": a remoção falhou ou o banco ainda existe. */
+  'DELETE_NOT_VERIFIED',
 ] as const;
 export type DataErrorCode = (typeof DATA_ERROR_CODES)[number];
 

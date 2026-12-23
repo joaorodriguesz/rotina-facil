@@ -1,4 +1,4 @@
-// Aviso depois de importar (T-058), já na página recarregada.
+// Aviso depois de importar (T-058) ou de apagar tudo (T-061), já na página recarregada.
 import { useState } from 'preact/hooks';
 import { faCircleCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
@@ -9,6 +9,7 @@ const TEXT: Record<ImportNotice, MessageKey> = {
   ok: 'exchange.done',
   'backup-pending': 'exchange.error.BACKUP_DISCARD_FAILED',
   unverified: 'exchange.error.IMPORT_NOT_VERIFIED',
+  erased: 'erase.done',
 };
 
 export function ImportedNotice() {

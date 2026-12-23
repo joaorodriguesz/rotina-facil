@@ -9,7 +9,8 @@ import { Icon } from './Icon';
 /** `AAAA-MM-DD` -> `DD/MM/AAAA`. */
 const shown = (date: string): string => date.split('-').reverse().join('/');
 
-export function BackupCopy() {
+/** `downloadable`: há "Baixar meus dados" (o despejo que leva a cópia) na mesma tela. */
+export function BackupCopy({ downloadable = false }: { downloadable?: boolean }) {
   const [copy, setCopy] = useState<SafetyCopy | null>(null);
   const [step, setStep] = useState<'idle' | 'confirm' | 'discarding' | 'done' | 'failed'>('idle');
   useTapGuard(step);
@@ -62,7 +63,7 @@ export function BackupCopy() {
         <>
           <p class="error">
             <Icon icon={faTriangleExclamation} />
-            <span>{t('backup.confirmText')}</span>
+            <span>{t(downloadable ? 'backup.confirmTextDownload' : 'backup.confirmText')}</span>
           </p>
           <button type="button" class="btn" disabled={step === 'discarding'} onClick={() => setStep('idle')}>
             {t('backup.cancel')}
