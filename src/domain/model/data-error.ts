@@ -45,7 +45,7 @@ export const DATA_ERROR_CODES = [
   'DESTINATION_REQUIRED',
   /** Destino inexistente ou igual ao tipo removido (RN-42). */
   'DESTINATION_INVALID',
-  /** Ainda há referências ao tipo em dados que a remoção não sabe reatribuir (semanas T-029, tarefas, subrotina T-050): nada muda. */
+  /** Referência ao tipo que a remoção não sabe reatribuir. Na T-050, só o desfazer que apagaria um tipo com item de subrotina. */
   'TYPE_REFERENCED',
   /** Atividade com sessões em semana passada gravada (congelada, RN-65): remover deixaria referência solta (I-03). */
   /** Banco com versão maior que a do código (ARCHITECTURE seção 8). */
