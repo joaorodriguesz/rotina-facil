@@ -170,9 +170,10 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   await goTo(page, 'dia');
   // o título começa vazio: toque dado antes de o dia carregar se perde
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Terça, 22 dezembro');
-  await button(page, 'Próximo dia').click();
-  await button(page, 'Próximo dia').click();
-  await button(page, 'Próximo dia').click();
+  for (const dia of ['Quarta, 23', 'Quinta, 24', 'Sexta, 25']) {
+    await button(page, 'Próximo dia').click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(`${dia} dezembro`);
+  }
   await act(page, page.getByRole('button', { name: /^Trabalho/ }), 'Editar');
   await expect(heading(page)).toHaveText('Editar item');
   await link(page, 'Dia').click();
