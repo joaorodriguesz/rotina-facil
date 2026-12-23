@@ -186,5 +186,7 @@ export interface TaskCleanupNotice {
 /** `kv/device`: estado deste aparelho, fora da exportação (DATA_MODEL). */
 export interface DeviceState {
   readonly persist?: PersistResult;
+  /** Última exportação da pessoa (D-45); importar um arquivo também a marca como agora. */
+  readonly lastExportAt?: Timestamp;
   readonly cleanup?: TaskCleanupNotice;
 }

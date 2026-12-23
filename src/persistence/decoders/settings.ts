@@ -95,10 +95,11 @@ const PERSIST_RESULTS: readonly PersistResult[] = ['granted', 'denied'];
 /** `kv/device` (T-044): `persist` é opcional; tarefas seguintes acrescentam as próprias chaves aqui. */
 export function decodeDevice(raw: unknown): Decoded<DeviceState> {
   const issues = new Issues();
-  const keys = typeof raw === 'object' && raw !== null ? ['persist', 'cleanup'].filter((k) => Object.hasOwn(raw, k)) : [];
+  const keys = typeof raw === 'object' && raw !== null ? ['persist', 'cleanup', 'lastExportAt'].filter((k) => Object.hasOwn(raw, k)) : [];
   const o = readObject(raw, keys, '', issues);
   if (o === null) return err(issues.list);
   const persist = keys.includes('persist') ? readEnum(o.persist, 'persist', issues, PERSIST_RESULTS) : undefined;
+  const lastExportAt = keys.includes('lastExportAt') ? readStamp(o.lastExportAt, 'lastExportAt', issues) : undefined;
   let cleanup: DeviceState['cleanup'];
   if (keys.includes('cleanup')) {
     const c = readObject(o.cleanup, ['at', 'doneUpTo'], 'cleanup', issues);
@@ -109,5 +110,9 @@ export function decodeDevice(raw: unknown): Decoded<DeviceState> {
     }
   }
   if (issues.list.length > 0) return err(issues.list);
-  return ok({ ...(persist === undefined ? {} : { persist }), ...(cleanup === undefined ? {} : { cleanup }) });
+  return ok({
+    ...(persist === undefined ? {} : { persist }),
+    ...(cleanup === undefined ? {} : { cleanup }),
+    ...(lastExportAt === undefined ? {} : { lastExportAt }),
+  });
 }

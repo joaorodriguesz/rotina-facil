@@ -14,6 +14,8 @@ export interface Clock {
   nowSeconds(): Timestamp;
   /** Data e hora locais de agora ("semana passada" e "horário de hoje já passado", RN-65 e RN-06). */
   localNow(): LocalNow;
+  /** Minutos à frente de UTC agora (Brasília = -180). */
+  utcOffsetMinutes(): number;
 }
 
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -24,7 +26,15 @@ export const systemClock: Clock = {
     const d = new Date();
     return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, minute: d.getHours() * 60 + d.getMinutes() };
   },
+  utcOffsetMinutes: () => 0 - new Date().getTimezoneOffset(),
 };
+
+/** `AAAA-MM-DDTHH:MM:SS+HH:MM` do instante no deslocamento dado, sem fração (cabeçalho do arquivo exportado). */
+export function isoWithOffset(seconds: Timestamp, offsetMinutes: number): string {
+  const wall = new Date((seconds + offsetMinutes * 60) * 1000).toISOString().slice(0, 19);
+  const size = Math.abs(offsetMinutes);
+  return `${wall}${offsetMinutes < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
+}
 
 /** Relógio controlável para testes: começa em `startSeconds` e só anda quando pedido. A hora local dele é a UTC (não depende do fuso da máquina). */
 export interface FakeClock extends Clock {
@@ -41,6 +51,7 @@ export function createFakeClock(startSeconds: Timestamp): FakeClock {
       const d = new Date(now * 1000);
       return { date: d.toISOString().slice(0, 10), minute: d.getUTCHours() * 60 + d.getUTCMinutes() };
     },
+    utcOffsetMinutes: () => 0,
     set(seconds) {
       if (!Number.isInteger(seconds)) throw new RangeError('seconds precisa ser inteiro');
       now = seconds;
