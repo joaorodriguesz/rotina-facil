@@ -22,7 +22,7 @@ import { Issues, join, readObject } from '../decoders/common';
 
 /** O formato usa 8 níveis: raiz, `data`, `weeks`, semana, `fixedCopy`, cópia, `days`, dia. */
 const MAX_DEPTH = 8;
-/** Um arquivo do próprio app dentro de 25 MB fica abaixo disto (cada valor ocupa bem mais de 13 bytes). */
+/** Folga: os limites de quantidade impedem que um arquivo legítimo do próprio app chegue a este total. */
 const MAX_NODES = 2_000_000;
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -241,8 +241,11 @@ function checkIntegrity(state: AppState, errors: Errors): void {
   errors.take(checkPairs(fixed, 'data.fixed'), '');
 }
 
-/** Esquema atual (depois da migração). */
+/** Esquema atual (depois da migração). Repete a conferência da árvore para valer também a quem chamar direto; o limite de
+ * tamanho é só de `validateBackupText`. */
 export function validate(raw: unknown): Outcome<Validated> {
+  const tree = treeProblem(raw);
+  if (tree !== null) return fail(tree);
   const shape = new Issues();
   const o = readObject(raw, ['format', 'schemaVersion', 'exportedAt', 'appVersion', 'data'], '', shape);
   const errors = new Errors();

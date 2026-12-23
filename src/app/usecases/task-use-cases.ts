@@ -124,6 +124,7 @@ function restore(deps: TaskDeps, box: { changes: readonly Change[] | null }): Us
           if (!same(tasks.find((t) => t.id === c.id) ?? null, c.after)) throw new TaskUseCaseError('CHANGED');
           out.push({ id: c.id, before: c.after, after: c.before });
         }
+        requireRoomAfter(tasks, out);
         return ok(freePositions(tasks, out));
       });
       back.changes = done.changes;
@@ -155,6 +156,13 @@ const found = (tasks: readonly Task[], id: Id): Task => {
 
 function requireRoom(tasks: readonly Task[]): void {
   if (tasks.filter((t) => !t.done).length >= LIMITS.activeTasksMax) throw new TaskUseCaseError('LIMIT');
+}
+
+/** Desfazer também respeita o teto (I-07): senão o app exportaria um arquivo que a própria importação recusa. */
+function requireRoomAfter(tasks: readonly Task[], changes: readonly Change[]): void {
+  const active = (t: Task | null): number => (t !== null && !t.done ? 1 : 0);
+  const added = changes.reduce((n, c) => n + active(c.after) - active(c.before), 0);
+  if (added > 0 && tasks.filter((t) => !t.done).length + added > LIMITS.activeTasksMax) throw new TaskUseCaseError('LIMIT');
 }
 
 const update = (before: Task, patch: Partial<Task>, deps: TaskDeps): Change => ({

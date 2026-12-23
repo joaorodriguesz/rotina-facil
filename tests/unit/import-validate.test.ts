@@ -3,13 +3,15 @@
 import { readFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { createTaskUseCase, removeTaskUseCase } from '../../src/app/usecases/task-use-cases';
+import { createTaskUseCase, removeTaskUseCase, setTaskDoneUseCase } from '../../src/app/usecases/task-use-cases';
 import { LIMITS } from '../../src/domain/limits';
+import { nextPosition } from '../../src/domain/rules/tasks';
+import { textProblem } from '../../src/domain/text';
 import { IMPORT_WARNING_CODES } from '../../src/domain/model/import-error';
 import type { AppState } from '../../src/domain/model/types';
 import { openDb } from '../../src/persistence/db';
 import type { DataDb } from '../../src/persistence/db';
-import { canonicalize, readAll, replaceAll, validateBackupText } from '../../src/persistence/exchange';
+import { canonicalize, readAll, replaceAll, validate, validateBackupText } from '../../src/persistence/exchange';
 import { seedInitialTypes } from '../../src/persistence/repositories';
 import { createFakeClock } from '../../src/platform/clock';
 import { T0, aFixed, aTask, aType, anActivity, anItem } from './data-fixtures';
@@ -80,6 +82,32 @@ describe('versão, migração e esquema', () => {
     for (const key of ['__proto__', 'constructor', 'prototype']) {
       expect(rejected(V1.replace('"phrasesTotal"', `"${key}":{},"phrasesTotal"`))).toEqual(['FORBIDDEN_KEY@']);
     }
+  });
+});
+
+describe('limite de comprimento antes de normalizar (SEC-08)', () => {
+  // Não está em NFC: se `normalize` rodasse antes do limite, o código seria TEXT_NOT_NORMALIZED. Sem medir tempo.
+  const hostile = 'a' + '\u0301'.repeat(1000) + '\u0316'.repeat(1000);
+
+  it('recusa pelo comprimento o título com marcas combinantes', () => {
+    expect(rejected(edited((f) => { f.data.tasks[0].title = hostile; }))).toEqual(['OUT_OF_RANGE@data.tasks[0].title']);
+  });
+
+  it('não recusa o texto no máximo com 2 unidades UTF-16 por ponto de código', () => {
+    expect(textProblem('\u{1F3CA}'.repeat(80), 1, 80)).toBeNull();
+    expect(textProblem('\u{1F3CA}'.repeat(81), 1, 80)).toBe('OUT_OF_RANGE');
+  });
+});
+
+describe('entrada direta e listas grandes', () => {
+  it('validate também confere a árvore', () => {
+    const raw: unknown = JSON.parse(V1.replace('"phrasesTotal"', '"__proto__":{},"phrasesTotal"'));
+    expect(validate(raw)).toEqual({ ok: false, error: [{ code: 'FORBIDDEN_KEY', path: '' }] });
+  });
+
+  it('nextPosition não estoura a pilha', () => {
+    const tasks = Array.from({ length: 300_000 }, (_, i) => aTask({ id: i + 1, position: i + 1 }));
+    expect(nextPosition(tasks, tasks[0]!.date)).toBe(300_001);
   });
 });
 
@@ -162,5 +190,20 @@ describe('o que o app produz é aceito', () => {
     const state = await readAll(db);
     if (!state.ok) throw new Error(state.error.code);
     accepted(canonicalize(state.value, HEADER));
+  });
+
+  it.each(['remoção', 'conclusão'])('desfazer a %s no teto de ativas é recusado e nada muda', async (step) => {
+    const db = await open();
+    const tasks = Array.from({ length: LIMITS.activeTasksMax }, (_, i) => aTask({ id: i + 1, position: i + 1 }));
+    const state = { ...v1State(), tasks, counters: { ...v1State().counters, task: tasks.length } };
+    expect((await replaceAll(db, state, null)).ok).toBe(true);
+    const deps = { db, clock: createFakeClock(T0) };
+    const useCase = step === 'remoção' ? removeTaskUseCase(deps, 1) : setTaskDoneUseCase(deps, 1, true);
+    const inverse = useCase.inverse([]);
+    await useCase.run([]);
+    await createTaskUseCase(deps, { title: 'nova', date: '2026-12-21', start: null, minutes: null }).run([]);
+    const before = await readAll(db);
+    await expect(inverse.run([])).rejects.toMatchObject({ code: 'LIMIT' });
+    expect(await readAll(db)).toEqual(before);
   });
 });
