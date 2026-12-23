@@ -17,6 +17,8 @@ const test = base.extend<{ server: Server; app: BrowserContext }>({
   },
   app: async ({ channel }, use) => {
     const context = await chromium.launchPersistentContext('', { channel, viewport: { width: 360, height: 640 } });
+    // T-096: tutorial já visto
+    await context.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1'));
     await use(context);
     await context.close();
   },
