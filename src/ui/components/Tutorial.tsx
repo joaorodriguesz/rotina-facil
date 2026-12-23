@@ -24,7 +24,12 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
     dialog.current?.showModal();
     next.current?.focus();
   }, []);
-  const close = () => dialog.current?.close();
+  // O evento `close` só chega depois de o diálogo já ter sumido: a marca é gravada antes de fechar (botões) e no
+  // `cancel` (Esc e "voltar" do Android); `onClose` cobre qualquer outro caminho.
+  const close = () => {
+    markTutorialSeen();
+    dialog.current?.close();
+  };
   const back = () => {
     setIndex(index - 1);
     // no primeiro passo "Voltar" some: o foco não pode se perder
@@ -36,6 +41,7 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
       class="sheet"
       aria-labelledby="tutorial-title"
       aria-describedby="tutorial-text"
+      onCancel={markTutorialSeen}
       onClose={() => {
         markTutorialSeen();
         onClose();

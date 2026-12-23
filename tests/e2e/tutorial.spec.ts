@@ -71,6 +71,22 @@ test('"Pular" marca como visto', async ({ page }) => {
   await reloadClean(page);
 });
 
+// o evento `close` do <dialog> chega depois de o diálogo sumir: fechar o app nesse intervalo não pode reabri-lo
+for (const [how, act] of [
+  ['"Pular"', (page: Page) => button(page, 'Pular').click()],
+  ['Esc', (page: Page) => page.keyboard.press('Escape')],
+] as const) {
+  test(`${how}: a marca já está gravada no instante em que o diálogo fecha`, async ({ page }) => {
+    await dialog(page).evaluate((el) => {
+      new MutationObserver(() => {
+        document.body.dataset.markAtClose = String(localStorage.getItem('rf-tutorial-seen'));
+      }).observe(el, { attributeFilter: ['open'] });
+    });
+    await act(page);
+    await expect(page.locator('body')).toHaveAttribute('data-mark-at-close', '1');
+  });
+}
+
 test('teclado: Enter avança, "Voltar" não perde o foco, Esc fecha e marca', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(title(page)).toHaveText('Monte a semana');
