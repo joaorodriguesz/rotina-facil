@@ -1540,3 +1540,45 @@ html:has(.day-notice .notice.on) {
   display: flex;
   flex-direction: column;
 }
+
+/* Subrotina (tela 21, T-051). */
+.sub-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 12px;
+  padding-left: 8px;
+}
+
+.sub-top .swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.sub-top h1 {
+  font-size: 1.25rem;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sub-top .btn {
+  align-self: center;
+  padding: 0 8px;
+}
+
+.add-item {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.add-item label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+}

@@ -17,6 +17,7 @@ export {
   reorderSubroutineItemUseCase,
   setSubroutineItemDoneUseCase,
   SubroutineUseCaseError,
+  uncheckAllSubroutineUseCase,
   updateSubroutineItemUseCase,
 } from './subroutine-use-cases';
 export type { SubroutineDeps, SubroutineErrorCode } from './subroutine-use-cases';

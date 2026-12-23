@@ -164,6 +164,7 @@ function TypeForm({ editing }: { editing: number | null }) {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
+  const [overflow, setOverflow] = useState<{ name: string; count: number; max: number } | null>(null);
   const alive = useRef(true);
   const addWindow = useRef<HTMLButtonElement>(null);
 
@@ -212,6 +213,7 @@ function TypeForm({ editing }: { editing: number | null }) {
   const patch = (values: Partial<TypeDraft>) => {
     setDraft({ ...draft, ...values });
     setFailure(null);
+    setOverflow(null);
   };
   const patchWindow = (row: number, values: Partial<WindowDraft>) =>
     patch({ windows: draft.windows.map((w, i) => (i === row ? { ...w, ...values } : w)) });
@@ -239,6 +241,7 @@ function TypeForm({ editing }: { editing: number | null }) {
   const remove = async (destination: number | null) => {
     setBusy(true);
     setFailure(null);
+    setOverflow(null);
     try {
       const removed = await removeType(types, editing!, destination);
       if (removed.ok && !alive.current) return;
@@ -246,7 +249,12 @@ function TypeForm({ editing }: { editing: number | null }) {
         setTypeNotice('removed');
         return toList();
       }
-      setFailure(failureKey(removed.error.code, 'types.removeFailed'));
+      const { code, details } = removed.error;
+      const to = list.find((x) => x.id === destination);
+      // D-49: a lista do destino passaria do limite
+      if (code === 'LIMIT_REACHED' && to && details) {
+        setOverflow({ name: to.name, count: Number(details['count']) + Number(details['adding'] ?? 0), max: Number(details['max']) });
+      } else setFailure(failureKey(code, 'types.removeFailed'));
       // outra aba pode ter passado a usar o tipo: relê para pedir o destino
       await load();
     } catch {
@@ -341,6 +349,7 @@ function TypeForm({ editing }: { editing: number | null }) {
       </fieldset>
       {full && <Problem text={t('types.full', { max: TYPES_MAX })} />}
       {failure && <Problem text={t(failure)} />}
+      {overflow && <Problem text={t('types.removeLimit', overflow)} />}
       {blocked && <p class="hint">{t('form.fix')}</p>}
       <button type="button" class="btn primary" disabled={busy || blocked || full} onClick={() => void save()}>
         {busy ? t('review.saving') : t('form.save')}

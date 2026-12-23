@@ -1,4 +1,4 @@
-// Subrotina (T-050; RF-25, RN-77, RN-78, RN-83, RN-84, RF-17). Sem tela (T-051). Cada ação é UMA transação e devolve o
+// Subrotina (T-050; RF-25, RN-77, RN-78, RN-83, RN-84, RF-17). Tela 21 (T-051). Cada ação é UMA transação e devolve o
 // inverso: ele repõe só os registros que o passo mudou e recusa (`SubroutineUseCaseError` 'CHANGED') se eles mudaram depois
 // ou se a reposição quebraria o limite, a ordem (I-08) ou a referência ao tipo (I-02).
 // Estado `S` = todos os itens, de todos os tipos; a lista de um tipo sai de `itemsOfType`. Não conta como ajuste (D-25).
@@ -207,6 +207,12 @@ export const setSubroutineItemDoneUseCase = (deps: SubroutineDeps, id: Id, done:
     const before = found(items, id);
     return ok(before.done === done ? [] : [update(before, { done }, deps)]);
   });
+
+/** "Desmarcar todos" do tipo (RN-78): um passo só; quem confirma é a tela. */
+export const uncheckAllSubroutineUseCase = (deps: SubroutineDeps, typeId: Id): UseCase<Items> =>
+  useCase(deps, 'subroutine.uncheckAll', async (items) =>
+    ok(itemsOfType(items, typeId).flatMap((i) => (i.done ? [update(i, { done: false }, deps)] : []))),
+  );
 
 export const removeSubroutineItemUseCase = (deps: SubroutineDeps, id: Id): UseCase<Items> =>
   useCase(deps, 'subroutine.remove', async (items) => {
