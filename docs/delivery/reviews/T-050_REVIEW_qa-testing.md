@@ -1,4 +1,4 @@
-# Revisão de QA — T-050 (commit 101d409)
+# Revisão de QA — T-050 (commit 101d409, reavaliado em 8ace60a)
 
 - **Revisor:** qa-testing
 - **Data:** 2026-12-23
@@ -7,9 +7,16 @@
 
 ## Veredito
 
-Veredito: reprovado
+Veredito: aprovado
 
-Há um achado grave no desfazer da remoção de tipo. Nenhuma tela chama esse desfazer hoje (`src/app/routine-types.ts` descarta o inverso), então o efeito só aparece quando a interface de desfazer existir. O defeito, porém, está na camada entregue por esta tarefa.
+**Reavaliação do commit 8ace60a (`git diff 101d409 8ace60a`): G1, M1, M2 e M3 corrigidos; M4 aceito e adiado para a T-051** (informado pelo coordenador). A primeira avaliação (101d409) reprovou a tarefa; as seções "Graves" e "Menores" abaixo descrevem aquele commit. Reavaliado só o que foi apontado:
+
+- **G1:** `removeType` registra em `moved` os itens movidos, lidos na própria transação, e o desfazer usa só esses, com origem e destino renumerados por `placeItems`. Reproduções repetidas: em A, o tipo 3 volta como `b`, `a`, `c` e o tipo 5 fica com `x`; em B, o tipo 3 volta com `a`, `b` e o tipo 5 fica `y` (1), `x` (2), sem posição repetida.
+- **M1:** o desfazer de "adicionar" fora de ordem agora é recusado (`CHANGED`).
+- **M2:** o desfazer de "criar tipo" com item é recusado (`TYPE_REFERENCED`) e o tipo permanece; o refazer da remoção é coberto pelo teste novo.
+- **M3:** tipo inexistente devolve `TYPE_NOT_FOUND`.
+
+Evidência: `subroutine-usecases.test.ts` e `types-usecases.test.ts` com 35 testes passando; `tsc --noEmit` sem erros; cenários de A, B, M1, M2 e M3 repetidos com o teste temporário numa cópia fora do repositório (o de M1 agora termina em recusa, como esperado). Suíte completa e E2E não reexecutados nesta reavaliação.
 
 ## Graves
 
