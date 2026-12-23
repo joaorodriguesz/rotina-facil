@@ -7,9 +7,9 @@
 
 ## Veredito
 
-Veredito: reprovado
+Veredito: aprovado
 
-**Um grave (G1), de correção pequena.**
+**Reavaliação do commit d87838b (`git diff 997facf..d87838b`): G1, M1, M2 e M3 corrigidos.** A primeira avaliação (997facf) reprovou a tarefa por G1; o texto abaixo descreve aquele commit. Conferido por leitura do diff; rodei só `tests/unit/tasks.test.ts` (12 passando) e `tsc --noEmit` (sem erros). Os E2E não foram executados nesta reavaliação. M4 a M7 seguem abertos, sem bloquear.
 
 ## Graves
 
