@@ -7,7 +7,9 @@
 
 ## Veredito
 
-Veredito: reprovado
+Veredito: aprovado
+
+**Reavaliação do commit 1306538 (`git diff b869ea8..1306538`): G1 corrigido, e também M2 a M5.** A primeira avaliação (b869ea8) reprovou a tarefa; o texto de "Graves", "Menores" e "Conferido" abaixo descreve aquele commit. Conferido por leitura do diff; `tsc --noEmit` sem erros; `item-occurrence.test.ts` e `item-usecases.test.ts` (51 passando); só `tests/e2e/edit-remove.spec.ts`, sem a suíte E2E inteira: os 3 testes passaram no Chromium; no WebKit, 2 passaram e 1 falhou (M6). Capturas novas a 360 x 640 das duas folhas: o texto mais longo cabe, com título e botões visíveis. M1 e M6 seguem abertos, sem bloquear.
 
 ## Graves
 
@@ -23,6 +25,8 @@ Veredito: reprovado
 - **M3. Aba só para leitura, sessão "só esta ocorrência":** a mensagem é "Não consegui salvar. Nada foi alterado. Tente de novo." (`applyAdjust` devolve `DATA_ERROR`; por leitura). Tentar de novo nunca funciona, e a opção "Todas" da mesma folha dá a mensagem certa. O CHANGELOG promete mensagem própria. Sem teste.
 - **M4. Sem aviso de que não dá para desfazer.** Só a opção da sessão fala em desfazer. No fixo "só esta ocorrência" e em "Todas" a remoção é definitiva e a folha não diz.
 - **M5. "Editar" a partir de um bloco vale para o item inteiro sem dizer.** No fixo, mudar o horário pelo bloco de quarta muda todos os dias e semanas. Na atividade, mudar a duração mostra "Salvo.", mas as sessões já na semana não mudam (`updateActivityUseCase` não atualiza semanas).
+
+- **M6 (da reavaliação). O E-11 falha no WebKit (projeto informativo, G10).** O fluxo chega ao fim com tempo limite maior (com 30 s, estoura), mas o `afterEach` recebe erros de CSP `style-src-elem`. São tantos quantos as capturas de tela do teste, o que aponta para o estilo que o Playwright injeta ao capturar no WebKit (inferência), e não para o app. Sugestão: capturar só no Chromium.
 
 ## Conferido por leitura
 
@@ -42,3 +46,4 @@ Veredito: reprovado
 | M3 | Resolvido | Código `READ_ONLY` no ajuste, com mensagem própria; E2E em `tests/e2e/edit-remove.spec.ts` |
 | M4 | Resolvido | "Não dá para desfazer" em "só esta ocorrência" do fixo e em "Todas"; E2E em `tests/e2e/edit-remove.spec.ts` |
 | M5 | Resolvido | O formulário de edição diz o alcance (fixo: item inteiro; atividade: sessões já na semana não mudam); E2E em `tests/e2e/edit-remove.spec.ts` |
+| M6 | Em aberto | - |
