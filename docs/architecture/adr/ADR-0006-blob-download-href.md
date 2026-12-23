@@ -6,7 +6,7 @@ A exportação (RF-19, T-058) precisa baixar o arquivo sem rede e com a CSP estr
 que não seja texto literal e pede ADR para mudar a regra.
 
 ## Decisão
-Uma exceção única e literal: em `src/platform/file-io.ts`, o trecho `.href = URL.createObjectURL(blob);`.
+Uma exceção única e literal: em `src/platform/file-io.ts`, o trecho `link.href = URL.createObjectURL(blob);`.
 Outro arquivo, outra variável, outro atributo ou qualquer concatenação continuam reprovados
 (`tests/unit/check-sinks-blob.test.mjs`).
 

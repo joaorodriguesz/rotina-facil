@@ -18,6 +18,8 @@ test('no próprio arquivo, outros valores continuam reprovados', () => {
     'link.href = URL.createObjectURL(blob) + hash;',
     'link.href = URL.createObjectURL(other);',
     'link.src = URL.createObjectURL(blob);',
+    'window.location.href = URL.createObjectURL(blob);',
+    'other.link.href = URL.createObjectURL(blob);',
   ]) {
     assert.deepEqual(rules(source, FILE), ['dynamic-url-attr'], source);
   }

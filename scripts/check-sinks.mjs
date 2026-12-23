@@ -12,7 +12,7 @@
 //   inline-style        prop JSX `style=`, `.style = `, `.cssText`, `setAttribute('style', ...)` (use classes ou `style.setProperty`)
 //   inline-handler      atributo JSX `onclick="..."` (string) e `setAttribute('on...', ...)`; handlers são funções (`onClick={fn}`)
 //   script-element      createElement('script')
-// Exceção única (ADR-0006): em `platform/file-io.ts`, `.href = URL.createObjectURL(blob);` (download sem rede).
+// Exceção única (ADR-0006): em `src/platform/file-io.ts`, `link.href = URL.createObjectURL(blob);` (download sem rede).
 // Limites conhecidos (não cobertos): objetos `{ href: x }` repassados a createElement/h, acesso por nome dinâmico
 // (`el[nome] = x`; colchetes com nome literal são cobertos), Object.assign/spread de href/src, `<script>` e atributos inline do index.html, literais de regex com aspas. Esses casos dependem de
 // revisão e do E2E com a CSP (T-007).
@@ -38,7 +38,7 @@ const URL_NAMES = 'href|src|srcset|srcSet|action|formAction|formaction|poster|xl
 const LITERAL_RE = /^\s*(?:'[^'\\\n]*'|"[^"\\\n]*")(?!\s*[+?.[(|&])/;
 
 // ADR-0006: só este valor, escrito assim, e só neste arquivo. Uma URL de `createObjectURL` é sempre `blob:`.
-const BLOB_URL_FILE = /(?:^|\/)platform\/file-io\.ts$/;
+const BLOB_URL_FILE = /(?:^|\/)src\/platform\/file-io\.ts$/;
 const BLOB_URL_RE = /^\s*URL\.createObjectURL\(blob\);/;
 
 function isLiteralAt(text, index) {
@@ -94,7 +94,8 @@ export function scanSource(source, file = '') {
   });
   each(new RegExp(`\\.\\s*(${URL_NAMES})\\s*=(?![=>])`, 'g'), code, (m) => {
     const value = m.index + m[0].length;
-    const blobDownload = m[1] === 'href' && BLOB_URL_FILE.test(file) && BLOB_URL_RE.test(text.slice(value, value + 80));
+    const onLink = m[1] === 'href' && /(?<![.\w$])link$/.test(code.slice(0, m.index));
+    const blobDownload = onLink && BLOB_URL_FILE.test(file) && BLOB_URL_RE.test(text.slice(value, value + 80));
     if (!isLiteralAt(text, value) && !blobDownload)
       add(m.index, 'dynamic-url-attr', `atribuição a \`.${m[1]}\` só aceita string literal simples (SEC-01)`);
   });
