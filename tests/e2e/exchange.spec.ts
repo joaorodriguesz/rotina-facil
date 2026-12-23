@@ -157,3 +157,18 @@ test('a tela não age sozinha; aviso à vista antes dos botões; copiar e compar
   expect(await sent()).toEqual(['copy true', expect.stringMatching(/^share rotinafacil-.*\.txt$/)]);
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['rf-tutorial-seen']);
 });
+
+// O foco em "Cancelar" não pode chegar depois da prévia: quem já estivesse em "Substituir tudo" o perderia e o
+// Enter cancelaria em silêncio. O observador roda antes de qualquer tarefa ou quadro seguinte à montagem.
+test('a prévia já aparece com "Cancelar" em foco, sem roubar o foco depois', async ({ page }) => {
+  await page.goto('/#/exportar');
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (![...document.querySelectorAll('button')].some((b) => b.textContent === 'Substituir tudo')) return;
+      observer.disconnect();
+      document.body.dataset.focusAtPreview = document.activeElement?.textContent ?? '';
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await fileInput(page).setInputFiles('tests/fixtures/export-v1.json');
+  await expect(page.locator('body')).toHaveAttribute('data-focus-at-preview', 'Cancelar');
+});
