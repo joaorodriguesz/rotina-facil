@@ -75,7 +75,10 @@ async function askPersistence(db: DataDb): Promise<void> {
   const known = await loadPersistResult(db);
   if (!known.ok || known.value === 'granted') return;
   const persist: PersistResult = (await request()) ? 'granted' : 'denied';
-  await runTransaction(db, [], 'readwrite', (tx) => tx.putDevice({ persist }));
+  await runTransaction(db, [], 'readwrite', async (tx) => {
+    const device = await tx.device();
+    return device.ok ? tx.putDevice({ ...device.value, persist }) : device;
+  });
 }
 
 /** Ganchos da conexão do app: aba somente leitura não grava; cada gravação atualiza o estado. */

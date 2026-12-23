@@ -1,18 +1,8 @@
 // Telas-esqueleto (T-030): título e estado vazio honesto. Cada uma ganha seu arquivo na tarefa que a implementa.
 import { useState } from 'preact/hooks';
-import { EmptyState } from '../components/EmptyState';
 import { Tutorial } from '../components/Tutorial';
 import { Screen } from '../components/Screen';
-import { faListCheck } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
-
-export function TasksScreen() {
-  return (
-    <Screen title={t('tasks.title')}>
-      <EmptyState icon={faListCheck} message={t('tasks.empty')} hint={t('tasks.emptyHint')} />
-    </Screen>
-  );
-}
 
 export function MoreScreen() {
   const [tutorial, setTutorial] = useState(false);
