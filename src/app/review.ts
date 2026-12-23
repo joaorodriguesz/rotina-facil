@@ -14,8 +14,8 @@ import { createRulesInterpreter } from '../interpreter';
 import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
-import { retryPendingDiscard } from '../persistence/backup';
-import { openDb, type DataDb } from '../persistence/db';
+import { type DataDb } from '../persistence/db';
+import { openMigrated } from '../persistence/migration';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
@@ -99,17 +99,23 @@ export interface Review {
 }
 
 let opened: DataDb | null = null;
+let opening: Promise<Result<DataDb, DataError>> | null = null;
 
 /** Conexão do app, aberta na primeira vez que alguém precisa dela. Falha não fica guardada. */
 export async function appDb(): Promise<Result<DataDb, DataError>> {
   if (opened) return ok(opened);
+  // uma abertura por vez: duas migrações ao mesmo tempo disputariam a cópia de segurança
+  opening ??= openAppDb().finally(() => (opening = null));
+  return opening;
+}
+
+async function openAppDb(): Promise<Result<DataDb, DataError>> {
   await claimWriterRole(); // RN-75: a resposta vem antes da primeira gravação
-  const result = await openDb(undefined, STORAGE_HOOKS);
-  if (result.ok) {
-    opened = result.value;
-    void retryPendingDiscard(result.value, { canWrite: STORAGE_HOOKS.canWrite }); // SEC-34: cópia que não saiu da outra vez
-  }
-  return result;
+  // Migra se preciso (cópia antes) e repete o descarte de cópia pendente (SEC-34).
+  const result = await openMigrated({ canWrite: STORAGE_HOOKS.canWrite, takenAt: systemClock.nowSeconds(), hooks: STORAGE_HOOKS });
+  if (!result.ok) return result;
+  opened = result.value.db;
+  return ok(opened);
 }
 
 /** Só lê. Sem tipos gravados, usa a prévia dos iniciais (nada é gravado antes de "Confirmar"). */
