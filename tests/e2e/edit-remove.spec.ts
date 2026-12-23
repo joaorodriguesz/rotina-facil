@@ -168,6 +168,8 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
 
   // todas de um fixo, pelo Dia: sai o compromisso; a semana passada continua igual
   await goTo(page, 'dia');
+  // o título começa vazio: toque dado antes de o dia carregar se perde
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Terça, 22 dezembro');
   await button(page, 'Próximo dia').click();
   await button(page, 'Próximo dia').click();
   await button(page, 'Próximo dia').click();

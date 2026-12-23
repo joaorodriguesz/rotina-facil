@@ -55,6 +55,8 @@ export const DATA_ERROR_CODES = [
   /** Outra aba é a escritora (RN-75): nada é gravado por esta. */
   'READ_ONLY',
   'DB_UNAVAILABLE',
+  /** A cópia de segurança não pôde ser apagada ou a remoção não foi verificada; tentada de novo na abertura (SEC-34). */
+  'BACKUP_DISCARD_FAILED',
   /** A transação abortou; nada mudou (I-01). */
   'TRANSACTION_FAILED',
 ] as const;
