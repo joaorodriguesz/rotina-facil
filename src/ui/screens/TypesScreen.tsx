@@ -1,24 +1,34 @@
-// Tela 14, Tipos de rotina (T-036; RF-12, RN-40..43, D-34). Cada linha abre a edição; cor sempre com ícone e nome.
+// Tela 14, Tipos de rotina (T-036; RF-12, RN-40..43, D-34). Cada linha abre a subrotina (21), onde fica "Editar tipo"; cor sempre com ícone e nome.
 // Nomes são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { loadTypes, setTypeTarget, takeTypeNotice, TYPES_MAX, type Types } from '../../app/routine-types';
+import { loadTypes, takeTypeNotice, TYPES_MAX, type Types } from '../../app/routine-types';
+import { loadProgress, setSubroutineTarget, type Progress } from '../../app/subroutine';
+import type { Id } from '../../domain/model/types';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faChevronRight, faCircleCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
-import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
+import { progressLabel } from './subroutine-summary';
 
 export function TypesScreen() {
   const [types, setTypes] = useState<Types | null>(null);
   const [failed, setFailed] = useState(false);
+  const [progress, setProgress] = useState<ReadonlyMap<Id, Progress> | null>(null);
   const [done] = useState(takeTypeNotice);
   const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let alive = true;
     loadTypes()
-      .then((loaded) => alive && (loaded.ok ? setTypes(loaded.value) : setFailed(true)))
+      .then(async (loaded) => {
+        if (!loaded.ok) return alive && setFailed(true);
+        // as duas leituras chegam juntas à tela: a linha não muda de altura depois de aparecer
+        const counts = await loadProgress();
+        if (!alive) return;
+        if (counts.ok) setProgress(counts.value);
+        setTypes(loaded.value);
+      })
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
@@ -71,16 +81,14 @@ export function TypesScreen() {
             <ul class="rows">
               {list.map((type) => (
                 <li key={type.id}>
-                  <a class="row" href="#/editar-tipo" onClick={() => setTypeTarget(type.id)}>
+                  <a class="row" href="#/subrotina" onClick={() => setSubroutineTarget(type.id)}>
                     <span class={`swatch c-${type.colorId}`}>
                       <Icon icon={TYPE_ICONS[type.iconId]} />
                     </span>
                     <span class="row-text">
                       <b>{type.name}</b>
                       <span class="hint">
-                        {type.windows.length === 0
-                          ? t('types.noWindows')
-                          : type.windows.map((w) => `${clockLabel(w.start)}–${clockLabel(w.end)}`).join(', ')}
+                        {progress ? t('subroutine.summary', { progress: progressLabel(progress.get(type.id)) }) : t('subroutine.open')}
                         {type.isDefault && ` · ${t('types.fixedType')}`}
                       </span>
                     </span>

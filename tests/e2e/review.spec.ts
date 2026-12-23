@@ -331,6 +331,11 @@ test('T-036: remover o tipo usado com a revisão aberta manda o item a "Outros",
 
   await go(page, '#/tipos', 'Tipos');
   await page.getByRole('link').filter({ has: page.getByText('Treino', { exact: true }) }).click();
+  // a linha abre a subrotina; "Editar tipo" fica no modo "Editar" dela (T-051)
+  await page.waitForTimeout(600);
+  await button(page, 'Editar').click();
+  await page.waitForTimeout(600);
+  await page.getByRole('link', { name: 'Editar tipo', exact: true }).click();
   await button(page, 'Remover tipo').click();
   await button(page, 'Sim, remover').click();
   await expect(page.getByRole('status')).toHaveText('Tipo removido.');
