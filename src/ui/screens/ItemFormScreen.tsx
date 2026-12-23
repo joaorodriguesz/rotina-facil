@@ -20,6 +20,7 @@ const TOUCHES: Record<string, readonly DraftError[]> = {
 
 function failureKey(code: string, store: string | undefined): MessageKey {
   if (code === 'STORAGE_FULL') return 'review.full';
+  if (code === 'READ_ONLY') return 'storage.readOnlyWrite';
   if (code === 'LIMIT_REACHED' && store === 'fixed') return 'form.limit.fixed';
   if (code === 'LIMIT_REACHED' && store === 'activities') return 'form.limit.activities';
   return 'review.failed';

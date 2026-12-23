@@ -1,5 +1,5 @@
 // Banco IndexedDB `rf-rotinafacil` (T-017; ARCHITECTURE seção 8, DATA_MODEL "Convenções" e I-01, I-09, I-11; SEC-07).
-// - Stores do DATA_MODEL: 6 de objetos + `kv` (chaves `settings`, `usage`, `meta`, `device`; só `meta` é criado aqui; `settings` e `usage` (T-018) nascem ao gravar e, ausentes, valem os padrões).
+// - Stores do DATA_MODEL: 6 de objetos + `kv` (chaves `settings`, `usage`, `meta`, `device`; só `meta` é criado aqui; as outras (T-018, T-044) nascem ao gravar e, ausentes, valem os padrões).
 // - Uma transação readwrite por caso de uso (`runTransaction`): erro, exceção ou `Result` de falha = `abort`, nada muda.
 // - IDs inteiros crescentes: o contador de cada entidade vive em `kv/meta` e é gravado na MESMA transação da criação.
 // - Toda leitura passa por decodificador; registro que não decodifica vira `INCONSISTENT_RECORD` e fica como está (nada
@@ -13,11 +13,12 @@ import { isStoredDate, MAX_ID } from '../domain/model/stored-ranges';
 import type { DataError, FieldIssue } from '../domain/model/data-error';
 import type { Activity, ChecklistItem, Counters, FixedItem, Id, RoutineType, Task, Week } from '../domain/model/types';
 import { DEFAULT_SETTINGS, DEFAULT_USAGE } from '../domain/model/settings';
-import type { Settings, Usage } from '../domain/model/types';
+import type { DeviceState, Settings, Usage } from '../domain/model/types';
 import {
   checkPairs,
   decodeActivity,
   decodeChecklistItem,
+  decodeDevice,
   decodeFixedItem,
   decodeMeta,
   decodeRoutineType,
@@ -62,8 +63,17 @@ const MAX_ISSUES = 20;
 
 export const EMPTY_COUNTERS: Counters = { type: 0, fixed: 0, activity: 0, session: 0, task: 0, subroutineItem: 0 };
 
+/** Ganchos de quem abre a conexão (T-044). Sem eles, grava normalmente. */
+export interface DbHooks {
+  /** `false` = transação `readwrite` é recusada com `READ_ONLY` (RN-75). */
+  canWrite(): boolean;
+  /** Chamado ao fim de cada transação `readwrite` permitida; `null` = confirmada. */
+  afterWrite(db: DataDb, error: DataError | null): void;
+}
+
 export interface DataDb {
   readonly idb: IDBDatabase;
+  readonly hooks?: DbHooks | undefined;
   close(): void;
 }
 
@@ -96,7 +106,7 @@ function createSchema(db: IDBDatabase, tx: IDBTransaction): void {
 }
 
 /** Abre (e cria, se não existir) o banco principal na versão do esquema. Versão maior no disco = `NEWER_SCHEMA`. */
-export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB): Promise<Result<DataDb, DataError>> {
+export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB, hooks?: DbHooks): Promise<Result<DataDb, DataError>> {
   return new Promise((resolve) => {
     if (factory === undefined) {
       resolve(err({ code: 'DB_UNAVAILABLE' }));
@@ -116,7 +126,7 @@ export function openDb(factory: IDBFactory | undefined = globalThis.indexedDB): 
     request.onsuccess = () => {
       const idb = request.result;
       idb.onversionchange = () => idb.close(); // outra aba atualizando ou apagando: fecha a conexão (ARCHITECTURE seção 8)
-      resolve(ok({ idb, close: () => idb.close() }));
+      resolve(ok({ idb, hooks, close: () => idb.close() }));
     };
     request.onerror = () => resolve(err(errorName(request.error) === 'VersionError' ? { code: 'NEWER_SCHEMA' } : mapIdbError(request.error)));
   });
@@ -186,6 +196,9 @@ export interface Tx {
   settings(): Promise<Result<Settings, DataError>>;
   /** Grava `kv/settings` depois de decodificar; `reminders[].typeId` precisa existir em `types` (I-02; inclua `types` nos stores da transação). */
   putSettings(settings: Settings): Promise<Result<Settings, DataError>>;
+  /** `kv/device` decodificado (T-044): estado deste aparelho. Ausente = vazio. */
+  device(): Promise<Result<DeviceState, DataError>>;
+  putDevice(device: DeviceState): Promise<Result<DeviceState, DataError>>;
   /** `kv/usage` decodificado (T-018). Ausente = zeros; presente e inválido = `INCONSISTENT_RECORD`. */
   usage(): Promise<Result<Usage, DataError>>;
   /** Grava `kv/usage` depois de decodificar (I-13). */
@@ -207,14 +220,14 @@ function makeTx(tx: IDBTransaction): Tx {
     return meta.ok ? ok(meta.value.counters) : err(inconsistent(STORE.kv, KV_KEY.meta, meta.error));
   };
 
-  const readKv = async <T>(key: 'settings' | 'usage', decode: (raw: unknown) => Decoded<T>, fallback: T): Promise<Result<T, DataError>> => {
+  const readKv = async <T>(key: 'settings' | 'usage' | 'device', decode: (raw: unknown) => Decoded<T>, fallback: T): Promise<Result<T, DataError>> => {
     const raw: unknown = await wrap(tx.objectStore(STORE.kv).get(KV_KEY[key]));
     if (raw === undefined) return ok(fallback);
     const decoded = decode(raw);
     return decoded.ok ? ok(decoded.value) : err(inconsistent(STORE.kv, KV_KEY[key], decoded.error));
   };
 
-  const writeKv = async <T>(key: 'settings' | 'usage', decoded: Decoded<T>, extra: readonly FieldIssue[] = []): Promise<Result<T, DataError>> => {
+  const writeKv = async <T>(key: 'settings' | 'usage' | 'device', decoded: Decoded<T>, extra: readonly FieldIssue[] = []): Promise<Result<T, DataError>> => {
     if (!decoded.ok) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: decoded.error.slice(0, MAX_ISSUES) });
     if (extra.length > 0) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: extra.slice(0, MAX_ISSUES) });
     await wrap(tx.objectStore(STORE.kv).put(decoded.value, KV_KEY[key]));
@@ -238,6 +251,10 @@ function makeTx(tx: IDBTransaction): Tx {
         }
         return writeKv('settings', decoded, dangling);
       }),
+
+    device: () => guard(() => readKv('device', decodeDevice, {})),
+
+    putDevice: (device) => guard(() => writeKv('device', decodeDevice(device))),
 
     usage: () => guard(() => readKv('usage', decodeUsage, DEFAULT_USAGE)),
 
@@ -349,6 +366,20 @@ function makeTx(tx: IDBTransaction): Tx {
  * O store `kv` entra sempre (contadores). `mode` 'readonly' não grava.
  */
 export async function runTransaction<T>(
+  db: DataDb,
+  stores: readonly EntityStoreName[],
+  mode: IDBTransactionMode,
+  fn: (tx: Tx) => Promise<Result<T, DataError>>,
+): Promise<Result<T, DataError>> {
+  const { hooks } = db;
+  if (mode !== 'readwrite' || hooks === undefined) return transact(db, stores, mode, fn);
+  if (!hooks.canWrite()) return err({ code: 'READ_ONLY' });
+  const outcome = await transact(db, stores, mode, fn);
+  hooks.afterWrite(db, outcome.ok ? null : outcome.error);
+  return outcome;
+}
+
+async function transact<T>(
   db: DataDb,
   stores: readonly EntityStoreName[],
   mode: IDBTransactionMode,

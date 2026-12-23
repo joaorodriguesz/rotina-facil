@@ -158,3 +158,11 @@ export interface Counters {
   readonly task: Id;
   readonly subroutineItem: Id;
 }
+
+/** Resposta do navegador ao pedido de armazenamento persistente (SEC-32, RN-76). */
+export type PersistResult = 'granted' | 'denied';
+
+/** `kv/device`: estado deste aparelho, fora da exportação (DATA_MODEL). */
+export interface DeviceState {
+  readonly persist?: PersistResult;
+}

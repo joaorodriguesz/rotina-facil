@@ -16,6 +16,7 @@ export function BottomNav({ route }: { route: Route }) {
     'novo-tipo': 'mais',
     'editar-tipo': 'mais',
     'nao-coube': 'semana',
+    uso: 'mais',
   };
   const shown: Route = parent[route] ?? route;
   const current = (target: Route) => (shown === target ? 'page' : undefined);

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { claimWriterRole } from '../app/storage-status';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
+import { StorageNotice } from './components/StorageNotice';
 import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
@@ -10,6 +12,7 @@ import { DayScreen } from './screens/DayScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
+import { MyUseScreen } from './screens/MyUseScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
@@ -32,6 +35,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   'novo-tipo': { title: 'types.newTitle', view: NewTypeScreen },
   'editar-tipo': { title: 'types.editTitle', view: EditTypeScreen },
   'nao-coube': { title: 'notFit.title', view: NotFitScreen },
+  uso: { title: 'myUse.title', view: MyUseScreen },
 };
 
 export function App() {
@@ -40,12 +44,15 @@ export function App() {
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
   const [tutorial, setTutorial] = useState(false);
+  // RN-75: a primeira aba aberta é a escritora, mesmo parada numa tela que não lê o banco
+  useEffect(() => void claimWriterRole(), []);
   useEffect(() => void needsTutorial().then(setTutorial), []);
   useEffect(() => {
     document.title = `${t(title)} · ${t('app.name')}`;
   }, [title]);
   return (
     <div class="app">
+      <StorageNotice />
       <View />
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}

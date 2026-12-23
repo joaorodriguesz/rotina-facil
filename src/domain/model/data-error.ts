@@ -53,6 +53,8 @@ export const DATA_ERROR_CODES = [
   'NEWER_SCHEMA',
   /** Falta de espaço ao gravar (tela 19). */
   'STORAGE_FULL',
+  /** Outra aba é a escritora (RN-75): nada é gravado por esta. */
+  'READ_ONLY',
   'DB_UNAVAILABLE',
   /** A transação abortou; nada mudou (I-01). */
   'TRANSACTION_FAILED',
