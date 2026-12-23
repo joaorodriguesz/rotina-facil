@@ -73,7 +73,7 @@ test('persist() só depois de gravar um item; os dados continuam após fechar e 
   await expect(item(again, 'Curso')).toBeVisible();
 });
 
-test('sem espaço: avisa, não apaga nada e não oferece exportação que não existe', async ({ page }) => {
+test('sem espaço: avisa, não apaga nada e leva à exportação', async ({ page }) => {
   await addFixed(page, 'Curso');
   await expect(item(page, 'Curso')).toBeVisible();
   await page.evaluate(() => {
@@ -89,10 +89,12 @@ test('sem espaço: avisa, não apaga nada e não oferece exportação que não e
   await button(page, 'Salvar').click();
 
   const notice = page.getByRole('alert').filter({ hasText: 'nada foi apagado' });
-  await expect(notice).toContainText('Exportar uma cópia dos dados ainda não existe neste app.');
-  await expect(button(page, 'Exportar dados')).toHaveCount(0);
+  await expect(button(page, 'Exportar dados')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Nome' })).toHaveValue('Outro');
   await expectAccessible(page);
+  await button(page, 'Exportar dados').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Exportar e importar');
+  await expect(button(page, 'Exportar dados')).toHaveCount(0);
   await page.reload();
   await page.goto('/#/itens');
   await expect(item(page, 'Curso')).toBeVisible();

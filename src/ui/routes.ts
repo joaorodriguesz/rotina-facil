@@ -1,7 +1,7 @@
 // Rota por hash, código próprio (ADR-0001). O hash vindo de fora só é comparado com esta lista fechada.
 import { useEffect, useState } from 'preact/hooks';
 
-export const ROUTES = ['inicio', 'semana', 'dia', 'adicionar', 'texto', 'tarefas', 'mais', 'itens', 'novo', 'editar', 'tipos', 'novo-tipo', 'editar-tipo', 'nao-coube', 'uso', 'subrotina'] as const;
+export const ROUTES = ['inicio', 'semana', 'dia', 'adicionar', 'texto', 'tarefas', 'mais', 'itens', 'novo', 'editar', 'tipos', 'novo-tipo', 'editar-tipo', 'nao-coube', 'uso', 'subrotina', 'exportar'] as const;
 export type Route = (typeof ROUTES)[number];
 
 export const DEFAULT_ROUTE: Route = 'inicio';

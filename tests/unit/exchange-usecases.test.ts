@@ -219,3 +219,18 @@ describe('importar: falha em cada etapa sem perda (RN-62)', () => {
     expect(await names()).toEqual([STORAGE_KEYS.dbName]);
   });
 });
+
+describe('aparelho sem tipos gravados (T-058)', () => {
+  it('o arquivo exportado leva os tipos iniciais e é aceito na importação', async () => {
+    const empty: AppState = {
+      ...oldState,
+      types: [],
+      tasks: [],
+      counters: { ...oldState.counters, type: 0, task: 0 },
+    };
+    expect((await replaceAll(db, empty, null)).ok).toBe(true);
+    const summary = await preview(await exported());
+    expect(summary.counts.types).toBe(5);
+    expect(summary.state.counters.type).toBe(5);
+  });
+});
