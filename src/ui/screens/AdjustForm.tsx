@@ -8,6 +8,7 @@ import type { DayOfWeek } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
 import { faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { clockLabel, durationLabel } from './format';
 
 export type AdjustMode =
@@ -116,6 +117,8 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
   const back = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
+  // T-066: o ajuste aberto ainda não foi salvo nem cancelado
+  useUnsaved(true);
 
   const pick = (loaded: AdjustData, id: Id | null) => {
     const activity = loaded.activities.find((a) => a.id === id) ?? loaded.activities[0];

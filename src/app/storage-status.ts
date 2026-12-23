@@ -19,6 +19,8 @@ export interface StorageStatus {
   readonly full: boolean;
   /** Aba somente leitura: a escritora avisou que os dados mudaram (T-057, M5). */
   readonly stale?: boolean;
+  /** O app foi atualizado e esta aba ficou na versão antiga: não grava mais (T-066). */
+  readonly updated?: boolean;
 }
 
 let status: StorageStatus = { readOnly: false, full: false };
@@ -33,7 +35,7 @@ export function subscribeStorageStatus(listener: (next: StorageStatus) => void):
 
 function update(patch: Partial<StorageStatus>): void {
   const next = { ...status, ...patch };
-  if (next.readOnly === status.readOnly && next.full === status.full && next.stale === status.stale) return;
+  if (next.readOnly === status.readOnly && next.full === status.full && next.stale === status.stale && next.updated === status.updated) return;
   status = next;
   listeners.forEach((listener) => listener(status));
 }
@@ -47,11 +49,18 @@ export function claimWriterRole(): Promise<boolean> {
     locks: globalThis.navigator?.locks,
     openChannel: typeof BroadcastChannel === 'function' ? () => new BroadcastChannel(STORAGE_KEYS.channelName) as WriterChannel : undefined,
   }).then((writer) => {
+    if (status.updated) return false;
     update({ readOnly: !writer });
     if (!writer) listenForChanges();
     return writer;
   });
   return role;
+}
+
+/** Versão antiga na tela depois da troca (T-066): nada mais é gravado, nem por importar ou apagar. */
+export function retireForUpdate(): void {
+  role = Promise.resolve(false);
+  update({ readOnly: true, updated: true });
 }
 
 function listenForChanges(): void {

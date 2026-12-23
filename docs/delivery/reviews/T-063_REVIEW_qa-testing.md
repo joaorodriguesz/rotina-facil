@@ -41,7 +41,7 @@ Nenhum.
 ## Tabela de resolução
 | Achado | Situação | Destino |
 |---|---|---|
-| M1 | Aberto | T-063 (correção pequena) ou T-065 |
+| M1 | Resolvido na T-064 (ouvintes de console, CSP e exceção no contexto; conferido com violação de CSP injetada na segunda janela) | `tests/e2e/pwa-offline.spec.ts`, `tests/e2e/pwa.ts` |
 | M2 | Aberto | Roteiro de aparelho (T-070, T-072) |
 | M3 | Aberto | T-065 |
 | M4 | Aberto | T-066 |

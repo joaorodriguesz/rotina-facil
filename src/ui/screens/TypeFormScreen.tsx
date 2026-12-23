@@ -24,6 +24,7 @@ import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faPlus, faTrashCan, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { clockLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
 
@@ -169,6 +170,10 @@ function TypeForm({ editing }: { editing: number | null }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [overflow, setOverflow] = useState<{ name: string; count: number; max: number } | null>(null);
+  // T-066: diferente do que a tela mostrou ao abrir é edição não salva
+  const opened = useRef<TypeDraft | null>(null);
+  opened.current ??= draft;
+  useUnsaved(busy || JSON.stringify(draft) !== JSON.stringify(opened.current));
   const alive = useRef(true);
   const addWindow = useRef<HTMLButtonElement>(null);
 

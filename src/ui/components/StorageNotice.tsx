@@ -23,7 +23,7 @@ export function StorageNotice({ onExport }: Props) {
         <div class="storage-notice" role="status">
           <Icon icon={faTriangleExclamation} />
           <div>
-            <p>{t(status.stale ? 'storage.changed' : 'storage.readOnly')}</p>
+            <p>{t(status.updated ? 'update.applied' : status.stale ? 'storage.changed' : 'storage.readOnly')}</p>
             <button type="button" class="btn" onClick={() => window.location.reload()}>
               {t('storage.reload')}
             </button>

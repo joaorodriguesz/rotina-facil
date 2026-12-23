@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useUnsaved } from '../useUnsaved';
 import { hasPreviousScreen } from '../routes';
 import { daysInWords } from './format';
 import { Editor } from './ItemFields';
@@ -55,6 +56,10 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
+  // T-066: diferente do que a tela mostrou ao abrir é edição não salva
+  const opened = useRef<Draft | null>(null);
+  opened.current ??= draft;
+  useUnsaved(busy || JSON.stringify(draft) !== JSON.stringify(opened.current));
   const [allowDuplicate, setAllowDuplicate] = useState(false);
   const alive = useRef(true);
   // veio de "Adicionar aqui" (T-043): preenche o compromisso e volta ao Dia

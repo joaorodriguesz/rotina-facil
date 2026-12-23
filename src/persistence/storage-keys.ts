@@ -17,6 +17,8 @@ export const STORAGE_KEYS = {
   channelName: 'rf-channel',
   /** Web Lock do escritor único (RN-75). */
   writerLockName: 'rf-writer',
+  /** Web Lock compartilhado: alguma aba tem algo sem salvar (T-066). */
+  unsavedLockName: 'rf-unsaved',
   /** Chaves de localStorage/sessionStorage. */
   webStorageKeyPrefix: WEB_STORAGE_KEY_PREFIX,
   /** localStorage: o tutorial já foi concluído, pulado ou dispensado (T-096). */

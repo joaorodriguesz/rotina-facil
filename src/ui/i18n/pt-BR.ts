@@ -323,6 +323,13 @@ export const ptBR = {
   'storage.reload': 'Recarregar',
   'storage.full': 'O aparelho está sem espaço. Nada foi gravado e nada foi apagado. Libere espaço e tente de novo.',
   'storage.export': 'Exportar dados',
+  'update.available': 'Há uma versão nova do app. Seus dados não mudam.',
+  'update.button': 'Atualizar',
+  'update.applying': 'Atualizando. Se nada mudar, feche o app por completo e abra de novo.',
+  'update.unsaved': 'Há algo sem salvar, aqui ou em outra aba. Salve ou cancele e toque em Atualizar.',
+  'update.applied':
+    'O app foi atualizado. Para não perder o que você não salvou, esta tela não recarregou e não grava mais. Copie o que quiser guardar e toque em Recarregar.',
+  'more.version': 'Versão {version}',
   'review.typeRemoved': 'Um tipo foi removido. Nada foi gravado. Confira os itens e confirme de novo.',
   'review.limit.fixed': 'Passa do limite de 60 compromissos fixos. Nada foi gravado: descarte alguns itens.',
   'review.limit.activities': 'Passa do limite de 40 atividades. Nada foi gravado: descarte alguns itens.',
