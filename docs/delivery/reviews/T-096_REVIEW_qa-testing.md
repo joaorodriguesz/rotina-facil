@@ -24,3 +24,6 @@ Revisor: qa-testing (não é o dono). Data: 2026-12-22. Branch `task/t-096-mini-
 | M2 | menor: em 640x360 ou com fonte grande, o diálogo rola e "Próximo" pode exigir rolagem | — |
 | M3 | menor: na primeira abertura, o voltar do navegador troca a tela por baixo do diálogo ou sai do app; sem perda (volta a abrir se não foi fechado) | — |
 | M4 | menor: sem E2E para "recarregar no meio volta a abrir" e para toque duplo no tutorial (conferidos só pela sonda) | — |
+
+## Adendo: commit ac34ec0 (só leitura do diff)
+Veredito mantido: aprovado. A marca `rf-tutorial-seen` passa a ser gravada antes de `close()` ("Pular" e "Começar") e no evento `cancel` (Esc e, quando o Chrome o dispara, voltar do Android); `close` continua como garantia. Fecha a janela em que o diálogo já tinha sumido sem a marca gravada, que a primeira revisão não apontou. Fechar o app com o diálogo aberto continua sem marcar. Os 2 E2E novos ("Pular" e Esc) observam a marca no instante em que o atributo `open` sai; "Começar" usa o mesmo `close()`. Nenhum achado novo. Não rodei testes neste adendo (os números acima são do commit 501e82c); quem pediu a revisão vai rodá-los. Ressalva: se o navegador fechar o diálogo sem disparar `cancel`, só o `close` grava (não verificado em aparelho).
