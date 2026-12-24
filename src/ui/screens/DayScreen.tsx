@@ -343,6 +343,11 @@ export function DayScreen() {
                 onLock={lock}
                 onRemoved={removed}
                 onEdit={edit}
+                onList={(block, type) => {
+                  focusDay(view.days[block.column]!.date);
+                  setSubroutineTarget(type);
+                }}
+                onStepsChanged={load}
                 onClose={() => setSheet(null)}
               />
             )}
