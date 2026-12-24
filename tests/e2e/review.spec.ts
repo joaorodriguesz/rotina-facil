@@ -222,12 +222,12 @@ test('RN-14: total diferente do pedido só confirma depois do aceite', async ({ 
   await field(page).fill('estudar 105 min por semana');
   await submit(page).click();
   const item = card(page, 'estudar');
-  await expect(item).toContainText('Você pediu 1 h 45 min por semana; serão gravadas 2 sessões de 1 h = 2 h.');
+  await expect(item).toContainText('Você pediu 1 h 45 min por semana; serão salvas 2 sessões de 1 h = 2 h.');
   await expect(button(page, 'Confirmar 1 item')).toBeDisabled();
   await expectAccessible(page);
   expect(await noHorizontalScroll(page)).toBe(true);
   await shot(page, 't033-06-divisao');
-  await item.getByText('Aceito gravar 2 h por semana').click();
+  await item.getByText('Aceito salvar 2 h por semana').click();
   await expect(button(page, 'Confirmar 1 item')).toBeEnabled();
   await button(page, 'Confirmar 1 item').click();
   await expect(page.getByRole('status')).toHaveText('1 item salvo.');

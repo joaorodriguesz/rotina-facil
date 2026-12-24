@@ -104,7 +104,7 @@ test('E-03: cadastrar por texto, montar, ver a grade, o motivo e "Não coube"', 
   await expect(page.getByText('2 de 3 couberam.')).toBeVisible();
   await expect(page.locator('.not-fit-type').first()).toHaveText(/\S/);
   await expect(page.locator('.not-fit-type .icon').first()).toBeVisible();
-  await expect(page.getByText('Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.')).toBeVisible();
+  await expect(page.getByText('Os dias disponíveis não têm um horário livre do tamanho da sessão.')).toBeVisible();
   await expect(page.getByText('Reduzir para 2 vezes por semana.')).toBeVisible();
   await expect(page.getByText('Edite a atividade, mude as vezes por semana e monte a semana de novo.')).toBeVisible();
   const suggestions = await page.locator('.not-fit li').count();

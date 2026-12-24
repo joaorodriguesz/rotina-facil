@@ -77,7 +77,7 @@ test('Dia: sem passos oferece criar; marca com "Desfazer", nada marcado sozinho,
   await open(page);
   await expect(dialog(page).getByRole('heading', { name: /^Subrotina de / })).toBeVisible();
   await expect(dialog(page).getByText('vale para todos os itens desse tipo')).toBeVisible();
-  await expect(dialog(page).getByText('Ainda não há passos.')).toBeVisible();
+  await expect(dialog(page).getByText('Ainda não há itens.')).toBeVisible();
   await tap(dialog(page).getByRole('link', { name: /^Criar a lista de / }));
   await fillList(page, ['<i>Abrir a agenda</i>', 'Separar material']);
 

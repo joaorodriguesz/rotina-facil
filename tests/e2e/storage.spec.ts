@@ -41,7 +41,7 @@ test('segunda aba só lê; fechada a primeira, recarregar volta a gravar', async
   await expect(first.getByText(READ_ONLY)).toHaveCount(0);
   await expectAccessible(second);
   await addFixed(second, 'Outro', 'Ter');
-  await expect(second.getByRole('alert').filter({ hasText: 'Esta aba está só para leitura. Nada foi gravado.' })).toBeVisible();
+  await expect(second.getByRole('alert').filter({ hasText: 'Esta aba está só para leitura. Nada foi salvo.' })).toBeVisible();
 
   // recarregar a escritora não a transforma em leitora
   await first.reload();
