@@ -70,3 +70,8 @@ Se uma fase passar do dobro da estimativa relativa, ou o uso real não chegar a 
 - Premissas: D-07 depende de o Pages atender (R-01, testado em F0-V); sem aparelho iPhone, V1-V3 ficam "não verificado" (R-03); metas de tempo seguem sem medição até haver aparelho de referência (R-13); perda de dados fora do iPhone (R-19) é limitação aceita em D-10 e mitigada pela exportação.
 - Decisões pendentes que alteram o roadmap: **D-48..D-63** (ver `USER_DECISIONS.md`), em especial D-60 (ordem), D-61 (riscos aceitos), D-62 (deploy de ensaio), D-63 (rollback e `schemaVersion`), D-55 (rollback ensaiado) e D-57 (aparelhos).
 - Estimativas de esforço por fase (hipótese, sem medição): F0 P-M (inclui F0-V); F1 G; F2 M; F3 P; F4 M-G; F5 M; F6 P-M; F7 M; F8 M; F9a P-M; F9b P.
+
+## Propostas pós-MVP (não aprovadas, fora do escopo atual)
+
+- **Sub-tarefas dentro de uma rotina** (passos ligados a um item específico, ou passo dentro de passo). Pergunta de João em 2026-12-24. Hoje o PRD deixa "subtarefas" fora do MVP; o que existe é a subrotina (T-050/T-051): uma lista plana por **tipo**. Só entra com confirmação dele.
+  - Esclarecimento de João (2026-12-24): "No caso a sub rotina dentro de trabalho tipo micro tarefas com checkbox". Já existe na subrotina do tipo Trabalho: passos com checkbox. Ainda não existe (a escolher): (a) recomeçar desmarcado a cada dia (mudaria RN-78); (b) marcar direto em Início/Dia, sem abrir outra tela; (c) lista própria de um item específico. Sem decisão de incluir neste ensaio.
