@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { reminderDriver, type ReminderCard } from '../../app/reminders';
 import { setSubroutineTarget } from '../../app/subroutine';
 import { isIos } from '../../app/install';
-import { noticeState, showNotice } from '../../app/notices';
+import { NOTICE_TAG, closeNotices, noticeState, showNotice } from '../../app/notices';
 import { hasOpenForm } from '../../app/update';
 import type { Id } from '../../domain/model/types';
 import { faListCheck } from '../icons/fa-solid';
@@ -50,10 +50,20 @@ export function ReminderBanner({ route }: { route: Route }) {
   useEffect(
     () =>
       reminderDriver.onNotice(({ withTypeName, types }) => {
-        if (!withTypeName) return void showNotice(t('notice.generic'), 'rotinafacil-lembrete');
+        if (!withTypeName) return void showNotice(t('notice.generic'), NOTICE_TAG);
         for (const { typeId, typeName, count } of types) {
-          void showNotice(t(count === 1 ? 'notice.one' : 'notice.many', { type: typeName, count }), `rotinafacil-lembrete-${typeId}`);
+          void showNotice(t(count === 1 ? 'notice.one' : 'notice.many', { type: typeName, count }), `${NOTICE_TAG}-${typeId}`);
         }
+      }),
+    [],
+  );
+
+  // itens marcados, tipo desligado ou bloco encerrado: o aviso que já não vale sai da bandeja
+  useEffect(
+    () =>
+      reminderDriver.store.subscribe((cards) => {
+        const live = new Set(cards.map((c) => `${NOTICE_TAG}-${c.typeId}`));
+        void closeNotices((tag) => (tag === NOTICE_TAG ? live.size === 0 : !live.has(tag)));
       }),
     [],
   );

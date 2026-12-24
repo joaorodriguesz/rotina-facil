@@ -2,7 +2,7 @@
 // sistema. Grava na hora. Este é o único ponto que pede a permissão de avisos, e só no toque. Nomes são dados da pessoa (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
 import { isIos } from '../../app/install';
-import { noticeState, requestNoticePermission, type NoticeState } from '../../app/notices';
+import { closeNotices, noticeState, requestNoticePermission, type NoticeState } from '../../app/notices';
 import { reminderDriver } from '../../app/reminders';
 import {
   loadReminderSettings,
@@ -136,7 +136,11 @@ export function SettingsScreen() {
               <p class="hint">{t('settings.reminders.hint')}</p>
               <ul class="task-list">{settings.types.map(row)}</ul>
             </section>
-            <SystemNotices showTypeName={settings.showTypeName} onShowTypeName={(show) => void save(saveShowTypeName(show))} />
+            <SystemNotices showTypeName={settings.showTypeName} onShowTypeName={(show) => {
+              // um aviso já exibido com o nome do tipo não pode continuar na tela bloqueada
+              if (!show) void closeNotices();
+              void save(saveShowTypeName(show));
+            }} />
           </>
         )}
       </div>

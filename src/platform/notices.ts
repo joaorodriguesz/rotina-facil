@@ -4,6 +4,7 @@
 export type NoticeState = 'default' | 'granted' | 'denied' | 'unavailable';
 
 interface NoticeRegistration {
+  getNotifications?(): Promise<readonly { readonly tag: string; close(): void }[]>;
   showNotification(title: string, options?: { tag?: string; renotify?: boolean }): Promise<void>;
 }
 
@@ -33,6 +34,20 @@ export async function showNotice(title: string, tag: string, host: NoticeHost = 
     await registration?.showNotification(title, { tag, renotify: true });
   } catch {
     // o navegador recusou: a faixa no app continua valendo
+  }
+}
+
+export const NOTICE_TAG = 'rotinafacil-lembrete';
+
+/** Fecha os avisos de lembrete já exibidos que `stale` aceitar (pela `tag`). Melhor esforço, sem pedir permissão. */
+export async function closeNotices(stale: (tag: string) => boolean = () => true, host: NoticeHost = current()): Promise<void> {
+  if (noticeState(host) !== 'granted') return;
+  try {
+    const registration = await host.navigator!.serviceWorker!.getRegistration();
+    const open = (await registration?.getNotifications?.()) ?? [];
+    for (const notice of open) if (notice.tag.startsWith(NOTICE_TAG) && stale(notice.tag)) notice.close();
+  } catch {
+    // o navegador recusou: o aviso fica até a pessoa dispensar
   }
 }
 

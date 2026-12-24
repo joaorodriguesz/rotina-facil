@@ -2,7 +2,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
 
-type Spy = { asked: number; shown: string[] };
+type Spy = { asked: number; shown: string[]; closed: string[] };
 const spy = (page: Page) => page.evaluate(() => (window as unknown as { __rf: Spy }).__rf);
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const enable = (page: Page) => page.getByRole('button', { name: 'Ativar avisos do sistema' });
@@ -16,7 +16,7 @@ const tap = async (target: Locator) => {
 
 async function fake(page: Page, answer: 'granted' | 'denied') {
   await page.addInitScript((answer) => {
-    const state: Spy = { asked: 0, shown: [] };
+    const state: Spy = { asked: 0, shown: [], closed: [] };
     (window as unknown as { __rf: Spy }).__rf = state;
     const api = {
       permission: sessionStorage.getItem('perm') ?? 'default',
@@ -28,7 +28,14 @@ async function fake(page: Page, answer: 'granted' | 'denied') {
     };
     Object.defineProperty(window, 'Notification', { value: api, configurable: true });
     Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
-      value: async () => ({ showNotification: async (title: string) => void state.shown.push(title) }),
+      value: async () => ({
+        showNotification: async (title: string) => void state.shown.push(title),
+        // o que já foi exibido e ainda não foi fechado
+        getNotifications: async () =>
+          state.shown
+            .filter((title) => !state.closed.includes(title))
+            .map((title) => ({ tag: title.startsWith('RotinaFácil') ? 'rotinafacil-lembrete' : 'rotinafacil-lembrete-1', close: () => void state.closed.push(title) })),
+      }),
       configurable: true,
     });
   }, answer);
@@ -73,6 +80,7 @@ test('E-12 (parte): por Mais, liga, desliga e muda o intervalo; vale depois de r
   await expect(interval(page)).toHaveValue('30');
   await expect(interval(page).locator('option')).toHaveText(['A cada 15 minutos', 'A cada 30 minutos', 'A cada 45 minutos', 'A cada 60 minutos']);
   await expect(page.getByRole('main')).toContainText('Com o app fechado, ou pausado pelo aparelho, ele não chega');
+  await expect(page.getByRole('main')).toContainText('No celular, o aviso pode atrasar ou não chegar');
   await interval(page).selectOption('45');
   await expect(interval(page)).toHaveValue('45');
   await page.reload();
@@ -113,6 +121,11 @@ test('D-41, D-47: permissão só no toque; aviso só com o app fora da vista, ge
   await at(page, '2026-12-22T09:30:00', 'hidden');
   await expect.poll(async () => (await spy(page)).shown.at(-1)).toBe('Trabalho: 1 item pendente');
   expect((await spy(page)).shown).toHaveLength(2);
+
+  // desligar o nome fecha o aviso que o mostra
+  await at(page, '2026-12-22T09:31:00', 'visible');
+  await tap(name);
+  await expect.poll(async () => (await spy(page)).closed).toContain('Trabalho: 1 item pendente');
 });
 
 test('D-41: recusada, mostra bloqueados; no iPhone sem instalar, explica e não oferece o botão', async ({ page }) => {
