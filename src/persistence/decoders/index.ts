@@ -10,4 +10,4 @@ export {
   decodeTask,
   decodeWeek,
 } from './entities';
-export { decodeDevice, decodeSettings, decodeUsage } from './settings';
+export { decodeDevice, decodeReminderMarks, decodeSettings, decodeUsage } from './settings';

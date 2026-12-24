@@ -1,9 +1,8 @@
 // Driver dos lembretes da subrotina (T-078; RF-27, RN-80..82, NFR-19): junta o relógio, os blocos de ontem e de hoje,
 // as listas e as marcas, e aplica a política pura de `domain/reminders`. Só a aba escritora grava as marcas em
-// `kv/device.reminderState`; a somente leitura mostra a faixa sem gravar. Sem notificação do sistema nem permissão.
+// `kv/reminders`; a somente leitura mostra a faixa sem gravar. Sem notificação do sistema nem permissão.
 import { dueReminders, type ReminderBlock, type ReminderMark } from '../domain/reminders/due-reminders';
 import type { Id } from '../domain/model/types';
-import { ok } from '../domain/result';
 import { addDays, type DateStr } from '../domain/time/calendar';
 import { runTransaction, type DataDb } from '../persistence/db';
 import { listAllActivities } from '../persistence/repositories/activities-repository';
@@ -69,19 +68,15 @@ async function recentBlocks(db: DataDb, clock: Clock, today: DateStr): Promise<r
   return out;
 }
 
-async function readMarks(db: DataDb): Promise<readonly ReminderMark[]> {
-  const device = await runTransaction(db, [], 'readonly', (tx) => tx.device());
-  return device.ok ? (device.value.reminderState ?? []) : [];
+/** `null` = registro ilegível: fica como está. */
+async function readMarks(db: DataDb): Promise<readonly ReminderMark[] | null> {
+  const marks = await runTransaction(db, [], 'readonly', (tx) => tx.reminderMarks());
+  return marks.ok ? marks.value : null;
 }
 
-function writeMarks(db: DataDb, marks: readonly ReminderMark[]) {
-  return runTransaction(db, [], 'readwrite', async (tx) => {
-    const device = await tx.device();
-    if (!device.ok) return device; // registro ilegível fica como está
-    const saved = await tx.putDevice({ ...device.value, reminderState: marks });
-    return saved.ok ? ok(undefined) : saved;
-  });
-}
+// automática: gravar as marcas ao abrir não pode levar ao pedido de armazenamento persistente
+const writeMarks = (db: DataDb, marks: readonly ReminderMark[]) =>
+  runTransaction(db, [], 'readwrite', (tx) => tx.putReminderMarks(marks), { automatic: true });
 
 export function createReminderDriver({ clock = systemClock, open = appDb, isWriter = claimWriterRole }: ReminderOptions = {}): ReminderDriver {
   const store = createStore<readonly ReminderCard[]>([]);
@@ -99,7 +94,8 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
     const types = await loadTypesState(db.value);
     if (!settings.ok || !types.ok) return [];
     const { date, minute } = clock.localNow();
-    const marks = await readMarks(db.value);
+    const stored = await readMarks(db.value);
+    const marks = stored ?? [];
     const outcome = dueReminders({
       now: { date, minute, seconds: clock.nowSeconds() },
       blocks: await recentBlocks(db.value, clock, date),
@@ -107,7 +103,7 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
       settings: settings.value.reminders,
       marks,
     });
-    if (JSON.stringify(outcome.marks) !== JSON.stringify(marks) && (await isWriter())) await writeMarks(db.value, outcome.marks);
+    if (JSON.stringify(outcome.marks) !== JSON.stringify(marks) && stored !== null && (await isWriter())) await writeMarks(db.value, outcome.marks);
     return outcome.reminders.map(({ typeId, pending }) => {
       const mark = outcome.marks.find((m) => m.typeId === typeId)!;
       const key = keyOf(mark);
@@ -139,10 +135,12 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
           const db = await open();
           if (db.ok && (await isWriter())) {
             const marks = await readMarks(db.value);
-            await writeMarks(
-              db.value,
-              marks.map((m) => (keys.includes(keyOf(m)) ? { ...m, dismissed: true as const } : m)),
-            );
+            if (marks !== null) {
+              await writeMarks(
+                db.value,
+                marks.map((m) => (keys.includes(keyOf(m)) ? { ...m, dismissed: true as const } : m)),
+              );
+            }
           }
           return cards.map((c) => (keys.includes(c.key) ? { ...c, dismissed: true } : c));
         }),

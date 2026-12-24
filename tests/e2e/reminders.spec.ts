@@ -117,3 +117,16 @@ test('NFR-19: com formulário em edição a faixa não aparece; aparece quando a
   await at(page, '2026-12-22T09:01:00');
   await expect(banner(page)).toBeVisible();
 });
+
+test('NFR-19: com a faixa já visível, "Fechar" vale mesmo com o formulário em edição', async ({ page }) => {
+  await tap(nav(page, 'Mais'));
+  await tap(page.getByRole('link', { name: 'Tarefas', exact: true }));
+  await at(page, '2026-12-22T09:00:00');
+  await expect(banner(page)).toBeVisible();
+  const field = page.getByRole('textbox').first();
+  await field.fill('Comprar pão');
+  await at(page, '2026-12-22T09:01:00');
+  await tap(banner(page).getByRole('button', { name: 'Fechar' }));
+  await expect(banner(page)).toHaveCount(0);
+  await expect(field).toHaveValue('Comprar pão');
+});

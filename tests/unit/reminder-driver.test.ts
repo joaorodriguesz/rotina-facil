@@ -2,6 +2,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createReminderDriver, type ReminderDriver } from '../../src/app/reminders';
+import type { ReminderMark } from '../../src/domain/reminders/due-reminders';
 import { DEFAULT_SETTINGS } from '../../src/domain/model/settings';
 import type { AppState, FixedItem, Week } from '../../src/domain/model/types';
 import { ok } from '../../src/domain/result';
@@ -32,13 +33,19 @@ const load = async (d: ReminderDriver) => {
   await d.refresh();
   return d.store.getState();
 };
-const marks = async () => {
-  const device = await runTransaction(db, [], 'readonly', (tx) => tx.device());
-  return device.ok ? device.value.reminderState : undefined;
-};
+/** Valor cru do store `kv`, sem decodificador. */
+const raw = (key: string): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    const request = db.idb.transaction('kv', 'readonly').objectStore('kv').get(key);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+const marks = async () => (await raw('reminders')) as ReminderMark[] | undefined;
+let hookCalls: number;
 
 beforeEach(async () => {
-  const opened = await openDb(new IDBFactory(), { canWrite: () => true, afterWrite: () => undefined });
+  hookCalls = 0;
+  const opened = await openDb(new IDBFactory(), { canWrite: () => true, afterWrite: () => void (hookCalls += 1) });
   if (!opened.ok) throw new Error(opened.error.code);
   db = opened.value;
   clock = createFakeClock(at('2026-12-22T09:00:00'));
@@ -106,11 +113,37 @@ describe('driver dos lembretes', () => {
     expect(await marks()).toBeUndefined();
   });
 
-  it('kv/device recusa marca fora do esquema', async () => {
+  it('G1: as marcas não tocam em kv/device, que a versão anterior continua lendo', async () => {
+    await replaceAll(db, state([aFixed()]), null);
+    const device = { persist: 'granted', cleanup: { at: 1766200000, doneUpTo: 1766200000 }, lastExportAt: 1766200000, exportSnoozedAt: 1766200000 } as const;
+    await runTransaction(db, [], 'readwrite', (tx) => tx.putDevice(device));
+    const d = driver();
+    const [card] = await load(d);
+    await d.dismiss([card!.key]);
+    expect(await marks()).toHaveLength(1);
+    // só as chaves que o decodificador de `kv/device` de `main` (antes da T-078) aceita, sem mudança
+    expect(await raw('device')).toEqual(device);
+  });
+
+  it('M2: gravar e fechar as marcas não passa pelo gancho que pede armazenamento persistente', async () => {
+    await replaceAll(db, state([aFixed()]), null);
+    hookCalls = 0;
+    const d = driver();
+    const [card] = await load(d);
+    await d.dismiss([card!.key]);
+    expect(await marks()).toHaveLength(1);
+    expect(hookCalls).toBe(0);
+  });
+
+  it('kv/reminders recusa marca fora do esquema e não sobrescreve registro ilegível', async () => {
     const good = { typeId: 1, blockKey: '1', slot: 0, firedAt: 1766200000, intervalMin: 30 as const, endsAt: 2 };
     for (const bad of [{ ...good, intervalMin: 20 }, { ...good, blockKey: 'x' }, { ...good, extra: 1 }, { ...good, dismissed: false }]) {
-      const put = await runTransaction(db, [], 'readwrite', (tx) => tx.putDevice({ reminderState: [bad] } as never));
+      const put = await runTransaction(db, [], 'readwrite', (tx) => tx.putReminderMarks([bad] as never));
       expect(put.ok).toBe(false);
     }
+    await replaceAll(db, state([aFixed()]), null);
+    db.idb.transaction('kv', 'readwrite').objectStore('kv').put('lixo', 'reminders');
+    expect(await load(driver())).toHaveLength(1);
+    expect(await raw('reminders')).toBe('lixo');
   });
 });

@@ -44,7 +44,8 @@ export function ReminderBanner({ route }: { route: Route }) {
     if (!active) return setShown([]);
     const { store } = reminderDriver;
     const unsubscribe = store.subscribe((cards) => {
-      if (!store.isEditing()) setShown(cards.filter((c) => !c.dismissed));
+      // o foco é conferido aqui também: a pessoa pode ter entrado num campo durante a avaliação (NFR-19)
+      if (!store.isEditing() && !inEdit()) setShown(cards.filter((c) => !c.dismissed));
     });
     const tick = () => {
       if (document.visibilityState !== 'visible') return;
@@ -76,7 +77,10 @@ export function ReminderBanner({ route }: { route: Route }) {
       main.tabIndex = -1;
       main.focus({ preventScroll: true });
     }
-    void reminderDriver.dismiss(shown.map((c) => c.key)).catch(() => undefined);
+    const keys = shown.map((c) => c.key);
+    // o toque vale na hora, mesmo com edição marcada (a assinatura ignora mudanças nesse caso)
+    setShown([]);
+    void reminderDriver.dismiss(keys).catch(() => undefined);
   };
 
   return (

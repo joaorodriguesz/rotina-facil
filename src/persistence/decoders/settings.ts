@@ -97,7 +97,6 @@ const PERSIST_RESULTS: readonly PersistResult[] = ['granted', 'denied'];
 const MARKS_MAX = 100;
 const MARK_KEYS = ['typeId', 'blockKey', 'slot', 'firedAt', 'intervalMin', 'endsAt'] as const;
 
-/** `kv/device.reminderState` (T-078): último aviso de subrotina por tipo. */
 function readMarks(value: unknown, path: string, issues: Issues): readonly ReminderMark[] | undefined {
   const list = readList(value, path, issues, 0, MARKS_MAX);
   if (list === undefined) return undefined;
@@ -122,10 +121,17 @@ function readMarks(value: unknown, path: string, issues: Issues): readonly Remin
   return out;
 }
 
+/** `kv/reminders` (T-078): último aviso de subrotina por tipo. Fora de `kv/device`, que a versão anterior do app lê. */
+export function decodeReminderMarks(raw: unknown): Decoded<readonly ReminderMark[]> {
+  const issues = new Issues();
+  const marks = readMarks(raw, 'marks', issues);
+  return marks === undefined || issues.list.length > 0 ? err(issues.list) : ok(marks);
+}
+
 /** `kv/device` (T-044): `persist` é opcional; tarefas seguintes acrescentam as próprias chaves aqui. */
 export function decodeDevice(raw: unknown): Decoded<DeviceState> {
   const issues = new Issues();
-  const keys = typeof raw === 'object' && raw !== null ? ['persist', 'cleanup', 'lastExportAt', 'exportSnoozedAt', 'reminderState'].filter((k) => Object.hasOwn(raw, k)) : [];
+  const keys = typeof raw === 'object' && raw !== null ? ['persist', 'cleanup', 'lastExportAt', 'exportSnoozedAt'].filter((k) => Object.hasOwn(raw, k)) : [];
   const o = readObject(raw, keys, '', issues);
   if (o === null) return err(issues.list);
   const persist = keys.includes('persist') ? readEnum(o.persist, 'persist', issues, PERSIST_RESULTS) : undefined;
@@ -140,10 +146,8 @@ export function decodeDevice(raw: unknown): Decoded<DeviceState> {
       if (at !== undefined && doneUpTo !== undefined) cleanup = { at, doneUpTo };
     }
   }
-  const reminderState = keys.includes('reminderState') ? readMarks(o.reminderState, 'reminderState', issues) : undefined;
   if (issues.list.length > 0) return err(issues.list);
   return ok({
-    ...(reminderState === undefined ? {} : { reminderState }),
     ...(persist === undefined ? {} : { persist }),
     ...(cleanup === undefined ? {} : { cleanup }),
     ...(lastExportAt === undefined ? {} : { lastExportAt }),
