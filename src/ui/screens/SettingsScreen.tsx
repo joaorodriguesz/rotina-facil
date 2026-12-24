@@ -106,15 +106,17 @@ function Choice(props: { label: string; value: number; values: readonly number[]
   );
 }
 
-function DayAndWeek({ day, onSave }: { day: DaySettings; onSave: (patch: Partial<DaySettings>) => void }) {
+function DayAndWeek({ day, onSave }: { day: DaySettings; onSave: (patch: Partial<DaySettings>) => Promise<DaySettings | undefined> }) {
   const [wrongOrder, setWrongOrder] = useState(false);
-  // o último valor enviado: a releitura do banco pode ainda não ter chegado à tela
+  // o último valor enviado. Não segue `day`: a releitura de uma gravação anterior pode chegar depois do envio seguinte
   const sent = useRef(day);
-  useEffect(() => void (sent.current = day), [day]);
   const send = (patch: Partial<DaySettings>) => {
     setWrongOrder(false);
     sent.current = { ...sent.current, ...patch };
-    onSave(patch);
+    // só a gravação que falhou devolve a referência ao que está no banco
+    void onSave(patch).then((stored) => {
+      if (stored) sent.current = stored;
+    });
   };
   // grava só o campo mudado; a persistência também recusa início depois do fim
   const limit = (field: 'activeStart' | 'activeEnd', value: number): number | void => {
@@ -164,6 +166,7 @@ export function SettingsScreen() {
     const loaded = await loadReminderSettings().catch(() => null);
     if (loaded) setSettings(loaded);
     else setProblem('review.loadFailed');
+    return loaded;
   };
   useEffect(() => void load(), []);
 
@@ -171,8 +174,9 @@ export function SettingsScreen() {
   const save = async (work: Promise<boolean>) => {
     const saved = await work.catch(() => false);
     setProblem(saved ? null : 'settings.saveFailed');
-    await load();
+    const loaded = await load();
     void reminderDriver.refresh().catch(() => undefined);
+    return saved ? undefined : loaded?.day;
   };
 
   const row = ({ typeId, name, colorId, iconId, enabled, intervalMin }: TypeReminder) => (
@@ -229,7 +233,7 @@ export function SettingsScreen() {
               if (!show) void closeNotices();
               void save(saveShowTypeName(show));
             }} />
-            <DayAndWeek day={settings.day} onSave={(patch) => void save(saveDaySettings(patch))} />
+            <DayAndWeek day={settings.day} onSave={(patch) => save(saveDaySettings(patch))} />
           </>
         )}
       </div>
