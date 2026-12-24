@@ -60,6 +60,9 @@ export function markUnsaved(): () => void {
   };
 }
 
+/** Há um formulário aberto com mudança nesta aba (o texto guardado da entrada não conta). */
+export const hasOpenForm = (): boolean => forms.size > 0;
+
 /** Há algo sem salvar nesta ou em outra aba. */
 export async function unsavedAnywhere(): Promise<boolean> {
   if (hasUnsaved()) return true;

@@ -132,6 +132,12 @@
       "license": "CC BY 4.0"
     },
     {
+      "name": "share-nodes",
+      "style": "solid",
+      "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/share-nodes.svg",
+      "license": "CC BY 4.0"
+    },
+    {
       "name": "stop",
       "style": "solid",
       "origin": "FortAwesome/Font-Awesome@6.7.2:svgs/solid/stop.svg",

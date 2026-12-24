@@ -84,7 +84,7 @@ rotina-facil/
 | Proposta | `propose()` puro (RN-20..27) | nada (função) | Agenda (tipos) |
 | Interpretador | Frase → itens/perguntas/não entendido | nada | tipos do domínio |
 | Tarefas do dia | Tarefas com ou sem horário (RN-50..54) | `tasks` | domain |
-| Lembretes | Política RN-80 pura + driver + adaptadores | `kv/device.reminderState` (persistido, M5) | Tipos e subrotina, Agenda |
+| Lembretes | Política RN-80 pura + driver + adaptadores | `kv/reminders` (persistido, M5) | Tipos e subrotina, Agenda |
 | Dados | Esquema, migração, cópia, exportar, importar, apagar tudo (RN-70..76, D-32) | `kv` (`settings`, `usage`, `meta`, `device`) | persistence |
 | PWA | Cache do app, atualização, recuperação, instalação | Cache Storage | — |
 
@@ -160,7 +160,8 @@ Determinismo garantido por: só inteiros; ordenações com desempate total (ID);
 | `kv/settings` | — | `weekStartDay` (0..6, padrão 0), dia ativo, intervalo mínimo, intervalo do lembrete de exportar, `reminders[]` (`typeId`, `enabled`, `intervalMin`; ordenada por `typeId`), opção de texto dos avisos (D-47) |
 | `kv/usage` | — | contadores de "Meu uso" (RF-23): conjunto fechado de chaves inteiras >= 0 |
 | `kv/meta` | — | **`counters`**: último ID por entidade (`type`, `fixed`, `activity`, `session`, `task`, `subroutineItem`) |
-| `kv/device` | — | **estado deste aparelho, fora da exportação**: `lastExportAt`, `reminderState`, aceite do aviso de voz, resultado de `persist()` |
+| `kv/device` | — | **estado deste aparelho, fora da exportação**: `lastExportAt`, aceite do aviso de voz, resultado de `persist()` |
+| `kv/reminders` | — | marcas dos lembretes da subrotina (uma por tipo), fora da exportação; chave separada para uma versão anterior do app continuar lendo `kv/device` |
 
 - **IDs:** inteiros crescentes controlados pelo app; o contador de cada entidade vive em `kv/meta.counters` e é gravado **na mesma transação** da criação. IDs de sessão são únicos entre todas as semanas. Como os contadores **entram na exportação**, depois de importar um novo ID nunca repete o de um item removido (RN-20 usa o ID como ordem de cadastro).
 - **Gravação atômica (RN-75, NFR-11):** cada caso de uso grava numa **única transação readwrite** sobre os stores envolvidos; falha = nada muda. Desfazer (até 20 passos, só em memória) regrava o estado anterior em outra transação.
@@ -199,7 +200,7 @@ Só a aba escritora executa; em aba somente leitura o botão fica desativado com
 2. Avisar as outras abas pelo `rf-channel` (elas fecham a conexão e mostram "dados apagados, recarregue"); a escritora fecha a sua conexão, para o driver de lembretes e cancela temporizadores.
 3. `deleteDatabase('rf-rotinafacil')` e depois `deleteDatabase('rf-rotinafacil-backup')`. **Fato (MDN, 2026-12-20):** se uma conexão não fechar em resposta a `versionchange`, a remoção fica **bloqueada**, o `success` não dispara e dispara `blocked`; a remoção fica pendente. Em `blocked`: aguardar até 5 s mostrando "fechando outras janelas"; se persistir, **erro honesto** ("não foi possível apagar tudo; feche as outras janelas do app e toque de novo"), sem dizer que apagou. Se só um dos bancos foi apagado, a mensagem diz o que já foi apagado; repetir é seguro e o app não reabre o banco principal até os dois serem verificados vazios.
 4. **Verificação:** reabrir cada nome e conferir `oldVersion === 0` (banco vazio recém-criado), então apagá-lo de novo. Só depois mostrar sucesso.
-5. **Estado em memória:** descartar store, histórico de desfazer, `reminderState`, resultados do interpretador e qualquer rascunho; recarregar na tela de boas-vindas.
+5. **Estado em memória:** descartar store, histórico de desfazer, marcas de lembrete, resultados do interpretador e qualquer rascunho; recarregar na tela de boas-vindas.
 6. **Outros armazenamentos:** o app não guarda dado da pessoa em `localStorage`/`sessionStorage`; as chaves `rf-*` existentes (se houver) são removidas. O Cache Storage só contém arquivos do app: regra **testada** (teste lista as entradas `rf-*` e afirma que cada URL está na lista de pré-cache).
 7. **Avisos e badge:** `clearAppBadge()` se existir; fechar notificações abertas (`registration.getNotifications()`); nada fica agendado (não há agendamento local).
 8. **O que o app não consegue fazer** (a tela 24 deve dizer, alinhamento com a Área 3): revogar permissão de notificação ou de microfone (a pessoa faz nas configurações do navegador), nem apagar **arquivos de exportação já baixados** ou cópias em nuvem do aparelho.
@@ -225,7 +226,7 @@ Um arquivo JSON legível, nome `rotinafacil-AAAA-MM-DD.json`, tipo `application/
 }
 ```
 
-- **O que fica fora do arquivo:** histórico de desfazer e todo o `kv/device` (`lastExportAt`, `reminderState`, aceite de voz, resultado de `persist()`), que é estado do aparelho. Isso torna a ida e volta verificável: nada no arquivo muda só por exportar.
+- **O que fica fora do arquivo:** histórico de desfazer e o `kv/reminders` e todo o `kv/device` (`lastExportAt`, aceite de voz, resultado de `persist()`), que é estado do aparelho. Isso torna a ida e volta verificável: nada no arquivo muda só por exportar.
 - **Ordem:** `types`, `fixed`, `activities`, `tasks`, `subroutine.items`: por `id`; `weeks`: por `weekStart` crescente (a semana não tem `id`); dentro da semana: `fixedCopy` por `id`, `suppressed` por `fixedId`, `sessions` por `id`; `settings.reminders` por `typeId`; a ordem dos itens de subrotina é o campo `position` (RN-84), não a posição no arquivo.
 - **Ida e volta idêntica (RN-71, NFR-12)** = exportar, importar e exportar de novo gera o **mesmo texto**, ignorando só `exportedAt` (e `appVersion`, se a versão do app mudar). **Prova exigida:** teste que (1) carrega `export-v1.json` e `export-max.json` (limites de RN-73: 156 semanas, 60 fixos copiados por semana, 100 sessões por semana, 1000 tarefas, 40 atividades, 30 itens por tipo), (2) importa, (3) lê o estado do banco e compara com o esperado, (4) exporta e compara byte a byte com o original, (5) cria um item novo e confere que o ID é maior que todos os anteriores. Em Chromium real e em `fake-indexeddb`.
 - **Tamanho (G6):** a versão anterior propunha 5 MB como limite. Estimativa **não medida**: 156 × (60 + 100) ≈ 25 mil entidades × 150 a 200 bytes ≈ 4 a 5 MB, ou seja, o limite de 5 MB poderia rejeitar um backup legítimo. Limite inicial proposto: **25 MB** (hipótese); recalcular com `export-max.json` e fixar em 3× o tamanho medido.
@@ -315,9 +316,9 @@ O que existe sem servidor, verificado hoje quando houver fonte:
 | `setInterval` no service worker | — | **Não**: **Hipótese** (conhecimento geral): o SW é encerrado quando ocioso |
 
 Conclusão: **não é possível prometer alarme com o app fechado** (RN-82, D-38). Desenho:
-1. Política pura `dueReminders(estado, agora, últimoÍndicePorBloco)` (RN-80): para cada tipo ligado, com item pendente e bloco ativo, dispara quando `piso((agora - início)/intervalo)` supera o último índice disparado do bloco; no máximo 1 por intervalo, sem acumular perdidos; um aviso por tipo, agrupados.
-2. **Estado persistido (M5):** o último índice por bloco (`blockKey` = data + id da sessão/fixo + tipo) fica em `kv/device.reminderState`, gravado pela aba escritora e podado quando o bloco termina. Assim, recarregar a página ou abrir uma segunda janela **não** repete o aviso do mesmo intervalo. Só a aba escritora dirige os lembretes (a leitora mostra a faixa e não avisa).
-3. Driver (camada `app`) avalia em: tick de 30 s com a página visível, `visibilitychange`, `pageshow`, abertura do app.
+1. Política pura `dueReminders({ now, blocks, items, settings, marks })` (RN-80): para cada tipo ligado, com item pendente e um bloco cobrindo agora (blocos de ontem e de hoje, sem os fixos suprimidos, `continued` na 2ª metade do par noturno), dispara na entrada e quando o intervalo contado do início avança; no máximo 1 por intervalo, sem acumular perdidos; um lembrete por tipo, agrupados por quem mostra.
+2. **Estado persistido (M5):** **uma marca por tipo** (`typeId`, `blockKey` = início do trecho, índice do intervalo, hora do aviso, intervalo, fim do bloco e `dismissed` quando a pessoa fechou a faixa) fica em `kv/reminders` (fora de `kv/device`, que a versão anterior do app decodifica com chaves fechadas), gravada pela aba escritora sem disparar o pedido de `persist()`, podada quando o bloco termina e zerada ao importar. Assim, recarregar a página ou abrir uma segunda janela **não** repete o aviso do mesmo intervalo. A aba somente leitura mostra a faixa sem gravar.
+3. Driver (`app/reminders.ts`, T-078) avalia nas telas de consulta (Início, Semana, Dia, Tarefas e Mais): ao abrir ou trocar de tela, a cada 30 s com a página visível e em `visibilitychange`.
 4. Saídas: faixa no topo (tela 23) sempre; se `Notification.permission === 'granted'`, também `showNotification` (via registration do SW) **quando a página estiver oculta**; badge com a contagem de pendentes, se existir.
 5. **Nunca durante edição de formulário (NFR-19):** a store mantém a marca `editing`; com ela ligada a faixa **não aparece nem muda o foco ou o layout** até a edição acabar (o aviso do sistema só sai com a página oculta, ou seja, sem edição em primeiro plano).
 6. **Permissão (D-41 confirmada):** só pedida quando a pessoa tocar em "Ativar avisos do sistema" em Configurações (tela 15), nunca na abertura; negada = só a faixa, sem insistir.

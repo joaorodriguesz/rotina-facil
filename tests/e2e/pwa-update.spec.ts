@@ -4,11 +4,12 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { addFixed, cached, openControlled, test } from './pwa';
 import type { startServer } from './subpath-server.mjs';
+import { markSeen } from './seen';
 
 type Server = Awaited<ReturnType<typeof startServer>>;
 
 test.use({ serviceWorkers: 'allow' });
-test.beforeEach(({ app }) => app.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1')));
+test.beforeEach(({ app }) => markSeen(app));
 
 const V2 = '9.9.9+abcdef0';
 const NEW_VERSION = 'Há uma versão nova do app.';

@@ -3,10 +3,11 @@
 // Critérios de instalação, ícones e caches de outros sites: install.spec.ts.
 import { expect } from '@playwright/test';
 import { cached, openControlled, test } from './pwa';
+import { markSeen } from './seen';
 
 test.use({ serviceWorkers: 'allow' });
 
-test.beforeEach(({ app }) => app.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1')));
+test.beforeEach(({ app }) => markSeen(app));
 
 // o segundo subcaminho prova que nada no pacote depende do nome /rotina-facil/
 for (const folder of ['/rotina-facil/', '/outra/pasta/']) {

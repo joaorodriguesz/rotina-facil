@@ -1,9 +1,10 @@
 // T-096 (D-81): mini tutorial só na primeira abertura, a 360 px e com a rede cortada. Dados fictícios.
 import { test, expect, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
+import { TERMS_ACCEPTED } from './seen';
 
-// aparelho vazio: sem a marca que os outros E2E recebem
-test.use({ storageState: { cookies: [], origins: [] } });
+// aparelho vazio, com os termos já aceitos (terms.spec.ts): sem a marca do tutorial que os outros E2E recebem
+test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [TERMS_ACCEPTED] }] } });
 
 const TITLES = [
   'Início: o seu hoje',
@@ -215,7 +216,7 @@ test('quem já tem itens cadastrados e não tem a marca não é interrompido', a
   await button(page, 'Entender').click();
   await button(page, 'Confirmar 1 item').click();
   await expect(page.getByRole('status')).toContainText('salvo');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => localStorage.removeItem('rf-tutorial-seen'));
   await reloadClean(page);
   // ao rever, o último botão não fala em "primeira rotina"
   await page.getByRole('navigation').getByRole('link', { name: 'Mais', exact: true }).click();

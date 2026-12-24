@@ -221,16 +221,13 @@ export const removeSubroutineItemUseCase = (deps: SubroutineDeps, id: Id): UseCa
     return ok([{ id, before, after: null }, ...renumber(rest, deps)]);
   });
 
-/** Subir (-1) ou descer (1) na lista do tipo; na ponta não muda nada. */
-export const reorderSubroutineItemUseCase = (deps: SubroutineDeps, id: Id, direction: -1 | 1): UseCase<Items> =>
+/** Leva o item à posição `to` (índice a partir de 0) na lista do tipo, num passo só; fora da lista não muda nada. */
+export const reorderSubroutineItemUseCase = (deps: SubroutineDeps, id: Id, to: number): UseCase<Items> =>
   useCase(deps, 'subroutine.reorder', async (items) => {
     const item = found(items, id);
     const list = itemsOfType(items, item.typeId);
-    const from = list.findIndex((i) => i.id === id);
-    const to = from + direction;
     if (to < 0 || to >= list.length) return ok([]);
-    const next = [...list];
-    next[from] = list[to]!;
-    next[to] = item;
+    const next = list.filter((i) => i.id !== id);
+    next.splice(to, 0, item);
     return ok(renumber(next, deps));
   });

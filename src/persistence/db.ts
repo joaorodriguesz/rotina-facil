@@ -14,6 +14,7 @@ import type { DataError, FieldIssue } from '../domain/model/data-error';
 import type { Activity, ChecklistItem, Counters, FixedItem, Id, RoutineType, Task, Week } from '../domain/model/types';
 import { DEFAULT_SETTINGS, DEFAULT_USAGE } from '../domain/model/settings';
 import type { DeviceState, Settings, Usage } from '../domain/model/types';
+import type { ReminderMark } from '../domain/reminders/due-reminders';
 import {
   checkPairs,
   decodeActivity,
@@ -21,6 +22,7 @@ import {
   decodeDevice,
   decodeFixedItem,
   decodeMeta,
+  decodeReminderMarks,
   decodeRoutineType,
   decodeSettings,
   decodeTask,
@@ -231,6 +233,10 @@ export interface Tx {
   /** `kv/device` decodificado (T-044): estado deste aparelho. Ausente = vazio. */
   device(): Promise<Result<DeviceState, DataError>>;
   putDevice(device: DeviceState): Promise<Result<DeviceState, DataError>>;
+  /** `kv/reminders` (T-078): marcas dos lembretes. Ausente = vazio. */
+  reminderMarks(): Promise<Result<readonly ReminderMark[], DataError>>;
+  putReminderMarks(marks: readonly ReminderMark[]): Promise<Result<readonly ReminderMark[], DataError>>;
+  deleteReminderMarks(): Promise<Result<void, DataError>>;
   /** `kv/replaced`: ID da cópia consumida pela última substituição confirmada; ausente ou não texto = `null`. */
   replacedBackup(): Promise<Result<string | null, DataError>>;
   /** Só tem valor se gravado na MESMA transação que substitui o estado (ou migra o esquema, T-059). */
@@ -256,14 +262,14 @@ function makeTx(tx: IDBTransaction): Tx {
     return meta.ok ? ok(meta.value.counters) : err(inconsistent(STORE.kv, KV_KEY.meta, meta.error));
   };
 
-  const readKv = async <T>(key: 'settings' | 'usage' | 'device', decode: (raw: unknown) => Decoded<T>, fallback: T): Promise<Result<T, DataError>> => {
+  const readKv = async <T>(key: 'settings' | 'usage' | 'device' | 'reminders', decode: (raw: unknown) => Decoded<T>, fallback: T): Promise<Result<T, DataError>> => {
     const raw: unknown = await wrap(tx.objectStore(STORE.kv).get(KV_KEY[key]));
     if (raw === undefined) return ok(fallback);
     const decoded = decode(raw);
     return decoded.ok ? ok(decoded.value) : err(inconsistent(STORE.kv, KV_KEY[key], decoded.error));
   };
 
-  const writeKv = async <T>(key: 'settings' | 'usage' | 'device', decoded: Decoded<T>, extra: readonly FieldIssue[] = []): Promise<Result<T, DataError>> => {
+  const writeKv = async <T>(key: 'settings' | 'usage' | 'device' | 'reminders', decoded: Decoded<T>, extra: readonly FieldIssue[] = []): Promise<Result<T, DataError>> => {
     if (!decoded.ok) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: decoded.error.slice(0, MAX_ISSUES) });
     if (extra.length > 0) return err({ code: 'INVALID_RECORD', store: STORE.kv, key: KV_KEY[key], issues: extra.slice(0, MAX_ISSUES) });
     await wrap(tx.objectStore(STORE.kv).put(decoded.value, KV_KEY[key]));
@@ -291,6 +297,16 @@ function makeTx(tx: IDBTransaction): Tx {
     device: () => guard(() => readKv('device', decodeDevice, {})),
 
     putDevice: (device) => guard(() => writeKv('device', decodeDevice(device))),
+
+    reminderMarks: () => guard(() => readKv('reminders', decodeReminderMarks, [])),
+
+    putReminderMarks: (marks) => guard(() => writeKv('reminders', decodeReminderMarks(marks))),
+
+    deleteReminderMarks: () =>
+      guard(async () => {
+        await wrap(tx.objectStore(STORE.kv).delete(KV_KEY.reminders));
+        return ok(undefined);
+      }),
 
     replacedBackup: () =>
       guard(async () => {
@@ -426,18 +442,20 @@ function makeTx(tx: IDBTransaction): Tx {
 /**
  * Uma transação por caso de uso (I-01, RN-75). `fn` devolve `ok` = confirma; devolve `err` ou lança = `abort` e nada muda.
  * O store `kv` entra sempre (contadores). `mode` 'readonly' não grava.
+ * `automatic` = gravação do próprio app, sem ação da pessoa: não chama `afterWrite` (logo, não pede `persist()`, SEC-32).
  */
 export async function runTransaction<T>(
   db: DataDb,
   stores: readonly EntityStoreName[],
   mode: IDBTransactionMode,
   fn: (tx: Tx) => Promise<Result<T, DataError>>,
+  { automatic = false }: { readonly automatic?: boolean } = {},
 ): Promise<Result<T, DataError>> {
   const { hooks } = db;
   if (mode !== 'readwrite' || hooks === undefined) return transact(db, stores, mode, fn);
   if (!hooks.canWrite()) return err({ code: 'READ_ONLY' });
   const outcome = await transact(db, stores, mode, fn);
-  hooks.afterWrite(db, outcome.ok ? null : outcome.error);
+  if (!automatic) hooks.afterWrite(db, outcome.ok ? null : outcome.error);
   return outcome;
 }
 

@@ -166,7 +166,7 @@ for (const { nome, caminho, origem } of [
 }
 
 test('T-100: cada opção de "Mais" tem um ícone oculto do leitor de tela, com o texto mantido, também a 320 px', async ({ page }) => {
-  const OPTIONS = ['Tarefas', 'Tipos de rotina', 'Meus itens', 'Meu uso', 'Exportar e importar', 'Instalar no celular', 'Rever o tutorial'];
+  const OPTIONS = ['Tarefas', 'Tipos de rotina', 'Meus itens', 'Meu uso', 'Exportar e importar', 'Instalar no celular', 'Compartilhar o app', 'Rever o tutorial', 'Sobre'];
   await page.goto('/#/mais');
   const options = page.getByRole('main').locator('.btn.menu');
   await expect(options).toHaveText(OPTIONS);

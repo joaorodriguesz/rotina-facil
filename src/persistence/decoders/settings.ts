@@ -3,6 +3,7 @@
 import { err, ok } from '../../domain/result';
 import { DEFAULT_SETTINGS, EXPORT_REMINDER_DAYS_MAX, EXPORT_REMINDER_DAYS_MIN, MIN_GAP_VALUES, NOTICE_TEXTS, REMINDERS_MAX, REMINDER_INTERVALS, USAGE_MAX } from '../../domain/model/settings';
 import type { DeviceState, PersistResult, ReminderInterval, ReminderSetting, Settings, Usage } from '../../domain/model/types';
+import type { ReminderMark } from '../../domain/reminders/due-reminders';
 import { Issues, join, readBool, readDay, readEnum, readGridMinute, readId, readInt, readList, readObject, readStamp } from './common';
 import type { Decoded } from './entities';
 
@@ -91,6 +92,41 @@ export function decodeUsage(raw: unknown): Decoded<Usage> {
 }
 
 const PERSIST_RESULTS: readonly PersistResult[] = ['granted', 'denied'];
+
+/** Folga sobre os 10 tipos: a marca de um tipo removido só sai quando o bloco dele termina. */
+const MARKS_MAX = 100;
+const MARK_KEYS = ['typeId', 'blockKey', 'slot', 'firedAt', 'intervalMin', 'endsAt'] as const;
+
+function readMarks(value: unknown, path: string, issues: Issues): readonly ReminderMark[] | undefined {
+  const list = readList(value, path, issues, 0, MARKS_MAX);
+  if (list === undefined) return undefined;
+  const out: ReminderMark[] = [];
+  list.forEach((raw, i) => {
+    const p = join(path, i);
+    const dismissed = typeof raw === 'object' && raw !== null && Object.hasOwn(raw, 'dismissed');
+    const o = readObject(raw, dismissed ? [...MARK_KEYS, 'dismissed'] : MARK_KEYS, p, issues);
+    if (o === null) return;
+    const typeId = readId(o.typeId, join(p, 'typeId'), issues);
+    // minutos de parede desde 1970 do início do bloco, como texto
+    const blockKey = typeof o.blockKey === 'string' && /^-?\d{1,10}$/.test(o.blockKey) ? o.blockKey : undefined;
+    if (blockKey === undefined) issues.add('OUT_OF_RANGE', join(p, 'blockKey'));
+    const slot = readInt(o.slot, join(p, 'slot'), issues, 0, Number.MAX_SAFE_INTEGER);
+    const firedAt = readStamp(o.firedAt, join(p, 'firedAt'), issues);
+    const intervalMin = readOneOf<ReminderInterval>(o.intervalMin, join(p, 'intervalMin'), issues, REMINDER_INTERVALS);
+    const endsAt = readInt(o.endsAt, join(p, 'endsAt'), issues, 0, Number.MAX_SAFE_INTEGER);
+    if (dismissed && o.dismissed !== true) issues.add('OUT_OF_RANGE', join(p, 'dismissed'));
+    if (typeId === undefined || blockKey === undefined || slot === undefined || firedAt === undefined || intervalMin === undefined || endsAt === undefined) return;
+    out.push({ typeId, blockKey, slot, firedAt, intervalMin, endsAt, ...(dismissed ? { dismissed: true as const } : {}) });
+  });
+  return out;
+}
+
+/** `kv/reminders` (T-078): último aviso de subrotina por tipo. Fora de `kv/device`, que a versão anterior do app lê. */
+export function decodeReminderMarks(raw: unknown): Decoded<readonly ReminderMark[]> {
+  const issues = new Issues();
+  const marks = readMarks(raw, 'marks', issues);
+  return marks === undefined || issues.list.length > 0 ? err(issues.list) : ok(marks);
+}
 
 /** `kv/device` (T-044): `persist` é opcional; tarefas seguintes acrescentam as próprias chaves aqui. */
 export function decodeDevice(raw: unknown): Decoded<DeviceState> {

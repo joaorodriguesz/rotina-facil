@@ -3,12 +3,13 @@
 // Chromium recusa a instalação. Dados fictícios.
 import { expect, type Page } from '@playwright/test';
 import { cached, openControlled, test } from './pwa';
+import { markSeen } from './seen';
 
 // os outros E2E bloqueiam o service worker (playwright.config.ts)
 test.use({ serviceWorkers: 'allow' });
 
-// T-096: tutorial já visto
-test.beforeEach(({ app }) => app.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1')));
+// T-096, T-102: termos aceitos e tutorial visto
+test.beforeEach(({ app }) => markSeen(app));
 
 test('critérios de instalação: manifesto válido no subcaminho, ícones e service worker no controle', async ({ app, server }) => {
   const page = await app.newPage();

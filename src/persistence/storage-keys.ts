@@ -25,6 +25,8 @@ export const STORAGE_KEYS = {
   webStorageKeyPrefix: WEB_STORAGE_KEY_PREFIX,
   /** localStorage: o tutorial já foi concluído, pulado ou dispensado (T-096). */
   tutorialSeenKey: `${WEB_STORAGE_KEY_PREFIX}tutorial-seen`,
+  /** localStorage: versão dos termos aceita e data do aceite (T-102). */
+  termsAcceptedKey: `${WEB_STORAGE_KEY_PREFIX}terms-accepted`,
   /** localStorage: "apagar tudo" foi confirmado e ainda não foi verificado (T-061, SEC-28). Sem dado pessoal. */
   erasePendingKey: `${WEB_STORAGE_KEY_PREFIX}erase-pending`,
 } as const;
@@ -56,6 +58,8 @@ export const KV_KEY = {
   usage: 'usage',
   meta: 'meta',
   device: 'device',
+  /** Marcas dos lembretes da subrotina (T-078): chave própria, para a versão anterior continuar lendo `device`. */
+  reminders: 'reminders',
   /** ID da cópia de segurança cuja substituição foi confirmada (SEC-34). */
   replaced: 'replaced',
 } as const;

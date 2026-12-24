@@ -29,6 +29,15 @@ test('só o namespace XML exato passa', () => {
   assert.equal(scanText('a.js', 'd="http://www.w3.org/2000/svg/x.js"').length, 1);
 });
 
+test('T-101: só o endereço exato do convite passa, e nunca como <script src>', () => {
+  const link = 'https://joaorodriguesz.github.io/rotina-facil/';
+  assert.deepEqual(scanText('a.js', `const u="${link}"`), []);
+  for (const other of [`${link}x.js`, 'https://joaorodriguesz.github.io/', 'http://joaorodriguesz.github.io/rotina-facil/']) {
+    assert.equal(scanText('a.js', `const u="${other}"`).length, 1, other);
+  }
+  assert.equal(scanText('a.html', `<script src="${link}"></script>`).length, 1);
+});
+
 test('o pacote do F0-V é construído sem achados', async () => {
   const out = mkdtempSync(path.join(os.tmpdir(), 'rf-f0v-'));
   try {
