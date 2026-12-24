@@ -63,6 +63,8 @@ export async function openOffline(
   await openControlled(page, server.app);
   // por teclado em todo o teste: não depende da guarda de toque duplo
   await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
+  // o diálogo some da tela na hora, mas só sai do DOM no evento `close`, que o Chromium entrega num quadro seguinte
+  await expect(page.locator('dialog.tutorial')).toHaveCount(0);
   const before = await cached(page);
   await server.stop();
   // prova de que o servidor caiu (antes de cortar a rede do navegador): o que não está no pré-cache falha
@@ -86,8 +88,8 @@ export async function addFixed(page: Page, app: string, name: string, days = ['S
   await page.goto(`${app}#/novo`);
   await page.getByRole('textbox', { name: 'Nome' }).fill(name);
   for (const day of days) await page.getByRole('group', { name: 'Dias' }).getByRole('checkbox', { name: day }).press('Space');
-  await page.getByLabel('Início').fill(start);
-  await page.getByLabel('Fim').fill(end);
+  await page.getByLabel('Início', { exact: true }).fill(start);
+  await page.getByLabel('Fim', { exact: true }).fill(end);
   await page.getByRole('button', { name: 'Salvar', exact: true }).press('Enter');
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }

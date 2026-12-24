@@ -1,6 +1,6 @@
 // Tela 23 (T-078; RF-27, RN-80, RN-82, NFR-19): faixa no topo com os pendentes da subrotina, com o app aberto. Só nas telas
 // de consulta. A contagem (T-079) também é recalculada
-// na lista da subrotina e em Tipos, sem faixa; nos formulários e em exportar ou apagar nem se consulta o banco. Com formulário em
+// nas demais telas sem formulário, sem faixa; nos formulários e em exportar ou apagar nem se consulta o banco. Com formulário em
 // edição, não aparece nem muda. Textos dos itens são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
 import { reminderDriver, type ReminderCard } from '../../app/reminders';
@@ -16,7 +16,7 @@ import { useInstall } from '../useInstall';
 import { Icon } from './Icon';
 
 const ROUTES_WITH_REMINDERS: readonly Route[] = ['inicio', 'semana', 'dia', 'tarefas', 'mais'];
-const ROUTES_WITH_COUNT: readonly Route[] = [...ROUTES_WITH_REMINDERS, 'subrotina', 'tipos'];
+const ROUTES_WITH_COUNT: readonly Route[] = [...ROUTES_WITH_REMINDERS, 'subrotina', 'tipos', 'itens', 'uso', 'instalar', 'nao-coube'];
 const TICK_MS = 30_000;
 const NAMES_SHOWN = 3;
 
@@ -123,9 +123,9 @@ export function ReminderBanner({ route }: { route: Route }) {
         </button>
       </div>
       <p class="hint">{t('subReminder.hint')}</p>
-      {isIos() && !installed && (
+      {isIos() && (
         <p class="hint">
-          {t('subReminder.ios')} <a href="#/instalar">{t('subReminder.iosLink')}</a>
+          {t('subReminder.ios')} {!installed && <a href="#/instalar">{t('subReminder.iosLink')}</a>}
         </p>
       )}
     </section>

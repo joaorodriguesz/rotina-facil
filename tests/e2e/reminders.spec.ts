@@ -14,6 +14,25 @@ const tap = async (target: Locator) => {
   await target.click();
 };
 
+/** `true` quando as marcas gravadas em `kv/reminders` já dizem "fechada": a faixa some antes de a gravação terminar. */
+const dismissSaved = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((resolve, reject) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('kv').objectStore('kv').get('reminders');
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => {
+            open.result.close();
+            const marks = (get.result ?? []) as { dismissed?: boolean }[];
+            resolve(marks.length > 0 && marks.every((m) => m.dismissed === true));
+          };
+        };
+      }),
+  );
+
 async function at(page: Page, time: string) {
   await page.clock.setFixedTime(time);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -68,6 +87,7 @@ test('E-09: avisa na entrada do bloco e a cada 30 min, fecha, aparece no Início
   // fechada a faixa, o lembrete continua no Início
   await expect(page.getByRole('main').getByRole('link', { name: /Trabalho: 2 itens por fazer/ })).toBeVisible();
   // recarregar no mesmo intervalo não traz a faixa de volta
+  await expect.poll(() => dismissSaved(page)).toBe(true);
   await at(page, '2026-12-22T09:29:00');
   await page.context().setOffline(false);
   await page.reload();
@@ -179,7 +199,8 @@ test('RF-29: com a API do ícone, o número acompanha os pendentes; no iPhone se
   await at(page, '2026-12-22T09:00:00');
   await platform(page, { badge: true, ios: true });
   await page.evaluate(() => void (location.hash = '#/inicio'));
-  await expect(banner(page)).toContainText('exigem instalar o app na Tela de Início');
+  await expect(banner(page)).toContainText('o número no ícone do app não aparece');
+  await expect(banner(page)).toContainText('A contagem fica dentro do app');
   await expect(banner(page).getByRole('link', { name: 'Como instalar' })).toBeVisible();
   await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -195,5 +216,36 @@ test('RF-29: com a API do ícone, o número acompanha os pendentes; no iPhone se
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(1);
+  await tap(page.getByRole('checkbox', { name: 'Enviar o relatório' }));
+  await expect(page.getByRole('checkbox', { name: 'Enviar o relatório' })).toBeChecked();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(0);
   expect((await spy(page)).asked).toBe(0);
+});
+
+test('RF-29: o número do ícone é recalculado também em "Meus itens", e o Dia de outra data não mostra a contagem', async ({ page }) => {
+  await at(page, '2026-12-22T09:00:00');
+  await platform(page, { badge: true });
+  await page.evaluate(() => void (location.hash = '#/dia'));
+  const count = page.getByRole('main').locator('.type-count');
+  await expect(count).toHaveText('2');
+  await tap(button(page, 'Próximo dia'));
+  await tap(button(page, 'Próximo dia'));
+  await tap(button(page, 'Próximo dia'));
+  await expect(page.getByRole('main').getByRole('link').filter({ hasText: 'Trabalho' }).first()).toBeVisible();
+  await expect(count).toHaveCount(0);
+
+  await page.evaluate(() => void (location.hash = '#/itens'));
+  await expect(heading(page)).toHaveText('Meus itens');
+  await at(page, '2026-12-22T18:00:00');
+  await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(0);
+});
+
+test('RF-29: no iPhone com o app instalado, a faixa continua explicando e não oferece instalar', async ({ page }) => {
+  await at(page, '2026-12-22T09:00:00');
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await platform(page, { badge: true, ios: true });
+  await page.evaluate(() => void (location.hash = '#/inicio'));
+  await expect(banner(page)).toContainText('o número no ícone do app não aparece');
+  await expect(banner(page).getByRole('link', { name: 'Como instalar' })).toHaveCount(0);
 });

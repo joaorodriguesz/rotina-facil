@@ -655,7 +655,7 @@ export const ptBR = {
   'subReminder.openOf': 'Abrir lista de {type}',
   'subReminder.close': 'Fechar',
   'subReminder.hint': 'Fechar esconde até o próximo aviso.',
-  'subReminder.ios': 'No iPhone, o número no ícone e os avisos do celular exigem instalar o app na Tela de Início. Hoje o app não envia avisos.',
+  'subReminder.ios': 'No iPhone, hoje o número no ícone do app não aparece. A contagem fica dentro do app. O app não envia avisos; no iPhone, avisos exigem o app na Tela de Início.',
   'subReminder.iosLink': 'Como instalar',
   'reminder.label': 'Lembrete de exportar',
   'reminder.never': 'Você ainda não exportou seus dados',

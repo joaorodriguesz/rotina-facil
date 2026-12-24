@@ -123,7 +123,8 @@ function Rows({ view, entries, minute, onOpen, onAdd }: RowsProps) {
 }
 
 /** Um cartão por tipo com bloco no dia (D-39), na ordem do primeiro bloco: abre a subrotina dele. */
-function TypeCards({ types, progress, onOpen }: { types: readonly RoutineType[]; progress: ReadonlyMap<Id, Progress> | null; onOpen: (id: Id) => void }) {
+function TypeCards({ types, today, progress, onOpen }: { types: readonly RoutineType[]; today: boolean; progress: ReadonlyMap<Id, Progress> | null; onOpen: (id: Id) => void }) {
+  // a contagem é do bloco ativo agora: só vale no cartão de hoje
   const reminders = useReminders();
   if (types.length === 0) return null;
   return (
@@ -131,7 +132,7 @@ function TypeCards({ types, progress, onOpen }: { types: readonly RoutineType[];
       {types.map((type) => (
         <li key={type.id}>
           <a class="row" href="#/subrotina" onClick={() => onOpen(type.id)}>
-            <TypeSwatch colorId={type.colorId} iconId={type.iconId} count={reminders.find((c) => c.typeId === type.id)?.pending.length} />
+            <TypeSwatch colorId={type.colorId} iconId={type.iconId} count={today ? reminders.find((c) => c.typeId === type.id)?.pending.length : undefined} />
             <span class="row-text">
               <b>{t('subroutine.card', { name: type.name })}</b>
               <span class="hint">{progress ? progressLabel(progress.get(type.id)) : t('subroutine.open')}</span>
@@ -322,7 +323,7 @@ export function DayScreen() {
         {view && day && (
           <>
             {view.frozen && <p class="hint">{t('day.past')}</p>}
-            <TypeCards types={dayTypes} progress={progress} onOpen={openList} />
+            <TypeCards types={dayTypes} today={day.date === now.date} progress={progress} onOpen={openList} />
             <ol class="day-line" aria-label={t('day.timeline', { day: full })}>
               <Rows
                 view={view}
