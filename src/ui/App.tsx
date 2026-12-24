@@ -20,6 +20,7 @@ import { EraseProgress, EraseScreen } from './screens/EraseScreen';
 import { ExchangeScreen } from './screens/ExchangeScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { InstallScreen } from './screens/InstallScreen';
+import { InviteScreen } from './screens/InviteScreen';
 import { AddItemScreen, EditItemScreen, NewItemScreen } from './screens/ItemFormScreen';
 import { ItemsScreen } from './screens/ItemsScreen';
 import { MyUseScreen } from './screens/MyUseScreen';
@@ -52,6 +53,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   exportar: { title: 'exchange.title', view: ExchangeScreen },
   apagar: { title: 'erase.title', view: EraseScreen },
   instalar: { title: 'install.title', view: InstallScreen },
+  convidar: { title: 'invite.title', view: InviteScreen },
   subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
 

@@ -15,6 +15,10 @@ const NAMESPACES = new Set([
   'http://www.w3.org/XML/1998/namespace',
 ]);
 
+// T-101: o endereço público do próprio app vai no texto do convite; o app não o carrega (SEC-04 é sobre recursos
+// em tempo de execução). Só a cadeia EXATA passa: outro caminho, outro host ou um <script src> continuam reprovados.
+const SHARED_AS_TEXT = new Set(['https://joaorodriguesz.github.io/rotina-facil/']);
+
 const ABSOLUTE_URL = /\b(?:https?|wss?|ftp):(?:\\?\/){2}[^\s"'`<>()\\]*/gi;
 // Sem esquema: "//host.tld" logo depois de aspas, de "url(" ou de "=".
 const PROTOCOL_RELATIVE = /(?:["'`=]|url\(\s*)\s*(\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'`<>)]*)/gi;
@@ -30,7 +34,7 @@ export function scanText(name, content) {
     }
   }
   for (const m of content.matchAll(ABSOLUTE_URL)) {
-    if (!NAMESPACES.has(m[0])) found.push({ rule: 'url-externa', value: m[0] });
+    if (!NAMESPACES.has(m[0]) && !SHARED_AS_TEXT.has(m[0])) found.push({ rule: 'url-externa', value: m[0] });
   }
   for (const m of content.matchAll(PROTOCOL_RELATIVE)) found.push({ rule: 'url-externa', value: m[1] });
   return found;

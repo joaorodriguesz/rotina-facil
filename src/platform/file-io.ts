@@ -32,6 +32,17 @@ export async function shareTextFile(filename: string, text: string): Promise<'sh
   }
 }
 
+/** Compartilha só texto e endereço (T-101). Sem a função no aparelho, devolve `failed`. */
+export async function shareLink(data: { title: string; text: string; url: string }): Promise<'shared' | 'cancelled' | 'failed'> {
+  if (typeof navigator.share !== 'function') return 'failed';
+  try {
+    await navigator.share(data);
+    return 'shared';
+  } catch (e) {
+    return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
+  }
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

@@ -37,6 +37,10 @@ export function MoreScreen() {
           <Icon icon={MENU_ICONS.install} />
           {t('install.title')}
         </a>
+        <a class="btn menu" href="#/convidar">
+          <Icon icon={MENU_ICONS.invite} />
+          {t('invite.title')}
+        </a>
         <button type="button" class="btn menu" onClick={() => setTutorial(true)}>
           <Icon icon={MENU_ICONS.tutorial} />
           {t('tutorial.again')}
