@@ -20,6 +20,7 @@ export function BottomNav({ route }: { route: Route }) {
     subrotina: 'mais',
     exportar: 'mais',
     apagar: 'mais',
+    instalar: 'mais',
   };
   const shown: Route = parent[route] ?? route;
   const current = (target: Route) => (shown === target ? 'page' : undefined);

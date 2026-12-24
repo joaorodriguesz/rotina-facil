@@ -59,7 +59,7 @@ Cada mockup traz, no final, uma anotação tracejada (“Estados e notas desta t
 | # | Tela | Objetivo (RF) | Estados (vazio, carregando, erro, sucesso) | Mockup |
 |---|---|---|---|---|
 | 01 | Boas-vindas | Explicar em 3 passos, privacidade (dados só no aparelho) e aviso da voz (RF-22) | Só na primeira abertura; sem erro | `01-boas-vindas.html` |
-| 02 | Instalar no celular | Instruções iPhone e botão Android; aviso de risco iOS: “instale antes de cadastrar; exporte antes de instalar” (RF-20, RN-76, R1) | Botão indisponível explicado; já instalado | `02-instalar.html` |
+| 02 | Instalar no celular | Instruções iPhone e botão Android; aviso de risco iOS: “instale antes de cadastrar; exporte antes de instalar” (RF-20, RN-76, R1) | Sem a oferta do navegador, só a instrução pelo menu, sem botão desligado (T-068); já instalado | `02-instalar.html` |
 | 03 | Adicionar por texto ou voz | Campo único, Entender, Falar, exemplos, cadastro manual (RF-01, 02, 22) | Vazio (exemplos); entendendo; erros de tamanho/vazio/“não entendi”; voz desabilitada com explicação | `03-entrada.html` |
 | 04 | Falar (voz) | Ditar para o campo; aviso prévio por toque “Entendi, usar voz” / “Digitar” quando o áudio pode sair do aparelho (RF-02, RN-70, D-43) | Ouvindo, transcrevendo, sem rede/permissão/suporte | `04-voz.html` |
 | 05 | Falta um detalhe | Perguntar o campo ambíguo (manhã/tarde, duração) (RN-31, 34) | Continuar desabilitado até responder; pular para manual | `05-pergunta.html` |

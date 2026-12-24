@@ -223,6 +223,7 @@ textarea.text-input {
 
 .success {
   color: var(--brand);
+  overflow-wrap: anywhere;
 }
 
 .btn {
@@ -1634,4 +1635,17 @@ html:has(.day-notice .notice.on) {
   border-radius: 10px;
   font: inherit;
   font-size: 1rem;
+}
+
+/* Instalar no celular (tela 02, T-068). */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.home-empty .warn {
+  color: #78350f;
 }

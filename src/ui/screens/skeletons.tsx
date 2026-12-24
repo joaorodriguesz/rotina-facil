@@ -25,6 +25,9 @@ export function MoreScreen() {
         <a class="btn" href="#/exportar">
           {t('exchange.title')}
         </a>
+        <a class="btn" href="#/instalar">
+          {t('install.title')}
+        </a>
         <button type="button" class="btn" onClick={() => setTutorial(true)}>
           {t('tutorial.again')}
         </button>

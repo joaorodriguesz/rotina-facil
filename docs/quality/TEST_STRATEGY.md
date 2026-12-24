@@ -111,7 +111,7 @@ Faixa: `tests/e2e/pwa-*.spec.ts` (projeto `chromium`, dentro de `npm run test:e2
 | RF-20 | Abrir sem servidor, cache igual ao pacote, sem `eval`, `new Function` ou `importScripts` no `sw.js` | `pwa-flows`, `pwa-package` |
 | RF-23 | Só a tela "Meu uso" base (armazenamento). Contadores e taxa na tela são de T-049 | `pwa-flows` |
 
-Não cobertos: RF-01, RF-03 a RF-05 (entrada por texto removida por D-81) e RF-02 (voz, removida por D-81); RF-21 (T-081) e RF-22 (T-068), ainda não feitas; RF-25 a RF-29 fora do escopo de T-065. Atualização v1->v2 e build que não inicia (E-08) são de T-066 e T-067.
+Não cobertos: RF-01, RF-03 a RF-05 (entrada por texto removida por D-81) e RF-02 (voz, removida por D-81); RF-21 (T-081), ainda não feita; RF-22 e o convite de instalação (T-068) estão em `first-run.spec.ts` (instalação simulada; aparelho real pendente); RF-25 a RF-29 fora do escopo de T-065. Atualização v1->v2 e build que não inicia (E-08) são de T-066 e T-067.
 
 ## 6. Acessibilidade (WCAG 2.2 AA, D-32, NFR-08)
 - **Automático (axe-core nas 24 telas e nos estados principais):** zero violações de impacto `serious`/`critical`; nenhum controle sem nome acessível; `lang="pt-BR"`; contraste das combinações cor/ícone da paleta fechada calculado em teste (as estimativas dos mockups devem ser **reverificadas**, Área 3).

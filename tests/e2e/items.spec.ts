@@ -87,8 +87,9 @@ test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repeti
   await page.getByLabel('Fim').fill('00:00');
   await button(page, 'Salvar').click();
 
-  await expect(heading(page)).toHaveText('Meus itens');
-  await expect(page.getByRole('status')).toHaveText('Salvo.');
+  // primeiro cadastro (T-068): leva à semana; a lista continua em "Meus itens"
+  await expect(heading(page)).toHaveText('Semana');
+  await page.evaluate(() => void (location.hash = '#/itens'));
   await expect(card(page, '<b>Expediente</b>')).toContainText('Seg, 10:00–24:00');
   await expect(page.locator('#app b')).toHaveCount(0);
 
@@ -102,6 +103,7 @@ test('criar fixo: erro por campo, fim 24:00, noturno, aviso de conflito e repeti
   await expect(page.getByText('Já existe um compromisso fixo nesse horário.')).toBeVisible();
   await check(page, 't035-12-conflito');
   await button(page, 'Salvar').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
   await expect(card(page, 'Plantão')).toContainText('Seg, Dom, 22:00–06:00 (termina no dia seguinte: vira dois blocos)');
   await expect(card(page, 'Plantão')).toContainText('Conflito');
   await expect(page.getByRole('heading', { name: 'Compromissos fixos (3 de 60 registros)' })).toBeVisible();
@@ -175,6 +177,9 @@ test('fixo noturno: editar e remover valem para o par; limite de 40 atividades a
   await page.getByLabel('Início').fill('22:00');
   await page.getByLabel('Fim').fill('06:00');
   await button(page, 'Salvar').click();
+  // primeiro cadastro (T-068): leva à semana; a lista continua em "Meus itens"
+  await expect(heading(page)).toHaveText('Semana');
+  await page.evaluate(() => void (location.hash = '#/itens'));
   await button(page, 'Editar Plantão').click();
   await page.getByLabel('Início').fill('09:00');
   await page.getByLabel('Fim').fill('10:00');
