@@ -1,6 +1,7 @@
 // Telas-esqueleto (T-030): título e estado vazio honesto. Cada uma ganha seu arquivo na tarefa que a implementa.
 import { useState } from 'preact/hooks';
 import { APP_VERSION } from '../../app/update';
+import { About } from '../components/About';
 import { Tutorial } from '../components/Tutorial';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
@@ -42,9 +43,11 @@ export function MoreScreen() {
         </button>
         <p class="hint">{t('more.emptyHint')}</p>
       </div>
+      <About />
       <p class="credit">{t('more.version', { version: APP_VERSION })}</p>
       {/* Atribuição exigida pela licença CC BY 4.0 dos ícones (D-40). */}
       <p class="credit">{t('more.iconCredit')}</p>
+      <p class="credit">{t('more.iconLicense')}</p>
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
     </Screen>
   );

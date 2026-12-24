@@ -168,7 +168,7 @@ for (const { nome, caminho, origem } of [
 test('T-100: cada opção de "Mais" tem um ícone oculto do leitor de tela, com o texto mantido, também a 320 px', async ({ page }) => {
   const OPTIONS = ['Tarefas', 'Tipos de rotina', 'Meus itens', 'Meu uso', 'Exportar e importar', 'Instalar no celular', 'Rever o tutorial'];
   await page.goto('/#/mais');
-  const options = page.getByRole('main').locator('.btn');
+  const options = page.getByRole('main').locator('.btn.menu');
   await expect(options).toHaveText(OPTIONS);
   for (const name of OPTIONS) {
     // o nome acessível é só o texto: o ícone não entra
