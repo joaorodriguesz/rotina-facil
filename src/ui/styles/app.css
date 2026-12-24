@@ -242,6 +242,12 @@ textarea.text-input {
   font-weight: 600;
 }
 
+/* Opções de "Mais" (T-100): ícone e texto alinhados à esquerda, para os ícones formarem uma coluna. */
+.btn.menu {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
 .btn.primary {
   background: var(--brand);
   color: var(--surface);
@@ -1443,7 +1449,18 @@ html:has(.day-notice .notice.on) {
   white-space: nowrap;
 }
 
-/* Tutorial da primeira abertura (T-096). "Voltar" some sem sair do lugar, para "Próximo" não se mover. */
+/* Tutorial (T-096, T-097). Altura fixa: os botões não se movem entre os passos; o meio rola em tela baixa. */
+.sheet.tutorial {
+  height: min(40rem, 96dvh);
+  max-height: 96dvh;
+}
+
+.sheet.tutorial[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .tutorial-head,
 .tutorial-actions {
   display: flex;
@@ -1457,21 +1474,294 @@ html:has(.day-notice .notice.on) {
   margin: 0;
 }
 
+.tutorial-bar {
+  display: flex;
+  gap: 3px;
+}
+
+.tutorial-bar span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.tutorial-bar .on {
+  background: var(--brand);
+}
+
+.tutorial-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .tutorial-text {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  /* altura parecida entre os passos */
-  min-height: 11rem;
-  padding-top: 8px;
+  gap: 4px;
+}
+
+.tutorial-text p + p {
+  margin-top: 4px;
 }
 
 .sheet .tutorial-actions .btn {
   flex: 1;
+  margin: 0;
+}
+
+/* no último passo os nomes são compridos: um por linha, com o principal embaixo */
+.tutorial-actions.last {
+  flex-direction: column;
+}
+
+.sheet .tutorial-actions.last .btn {
+  flex: none;
 }
 
 .tutorial-actions .hidden {
   visibility: hidden;
+}
+
+.tutorial-actions.last .hidden {
+  display: none;
+}
+
+/* Mini telas do tutorial: desenho, sem toque. */
+.pv {
+  flex: none;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--page);
+  font-size: 0.8125rem;
+}
+
+.pv-label {
+  display: block;
+  padding: 4px 10px 0;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pv-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.pv-tab.on .pv-circle {
+  border: 2px solid var(--surface);
+}
+
+.pv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+}
+
+.pv .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.pv-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(min-content, 1fr));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.pv-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 3px 1px;
+  padding: 3px 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.pv-tab.on {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.pv-tab.on .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.pv-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  padding: 5px 10px;
+  border: 2px solid var(--brand);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 600;
+  text-align: center;
+}
+
+.pv-btn.menu {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.pv-btn.primary {
+  background: var(--brand);
+  color: var(--surface);
+}
+
+/* "toque aqui" */
+.pv .mark {
+  outline: 3px solid #b45309;
+  outline-offset: 1px;
+}
+
+.pv-card,
+.pv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.pv-card.warn {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.pv-field {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+}
+
+.pv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pv-slot {
+  flex: 1;
+  padding: 5px 8px;
+  border: 2px solid #1d4ed8;
+  border-radius: 8px;
+}
+
+.pv-slot.solid {
+  background: #1d4ed8;
+  color: var(--surface);
+}
+
+.pv-slot.soft {
+  border-style: dashed;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.pv-slot.free {
+  border: 2px dashed #94a3b8;
+  color: var(--muted);
+}
+
+.pv-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.pv-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  text-align: center;
+}
+
+.pv-day b {
+  font-size: 0.6875rem;
+}
+
+.pv-block {
+  height: 2.25rem;
+  border-radius: 5px;
+  background: #1d4ed8;
+}
+
+.pv-block.soft {
+  height: 1.25rem;
+  border: 2px dashed #15803d;
+  background: #dcfce7;
+}
+
+.pv-block.none {
+  visibility: hidden;
+}
+
+.pv-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-check.done {
+  text-decoration: line-through;
+}
+
+.pv-box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--brand);
+  border-radius: 5px;
+}
+
+.pv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.pv-chip {
+  padding: 2px 4px;
+  border: 1px solid #64748b;
+  border-radius: 10px;
+  font-size: 0.75rem;
+}
+
+.pv-chip.on {
+  background: var(--text);
+  color: var(--surface);
 }
 
 /* T-044: avisos de armazenamento (tela 19). Ícone e texto, nunca só cor. */
