@@ -1,4 +1,4 @@
-// T-080 (parte de E-12): Configurações (tela 15) e avisos do sistema com permissão simulada. Hoje é terça, 22/12/2026.
+// T-080 e T-081 (E-12): Configurações (tela 15) e avisos do sistema com permissão simulada. Hoje é terça, 22/12/2026.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
 
@@ -140,4 +140,130 @@ test('D-41: recusada, mostra bloqueados; no iPhone sem instalar, explica e não 
   await expect(page.getByRole('main')).toContainText('No iPhone, avisos exigem o app na Tela de Início.');
   await expect(enable(page)).toHaveCount(0);
   await expectAccessible(page);
+});
+
+const combo = (page: Page, name: string) => page.getByRole('combobox', { name });
+const stored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['kv', 'weeks'], 'readonly');
+          const settings = tx.objectStore('kv').get('settings');
+          const weeks = tx.objectStore('weeks').getAll();
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve({ settings: settings.result, weeks: weeks.result });
+          };
+        };
+      }),
+  ) as Promise<{ settings: unknown; weeks: { weekStart: string; weekStartDay: number; sessions: unknown[] }[] }>;
+
+test('E-12: dia ativo, intervalo e início da semana; sessão fora do limite é sinalizada sem mover; vai na exportação', async ({ page }) => {
+  await page.goto('/#/texto');
+  await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 3x por semana, 1h');
+  await tap(page.getByRole('button', { name: 'Entender' }));
+  await tap(page.getByRole('button', { name: 'Confirmar 1 item' }));
+  await expect(page.getByRole('status').filter({ hasText: /salvo/ })).toBeVisible();
+  await page.evaluate(() => void (location.hash = '#/semana'));
+  await tap(page.getByRole('button', { name: 'Montar semana' }).first());
+  await expect.poll(async () => (await stored(page)).weeks[0]?.sessions.length).toBe(3);
+  const before = (await stored(page)).weeks;
+
+  await page.evaluate(() => void (location.hash = '#/config'));
+  await expect(combo(page, 'Início do dia ativo')).toHaveValue('360');
+  await expect(combo(page, 'Fim do dia ativo')).toHaveValue('1320');
+  await expect(combo(page, 'Intervalo mínimo entre blocos').locator('option')).toHaveText(['0 minutos', '15 minutos', '30 minutos']);
+  // duas recusas seguidas: o campo sempre volta ao gravado
+  for (const end of ['300', '240']) {
+    await combo(page, 'Fim do dia ativo').selectOption(end);
+    await expect(page.getByRole('alert')).toHaveText('O início do dia precisa ser antes do fim. Nada mudou.');
+    await expect(combo(page, 'Fim do dia ativo')).toHaveValue('1320');
+  }
+  // fim e início trocados antes de a tela reler: o par válido é aceito
+  await page.evaluate(() => {
+    const [start, end] = Array.from(document.querySelectorAll('section[aria-labelledby="day-title"] select')) as HTMLSelectElement[];
+    for (const [select, value] of [[end!, '1410'], [start!, '1380']] as const) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ activeStart: 1380, activeEnd: 1410 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await combo(page, 'Início do dia ativo').selectOption('360');
+  await combo(page, 'Fim do dia ativo').selectOption('480');
+  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ activeStart: 360, activeEnd: 480 });
+  await combo(page, 'Início do dia ativo').selectOption('600');
+  await expect(page.getByRole('alert')).toHaveText('O início do dia precisa ser antes do fim. Nada mudou.');
+  await expect(combo(page, 'Início do dia ativo')).toHaveValue('360');
+
+  // um dia ativo que não contém sessão nenhuma: todas ficam fora
+  await combo(page, 'Início do dia ativo').selectOption('450');
+  await expect(combo(page, 'Início do dia ativo')).toHaveValue('450');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await combo(page, 'Intervalo mínimo entre blocos').selectOption('15');
+  await combo(page, 'Semana começa na').selectOption('6');
+  await expect(combo(page, 'Semana começa na')).toHaveValue('6');
+  await page.reload();
+  await expect(combo(page, 'Início do dia ativo')).toHaveValue('450');
+  await expect(combo(page, 'Fim do dia ativo')).toHaveValue('480');
+  await expect(combo(page, 'Intervalo mínimo entre blocos')).toHaveValue('15');
+  await expect(combo(page, 'Semana começa na')).toHaveValue('6');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expectAccessible(page);
+
+  // a semana gravada continua começando na segunda, com as sessões onde estavam
+  await page.evaluate(() => void (location.hash = '#/semana'));
+  await expect(page.getByRole('button', { name: /fora do dia ativo/ }).first()).toBeVisible();
+  expect((await stored(page)).weeks).toEqual(before);
+  expect(before[0]).toMatchObject({ weekStart: '2026-12-21', weekStartDay: 0 });
+
+  await page.evaluate(() => void (location.hash = '#/exportar'));
+  const [file] = await Promise.all([page.waitForEvent('download'), tap(page.getByRole('button', { name: 'Baixar arquivo' }))]);
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Uint8Array);
+  const decoder = new TextDecoder();
+  const text = chunks.map((c) => decoder.decode(c, { stream: true })).join('') + decoder.decode();
+  expect(JSON.parse(text).data.settings).toMatchObject({ activeStart: 450, activeEnd: 480, minGap: 15, weekStartDay: 6 });
+});
+
+test('D-87: trocar o início da semana não esconde o plano gravado nem duplica sessões', async ({ page }) => {
+  await page.goto('/#/texto');
+  await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('academia 3x por semana, 1h');
+  await tap(page.getByRole('button', { name: 'Entender' }));
+  await tap(page.getByRole('button', { name: 'Confirmar 1 item' }));
+  await expect(page.getByRole('status').filter({ hasText: /salvo/ })).toBeVisible();
+  await page.evaluate(() => void (location.hash = '#/semana'));
+  await tap(page.getByRole('button', { name: 'Montar semana' }).first());
+  await expect.poll(async () => (await stored(page)).weeks[0]?.sessions.length).toBe(3);
+  const old = (await stored(page)).weeks[0];
+
+  await at(page, '2026-12-22T08:05:00', 'visible');
+  await page.evaluate(() => void (location.hash = '#/config'));
+  await expect(page.getByRole('main')).toContainText('cada dia fica em uma só semana, a gravada primeiro');
+  await combo(page, 'Semana começa na').selectOption('6');
+  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ weekStartDay: 6 });
+
+  // hoje já está gravado: a semana de hoje é a mesma de antes
+  await page.evaluate(() => void (location.hash = '#/semana'));
+  const range = page.getByRole('heading', { level: 2 }).first();
+  await expect(range).toContainText('21');
+  await tap(page.getByRole('button', { name: 'Próxima semana' }));
+  await expect(range).toContainText('27');
+  await expect(page.getByRole('main')).toContainText('já estão em outra semana gravada');
+  await tap(page.getByRole('button', { name: 'Montar semana' }).first());
+  await expect.poll(async () => (await stored(page)).weeks.length).toBe(2);
+  const weeks = (await stored(page)).weeks as { weekStart: string; sessions: { day: number }[] }[];
+  expect(weeks[0]).toEqual(old);
+  expect(weeks[1]!.weekStart).toBe('2026-12-27');
+  expect(weeks[1]!.sessions.length).toBeGreaterThan(0);
+  expect(weeks[1]!.sessions.filter((s) => s.day === 6)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expectAccessible(page);
+  await page.screenshot({ path: 'test-results/shots/t081-transicao.png', fullPage: true });
+
+  await tap(page.getByRole('button', { name: 'Semana anterior' }));
+  await expect(range).toContainText('21');
 });

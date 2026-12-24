@@ -103,12 +103,16 @@ interface Props {
 }
 
 export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
-  const date = view.days[0]!.date;
+  const date = view.ref;
   const block = mode.kind === 'add' ? null : mode.block;
   const [data, setData] = useState<AdjustData | null>(null);
   const [failed, setFailed] = useState(false);
   const [activityId, setActivityId] = useState<Id | null>(mode.kind === 'add' ? mode.activityId : block!.activityId);
-  const [day, setDay] = useState<DayOfWeek>(view.days[block?.column ?? (mode.kind === 'add' ? mode.column : undefined) ?? Math.max(0, view.days.findIndex((d) => d.today))]!.day);
+  const own = view.days.filter((d) => !d.away);
+  const [day, setDay] = useState<DayOfWeek>(() => {
+    const wanted = view.days[block?.column ?? (mode.kind === 'add' ? mode.column : undefined) ?? Math.max(0, view.days.findIndex((d) => d.today))]!;
+    return (wanted.away ? own[0]! : wanted).day;
+  });
   const [start, setStart] = useState(block?.start ?? view.activeStart);
   const [minutes, setMinutes] = useState(block ? block.end - block.start : 60);
   const [confirm, setConfirm] = useState<readonly PlacementConfirmation[] | null>(null);
@@ -221,7 +225,7 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
           <div class="adjust-field" role="group" aria-labelledby="adjust-day">
             <span id="adjust-day">{t('adjust.day')}</span>
             <div class="day-picker">
-              {view.days.map((d) => (
+              {own.map((d) => (
                 <button key={d.date} type="button" aria-pressed={d.day === day} aria-label={dayText(d)} onClick={() => change(setDay)(d.day)}>
                   <span>{t(`day.short.${d.day}` as MessageKey)}</span>
                   {' '}

@@ -6,6 +6,7 @@ import type { DataError } from '../../domain/model/data-error';
 import type { Week } from '../../domain/model/types';
 import { addDays } from '../../domain/time/calendar';
 import type { DateStr } from '../../domain/time/calendar';
+import { ownerOf } from '../../domain/time/week';
 import { err, ok } from '../../domain/result';
 import type { Result } from '../../domain/result';
 import { runTransaction } from '../db';
@@ -40,16 +41,23 @@ export async function saveWeekIn(tx: Tx, week: Week): Promise<Result<Week, DataE
   return tx.put(STORE.weeks, week);
 }
 
-/** Semana gravada que contém `date`, qualquer que seja o início com que foi gravada (RN-08, D-66); a de início mais recente vence. */
-export async function findWeekIn(tx: Tx, date: DateStr): Promise<Result<Week | null, DataError>> {
-  for (let back = 0; back < 7; back += 1) {
-    const start = addDays(date, -back);
-    if (start === null) break;
+/** Semanas gravadas com início entre `date - back` e `date + ahead`. */
+export async function findWeeksIn(tx: Tx, date: DateStr, back: number, ahead = 0): Promise<Result<readonly Week[], DataError>> {
+  const out: Week[] = [];
+  for (let offset = -back; offset <= ahead; offset += 1) {
+    const start = addDays(date, offset);
+    if (start === null) continue;
     const found = await tx.get(STORE.weeks, start);
     if (!found.ok) return found;
-    if (found.value !== null) return ok(found.value);
+    if (found.value !== null) out.push(found.value);
   }
-  return ok(null);
+  return ok(out);
+}
+
+/** Semana gravada a que `date` pertence, qualquer que seja o início com que foi gravada (RN-08, D-66, D-87). */
+export async function findWeekIn(tx: Tx, date: DateStr): Promise<Result<Week | null, DataError>> {
+  const found = await findWeeksIn(tx, date, 6);
+  return found.ok ? ok(ownerOf(date, found.value)) : found;
 }
 
 export function saveWeek(db: DataDb, week: Week): Promise<Result<Week, DataError>> {

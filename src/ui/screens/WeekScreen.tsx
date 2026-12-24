@@ -170,10 +170,12 @@ function Grid({ view, blocks, range, onOpen }: GridProps) {
       <span />
       {view.days.map((day, column) => (
         <p key={day.date} class="week-free">
-          <span aria-hidden="true">{hoursLabel(view.free[column]!)}</span>
-          <span aria-hidden="true">{t('week.freeWord')}</span>
+          <span aria-hidden="true">{day.away ? '—' : hoursLabel(view.free[column]!)}</span>
+          {!day.away && <span aria-hidden="true">{t('week.freeWord')}</span>}
           <span class="sr-only">
-            {t('week.freeLabel', { day: dayName(day), date: day.dayOfMonth, time: hoursLabel(view.free[column]!) })}
+            {day.away
+              ? t('week.awayLabel', { day: dayName(day), date: day.dayOfMonth })
+              : t('week.freeLabel', { day: dayName(day), date: day.dayOfMonth, time: hoursLabel(view.free[column]!) })}
           </span>
         </p>
       ))}
@@ -235,7 +237,12 @@ export function WeekScreen() {
   const load = useCallback(() => {
     const ticket = ++latest.current;
     // só a leitura mais recente vale (toques rápidos em "próxima")
-    const done = (next: Load) => ticket === latest.current && setLoad(next);
+    const done = (next: Load) => {
+      if (ticket !== latest.current) return;
+      // com a tela em dia, a navegação volta a partir dela (a semana de transição tem menos de 7 dias, D-87)
+      asked.current = null;
+      setLoad(next);
+    };
     loadWeekView(date).then(
       (result) => done(result.ok ? { view: result.value, failed: false } : { view: null, failed: true }),
       () => done({ view: null, failed: true }),
@@ -270,7 +277,7 @@ export function WeekScreen() {
       running.current = false;
       setStatus({ text: `week.build.${result}`, error: result !== 'built' });
     };
-    buildWeek(view.days[0]!.date).then(
+    buildWeek(view.ref).then(
       (result) => {
         done(result);
         load();
@@ -286,7 +293,7 @@ export function WeekScreen() {
     setDone(null);
     setNotice(null);
     setStatus(null);
-    applyAdjust(view.days[0]!.date, change).then(
+    applyAdjust(view.ref, change).then(
       (outcome) => {
         running.current = false;
         if (outcome.status === 'saved') setNotice({ message, undo: outcome.undo });
@@ -325,12 +332,12 @@ export function WeekScreen() {
     if (done && done !== 'items.saved' && done !== 'week.savedToFit') doneLine.current?.focus({ preventScroll: true });
   }, [done]);
   const edit = (_block: WeekBlock, item: ItemRef) => {
-    focusWeek(view!.days[0]!.date);
+    focusWeek(view!.ref);
     setEditTarget({ ...item, from: 'semana' });
     window.location.hash = '#/editar';
   };
   const openList = (_block: WeekBlock, type: Id) => {
-    focusWeek(view!.days[0]!.date);
+    focusWeek(view!.ref);
     setSubroutineTarget(type);
   };
   const readjust = view && !view.frozen ? view.blocks.filter((b) => b.marks.includes('readjust')).length : 0;
@@ -407,6 +414,7 @@ export function WeekScreen() {
                 </a>
               </div>
             )}
+            {view.days.some((d) => d.away) && <p class="hint">{t('week.away')}</p>}
             {view.acceptance && (
               <p class="week-accepted">
                 <Icon icon={faCircleCheck} />
@@ -454,7 +462,7 @@ export function WeekScreen() {
               </ul>
             )}
             {view.notFit > 0 && (
-              <a class="not-fit-badge" href="#/nao-coube" onClick={() => focusWeek(view.days[0]!.date)}>
+              <a class="not-fit-badge" href="#/nao-coube" onClick={() => focusWeek(view.ref)}>
                 <Icon icon={faTriangleExclamation} />
                 <span>
                   <strong>{t(view.notFit === 1 ? 'week.notFitOne' : 'week.notFitMany', { count: view.notFit })}</strong> · {t('week.seeReasons')}
