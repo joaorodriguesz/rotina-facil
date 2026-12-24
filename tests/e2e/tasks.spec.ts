@@ -1,6 +1,7 @@
 // T-046, E-05: tarefas do dia a 360 px, com a rede cortada. Relógio simulado; hoje é terça, 22/12/2026. Dados fictícios.
 import { test, expect, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
+import { markSeen } from './seen';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const main = (page: Page) => page.getByRole('main');
@@ -42,8 +43,8 @@ test.beforeEach(async ({ page }) => {
   requests = [];
   problems = [];
   await page.clock.setFixedTime('2026-12-22T14:20:00');
+  await markSeen(page);
   await page.addInitScript(() => {
-    localStorage.setItem('rf-tutorial-seen', '1');
     document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP ${e.violatedDirective}`));
   });
   page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));

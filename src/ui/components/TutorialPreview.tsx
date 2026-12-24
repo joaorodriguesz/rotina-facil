@@ -107,6 +107,7 @@ const BODY: Record<PreviewName, () => ComponentChildren> = {
       <Fake name="exchange.title" icon={MENU_ICONS.exchange} />
       <Fake name="install.title" icon={MENU_ICONS.install} />
       <Fake name="tutorial.again" icon={MENU_ICONS.tutorial} />
+      <Fake name="about.menu" icon={MENU_ICONS.about} />
     </>
   ),
   subroutine: () => (

@@ -5,11 +5,12 @@ import { expect, type Download, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
 import { addFixed, cached, openControlled, test } from './pwa';
 import type { startServer } from './subpath-server.mjs';
+import { markSeen } from './seen';
 
 type Server = Awaited<ReturnType<typeof startServer>>;
 
 test.use({ serviceWorkers: 'allow' });
-test.beforeEach(({ app }) => app.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1')));
+test.beforeEach(({ app }) => markSeen(app));
 
 const TITLE = 'Não foi possível iniciar o app';
 const BROKEN = 'throw new Error("build quebrado (teste)");';

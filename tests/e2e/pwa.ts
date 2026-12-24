@@ -43,7 +43,7 @@ export const cached = (page: Page) =>
   });
 
 /**
- * Instala o service worker, pula o tutorial, desliga o servidor DE VERDADE e liga o modo sem rede do navegador
+ * Instala o service worker, aceita os termos, pula o tutorial, desliga o servidor DE VERDADE e liga o modo sem rede do navegador
  * (modo avião): daqui em diante tudo sai do aparelho. Relógio fixo, terça 01/12/2026 por padrão.
  * `problems` reúne erros de console, violações de CSP e exceções; `outside`, pedidos a outra origem.
  */
@@ -62,6 +62,7 @@ export async function openOffline(
   app.on('request', (r) => r.url().startsWith(`${server.origin}/`) || r.url().startsWith('blob:') || outside.push(r.url()));
   await openControlled(page, server.app);
   // por teclado em todo o teste: não depende da guarda de toque duplo
+  await page.getByRole('button', { name: 'Aceito os termos' }).press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
   // o diálogo some da tela na hora, mas só sai do DOM no evento `close`, que o Chromium entrega num quadro seguinte
   await expect(page.locator('dialog.tutorial')).toHaveCount(0);

@@ -1,5 +1,5 @@
 // Ícone de cada opção de "Mais" (T-100): a tela e a mini tela do tutorial usam o mesmo mapa.
-import { faArrowDown, faArrowUp, faCircleInfo, faClock, faListCheck, faShapes, faUser } from './fa-solid';
+import { faArrowDown, faArrowUp, faBookOpen, faCircleInfo, faClock, faListCheck, faShapes, faUser } from './fa-solid';
 
 export const MENU_ICONS = {
   tasks: faListCheck,
@@ -9,4 +9,5 @@ export const MENU_ICONS = {
   exchange: faArrowUp,
   install: faArrowDown,
   tutorial: faCircleInfo,
+  about: faBookOpen,
 };
