@@ -68,6 +68,7 @@ test('sem rede: exportar, apagar tudo, reabrir o app vazio e importar de volta',
   await page.getByRole('textbox', { name: 'Para confirmar, digite APAGAR' }).fill('APAGAR');
   await button(page, 'Apagar tudo').press('Enter');
   // o app se recarrega sozinho, sem rede, como na primeira abertura
+  await page.getByRole('button', { name: 'Aceito os termos' }).press('Enter');
   await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
   await expect(page.getByText('Tudo foi apagado deste aparelho.')).toBeVisible();
   await expectSameWorker(page, before);

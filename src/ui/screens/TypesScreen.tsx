@@ -5,10 +5,11 @@ import { loadTypes, takeTypeNotice, TYPES_MAX, type Types } from '../../app/rout
 import { loadProgress, setSubroutineTarget, type Progress } from '../../app/subroutine';
 import type { Id } from '../../domain/model/types';
 import { Icon } from '../components/Icon';
+import { useReminders } from '../components/ReminderBanner';
 import { Screen } from '../components/Screen';
+import { TypeSwatch } from '../components/TypeSwatch';
 import { faArrowLeft, faChevronRight, faCircleCheck, faTriangleExclamation } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
-import { TYPE_ICONS } from './ItemFields';
 import { progressLabel } from './subroutine-summary';
 
 export function TypesScreen() {
@@ -16,6 +17,7 @@ export function TypesScreen() {
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState<ReadonlyMap<Id, Progress> | null>(null);
   const [done] = useState(takeTypeNotice);
+  const reminders = useReminders();
   const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -82,9 +84,7 @@ export function TypesScreen() {
               {list.map((type) => (
                 <li key={type.id}>
                   <a class="row" href="#/subrotina" onClick={() => setSubroutineTarget(type.id)}>
-                    <span class={`swatch c-${type.colorId}`}>
-                      <Icon icon={TYPE_ICONS[type.iconId]} />
-                    </span>
+                    <TypeSwatch colorId={type.colorId} iconId={type.iconId} count={reminders.find((c) => c.typeId === type.id)?.pending.length} />
                     <span class="row-text">
                       <b>{type.name}</b>
                       <span class="hint">

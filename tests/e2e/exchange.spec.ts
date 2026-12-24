@@ -1,6 +1,7 @@
 // T-058 (RF-19, RN-62, RN-70, SEC-34, SEC-35): tela 16, com o download real do pacote (CSP estrita). Dados fictícios.
 import { test, expect, type Page } from '@playwright/test';
 import { expectAccessible } from './axe';
+import { markSeen, SEEN } from './seen';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const item = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
@@ -54,7 +55,7 @@ test('baixar, importar em aparelho vazio e conferir os dados; a outra aba é avi
 
   // aparelho novo (nada gravado), com duas abas
   const other = await browser.newContext({ baseURL: baseURL!, viewport: { width: 320, height: 640 } });
-  await other.addInitScript(() => localStorage.setItem('rf-tutorial-seen', '1'));
+  await markSeen(other);
   const problems: string[] = [];
   const target = await other.newPage();
   target.on('pageerror', (e) => problems.push(e.message));
@@ -155,7 +156,7 @@ test('a tela não age sozinha; aviso à vista antes dos botões; copiar e compar
   await button(page, 'Compartilhar').click();
   await expect(page.getByRole('status')).toContainText('Arquivo compartilhado.');
   expect(await sent()).toEqual(['copy true', expect.stringMatching(/^share rotinafacil-.*\.txt$/)]);
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['rf-tutorial-seen']);
+  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(SEEN.map((mark) => mark.name).sort());
 });
 
 // O foco em "Cancelar" não pode chegar depois da prévia: quem já estivesse em "Substituir tudo" o perderia e o
