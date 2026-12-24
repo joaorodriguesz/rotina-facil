@@ -249,6 +249,8 @@ test('aceitar os termos com a tela rolada abre a tela seguinte no topo', async (
 test('voltar não joga a tela anterior para o topo', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 360 });
   await page.goto('/#/mais');
+  // o app marca a entrada quando passa a ouvir a navegação; antes disso a troca de hash não conta
+  await page.waitForFunction(() => history.state !== null);
   await toEnd(page);
   const before = await scrollY(page);
   expect(before).toBeGreaterThan(0);
