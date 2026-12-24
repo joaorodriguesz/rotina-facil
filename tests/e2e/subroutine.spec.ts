@@ -249,7 +249,11 @@ test('T-103: a alça abre "Subir" e "Descer", o teclado reordena com anúncio, "
   await expect(announced).toHaveText('Item 3: posição 1 de 3.');
   await expect(handle(page, 'Item 3')).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(page.getByRole('status').filter({ hasText: 'já é o primeiro' })).toHaveText('Item 3 já é o primeiro.');
+  const atTop = page.getByRole('status').filter({ hasText: 'já é o primeiro' });
+  await expect(atTop).toHaveText('Item 3 já é o primeiro.');
+  // o mesmo aviso de novo muda o texto da região, para o leitor de tela repetir
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => atTop.textContent()).toBe('Item 3 já é o primeiro.\u00a0');
   await page.keyboard.press('ArrowDown');
   await expect(announced).toHaveText('Item 3: posição 2 de 3.');
   await expect(handle(page, 'Item 3')).toBeFocused();
@@ -257,6 +261,12 @@ test('T-103: a alça abre "Subir" e "Descer", o teclado reordena com anúncio, "
   await expect(button(page, 'Subir Item 3')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(button(page, 'Subir Item 3')).toHaveCount(0);
+  // Esc também com o foco dentro do menu: fecha e volta à alça
+  await page.keyboard.press('Enter');
+  await button(page, 'Subir Item 3').focus();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Subir Item 3')).toHaveCount(0);
+  await expect(handle(page, 'Item 3')).toBeFocused();
 
   await tap(button(page, 'Desfazer'));
   await expect(page.getByRole('listitem').first()).toContainText('Item 3');
@@ -267,6 +277,59 @@ test('T-103: a alça abre "Subir" e "Descer", o teclado reordena com anúncio, "
   await page.waitForLoadState('networkidle');
   requests = [];
   expect(await order(page)).toEqual(['Item 3', 'Item 1', 'Item 2']);
+});
+
+// com o mouse, a partir do meio da alça; `dy` em pixels
+const press = async (page: Page, name: string, dy: number) => {
+  const from = await middle(handle(page, name));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + dy, { steps: 5 });
+};
+
+test('T-103: com o mouse, toque com tremor abre o menu e "Concluir" no meio do arraste desiste', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await sortable(page, 3);
+  await page.waitForTimeout(600);
+
+  await press(page, 'Item 2', 8);
+  await page.mouse.up();
+  await expect(button(page, 'Subir Item 2')).toBeVisible();
+  await tap(handle(page, 'Item 2'));
+  await expect(button(page, 'Subir Item 2')).toHaveCount(0);
+
+  // arraste de verdade que termina no mesmo lugar não abre o menu
+  await page.waitForTimeout(600);
+  await press(page, 'Item 2', 30);
+  await page.mouse.up();
+  await expect(page.locator('.sorting, .dragging')).toHaveCount(0);
+  await expect(button(page, 'Subir Item 2')).toHaveCount(0);
+
+  await press(page, 'Item 3', -300);
+  await expect(page.locator('.dragging')).toHaveCount(1);
+  await button(page, 'Concluir').focus();
+  await page.keyboard.press('Enter');
+  await expect(box(page, 'Item 3')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.sorting, .dragging')).toHaveCount(0);
+  expect(await order(page)).toEqual(['Item 1', 'Item 2', 'Item 3']);
+});
+
+test('T-103: o cartão em "Editar texto" acompanha o arraste dos outros itens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await sortable(page, 3);
+  await tap(button(page, 'Editar Item 2'));
+  await page.getByRole('textbox', { name: 'Texto do item' }).fill('Item 2 alterado');
+  await page.waitForTimeout(600);
+
+  await press(page, 'Item 3', -600);
+  const card = page.locator('li.card.sortable');
+  await expect.poll(() => card.evaluate((el: HTMLElement) => parseFloat(el.style.getPropertyValue('--drag-y')))).toBeGreaterThan(0);
+  await page.mouse.up();
+  await expect(page.getByRole('listitem').first()).toContainText('Item 3');
+  expect(await order(page)).toEqual(['Item 3', 'Item 1', 'Item 2']);
+  // o texto ainda não salvo continua no formulário
+  await expect(page.getByRole('textbox', { name: 'Texto do item' })).toHaveValue('Item 2 alterado');
 });
 
 test.describe('T-103: arraste por toque', () => {

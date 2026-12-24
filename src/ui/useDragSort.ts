@@ -6,6 +6,8 @@ import type { RefObject } from 'preact';
 
 /** Menos que isto ainda é toque, não arraste. */
 const SLOP_PX = 6;
+/** Arraste que não passou disto nem mudou a posição é toque com tremor: o menu abre. */
+const TAP_PX = 16;
 /** Faixa junto às bordas que rola a página. */
 const EDGE_PX = 56;
 const SCROLL_PX = 8;
@@ -32,7 +34,9 @@ export function useDragSort(list: RefObject<HTMLUListElement | null>, onDrop: (f
     const handle = event.currentTarget as HTMLElement;
     const pointer = event.pointerId;
     const startY = event.clientY + window.scrollY;
+    const startClientY = event.clientY;
     let y = event.clientY;
+    let farthest = 0;
     let to = from;
     let frame = 0;
     let rows: HTMLElement[] = [];
@@ -59,7 +63,8 @@ export function useDragSort(list: RefObject<HTMLUListElement | null>, onDrop: (f
     const scroll = () => {
       // a barra de baixo cobre o fim da tela
       const bottom = document.querySelector('.nav')?.getBoundingClientRect().top ?? window.innerHeight;
-      const step = y < EDGE_PX ? -SCROLL_PX : y > bottom - EDGE_PX ? SCROLL_PX : 0;
+      // só na direção do gesto: começar o arraste junto de uma borda não rola contra o dedo
+      const step = y < EDGE_PX && y < startClientY ? -SCROLL_PX : y > bottom - EDGE_PX && y > startClientY ? SCROLL_PX : 0;
       if (step !== 0) {
         window.scrollBy(0, step);
         update();
@@ -70,6 +75,7 @@ export function useDragSort(list: RefObject<HTMLUListElement | null>, onDrop: (f
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointer) return;
       y = e.clientY;
+      farthest = Math.max(farthest, Math.abs(y + window.scrollY - startY));
       if (!moved.current) {
         if (Math.abs(y + window.scrollY - startY) < SLOP_PX || !list.current) return;
         moved.current = true;
@@ -95,7 +101,10 @@ export function useDragSort(list: RefObject<HTMLUListElement | null>, onDrop: (f
       stop.current = null;
       // ao gravar, as linhas ficam onde estão até a lista nova chegar (quem chama usa `reset`)
       if (commit && moved.current && to !== from) drop.current(from, to);
-      else reset();
+      else {
+        if (commit && farthest < TAP_PX) moved.current = false;
+        reset();
+      }
     };
     const up = (e: PointerEvent) => e.pointerId === pointer && end(true);
     const abort = (e: PointerEvent) => e.pointerId === pointer && end(false);

@@ -154,6 +154,8 @@ function List({ typeId }: { typeId: Id }) {
   const sortable = useRef<HTMLUListElement>(null);
   const refocus = useRef<Id | null>(null);
   const drag = useDragSort(sortable, (from, to) => void move(from, to));
+  // texto igual ao anterior não é lido de novo: o espaço no fim muda a região
+  const announce = (message: string) => setAnnouncement((previous) => (previous === message ? `${message}\u00a0` : message));
 
   const load = useCallback(async () => {
     const [types, list] = [await loadTypes(), await loadTypeItems(typeId)];
@@ -202,11 +204,11 @@ function List({ typeId }: { typeId: Id }) {
     if (!item || busy.current) return drag.reset();
     const name = item.text;
     const total = items.length;
-    if (to < 0 || to >= total) return setAnnouncement(t(to < 0 ? 'subroutine.first' : 'subroutine.last', { name }));
+    if (to < 0 || to >= total) return announce(t(to < 0 ? 'subroutine.first' : 'subroutine.last', { name }));
     refocus.current = item.id;
     setMenu(null);
     if (await act(() => moveItem(item.id, to), 'subroutine.moved', true)) {
-      setAnnouncement(t('subroutine.position', { name, position: to + 1, total }));
+      announce(t('subroutine.position', { name, position: to + 1, total }));
     } else drag.reset();
   };
 
@@ -217,6 +219,7 @@ function List({ typeId }: { typeId: Id }) {
   };
 
   const toggleMode = () => {
+    drag.cancel();
     setEditing(!editing);
     setRenaming(null);
     setMenu(null);
@@ -254,7 +257,7 @@ function List({ typeId }: { typeId: Id }) {
     }
     if (renaming === item.id) {
       return (
-        <li key={item.id} class="card">
+        <li key={item.id} class="card sortable">
           <TextForm
             item={item}
             onCancel={() => setRenaming(null)}
@@ -295,7 +298,14 @@ function List({ typeId }: { typeId: Id }) {
           <p class="task-name">{name}</p>
         </div>
         {menu === item.id && (
-          <div class="actions sort-menu">
+          <div
+            class="actions sort-menu"
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              setMenu(null);
+              sortable.current?.querySelector<HTMLElement>(`[data-handle="${item.id}"]`)?.focus();
+            }}
+          >
             <button type="button" class="btn" disabled={index === 0} aria-label={t('tasks.up', { name })} onClick={() => void move(index, index - 1)}>
               <Icon icon={faArrowUp} />
               {t('subroutine.up')}
