@@ -223,6 +223,7 @@ textarea.text-input {
 
 .success {
   color: var(--brand);
+  overflow-wrap: anywhere;
 }
 
 .btn {

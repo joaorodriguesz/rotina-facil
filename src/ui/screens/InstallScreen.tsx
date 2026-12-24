@@ -45,9 +45,11 @@ function Android({ canPrompt }: { canPrompt: boolean }) {
     <>
       <h2>{t('install.android.title')}</h2>
       <p id="install-help">{t(canPrompt ? 'install.android.tap' : 'install.android.menu')}</p>
-      <button type="button" class="btn primary" aria-describedby="install-help" disabled={!canPrompt} onClick={() => void install.prompt()}>
-        {t('install.android.button')}
-      </button>
+      {canPrompt && (
+        <button type="button" class="btn primary" aria-describedby="install-help" onClick={() => void install.prompt()}>
+          {t('install.android.button')}
+        </button>
+      )}
     </>
   );
 }

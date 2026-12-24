@@ -141,34 +141,34 @@ function Tasks({ tasks }: { tasks: HomeTasks }) {
 }
 
 /** Só sem nada cadastrado (T-068): onde os dados ficam e o convite para instalar, se ainda não instalado. */
-function FirstUse() {
-  const { installed } = useInstall();
+function FirstUse({ installed }: { installed: boolean }) {
   return (
     <>
       <p class="hint">{t('install.deviceOnly')}</p>
       {!installed && (
-        <>
-          {isIos() && <p class="warn">{t('install.invite.ios')}</p>}
-          <a class="btn" href="#/instalar">
-            {t('install.title')}
-          </a>
-        </>
+        <a class="btn" href="#/instalar">
+          {t('install.title')}
+        </a>
       )}
     </>
   );
 }
 
 function Today({ view, day, minute, hasTasks, empty }: { view: WeekView; day: HomeDay; minute: number; hasTasks: boolean; empty: boolean }) {
+  const { installed } = useInstall();
   if (day.items.length === 0) {
+    const firstUse = empty && !hasTasks;
     return (
       <div class="home-empty">
         <p class="empty-message">{t(hasTasks ? 'home.emptyFixed' : 'home.empty')}</p>
         {!hasTasks && <p class="hint">{t('home.emptyHint')}</p>}
+        {/* antes de "Adicionar": no iPhone, instalar vem antes de cadastrar (RN-76) */}
+        {firstUse && !installed && isIos() && <p class="warn">{t('install.invite.ios')}</p>}
         <a class="btn primary" href="#/adicionar">
           <Icon icon={faPlus} />
           <span>{t('nav.add')}</span>
         </a>
-        {empty && !hasTasks && <FirstUse />}
+        {firstUse && <FirstUse installed={installed} />}
       </div>
     );
   }

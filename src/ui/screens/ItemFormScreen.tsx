@@ -166,6 +166,7 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
         // primeiro cadastro (E-01): vai para a semana, onde o que foi salvo aparece
         if (fromAdd && items.fixed.length === 0 && items.activities.length === 0) {
           focusWeek(null);
+          setSavedNotice(draft.kind === 'activity' ? draft.title.trim() : null);
           window.location.hash = '#/semana';
           return;
         }

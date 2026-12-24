@@ -208,7 +208,17 @@ export const takeNewPrefill = (): Prefill | null => {
 
 export const setEditTarget = (item: EditTarget): void => void (editTarget = item);
 export const getEditTarget = (): EditTarget | null => editTarget;
-export const setSavedNotice = (): void => void (notice = 'saved');
+/** `toFit`: nome da atividade que ainda falta encaixar; só a Semana o lê, para dizer o próximo passo (T-068, G1). */
+let savedToFit: string | null = null;
+export const setSavedNotice = (toFit: string | null = null): void => {
+  notice = 'saved';
+  savedToFit = toFit;
+};
+export function takeSavedToFit(): string | null {
+  const current = savedToFit;
+  savedToFit = null;
+  return current;
+}
 export function takeNotice(): 'saved' | null {
   const current = notice;
   notice = null;

@@ -48,6 +48,7 @@ export const ptBR = {
   'week.emptyNotFitHint': 'Nada foi colocado nesta semana. Veja os motivos abaixo.',
   'week.pending': 'Há atividades sem horário que já cabem: toque em Montar semana.',
   'week.build': 'Montar semana',
+  'week.savedToFit': 'Salvo. Toque em Montar semana para encaixar {title}.',
   'week.buildHint': 'Encaixa o que falta e recalcula os horários não travados.',
   'week.accept': 'Aceitar semana',
   'week.acceptHint': 'Marca a semana como planejada e guarda o número de ajustes. Você ainda pode mudar a semana.',

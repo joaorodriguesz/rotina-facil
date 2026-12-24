@@ -59,17 +59,54 @@ test('sem dados: atalho para o formulário e "só neste aparelho"; o primeiro ca
   await page.getByLabel('Fim').fill('20:00');
   await page.getByRole('button', { name: 'Salvar', exact: true }).press('Enter');
   await expect(title(page)).toHaveText('Semana');
+  await expect(main(page).getByRole('status').filter({ hasText: 'Salvo.' })).toHaveText('Salvo.');
 
   await page.getByRole('navigation').getByRole('link', { name: 'Início', exact: true }).press('Enter');
   await expect(main(page).locator('.day-card')).toContainText('Curso');
   await expect(invite(page)).toHaveCount(0);
 });
 
-test('Android: botão desligado sem a oferta; com ela, só pede ao toque', async ({ page }) => {
+test('primeira atividade a encaixar: a Semana confirma que salvou e diz o próximo passo', async ({ page }) => {
+  await main(page).getByRole('link', { name: 'Adicionar' }).press('Enter');
+  await page.getByText('Atividade a encaixar', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Nome' }).fill('Academia');
+  await page.getByLabel('Duração de cada vez').selectOption('60');
+  await page.getByLabel('Vezes por semana').selectOption('2');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).press('Enter');
+  await expect(title(page)).toHaveText('Semana');
+  const saved = main(page).getByText('Salvo. Toque em Montar semana para encaixar Academia.');
+  await expect(saved).toBeVisible();
+  await check(page, 't068-semana-salvo');
+
+  await page.getByRole('button', { name: 'Montar semana' }).press('Enter');
+  await expect(page.locator('.blk.session')).toHaveCount(2);
+  await expect(saved).toHaveCount(0);
+});
+
+test('com item cadastrado e nada hoje, o convite não aparece', async ({ page }) => {
+  await main(page).getByRole('link', { name: 'Adicionar' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Nome' }).fill('Curso');
+  await page.getByRole('group', { name: 'Dias' }).getByRole('checkbox', { name: 'Qua' }).press('Space');
+  await page.getByLabel('Início').fill('19:00');
+  await page.getByLabel('Fim').fill('20:00');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).press('Enter');
+  await expect(title(page)).toHaveText('Semana');
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Início', exact: true }).press('Enter');
+  await expect(main(page)).toContainText('Nada marcado para hoje');
+  // "Mais" e volta: dá tempo de a leitura dos itens terminar antes de afirmar a ausência
+  await page.getByRole('navigation').getByRole('link', { name: 'Mais', exact: true }).press('Enter');
+  await page.getByRole('navigation').getByRole('link', { name: 'Início', exact: true }).press('Enter');
+  await expect(main(page)).toContainText('Nada marcado para hoje');
+  await expect(invite(page)).toHaveCount(0);
+  await expect(main(page)).not.toContainText('só neste aparelho');
+});
+
+test('Android: sem a oferta só a instrução; com ela, o botão só pede ao toque', async ({ page }) => {
   await invite(page).press('Enter');
   await expect(title(page)).toHaveText('Instalar no celular');
-  await expect(installButton(page)).toBeDisabled();
   await expect(main(page)).toContainText('menu do navegador');
+  await expect(installButton(page)).toHaveCount(0);
   await expect(main(page)).not.toContainText('Safari');
   await check(page, 't068-android-menu');
 
@@ -88,7 +125,7 @@ test('Android: botão desligado sem a oferta; com ela, só pede ao toque', async
   expect(await calls()).toBe(0);
   await check(page, 't068-android-botao');
   await installButton(page).press('Enter');
-  await expect(installButton(page)).toBeDisabled();
+  await expect(installButton(page)).toHaveCount(0);
   expect(await calls()).toBe(1);
 
   await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
@@ -111,6 +148,9 @@ test.describe('iPhone (simulado pelo user agent)', () => {
   test('convite e instruções: instalar antes de cadastrar, exportar antes de instalar', async ({ page }) => {
     await expect(main(page)).toContainText('instale antes de cadastrar a rotina');
     await expect(main(page)).toContainText('exporte antes de instalar');
+    const warning = (await main(page).locator('.warn').boundingBox())!;
+    const add = (await main(page).getByRole('link', { name: 'Adicionar' }).boundingBox())!;
+    expect(warning.y + warning.height).toBeLessThanOrEqual(add.y);
     await check(page, 't068-iphone-inicio');
     await invite(page).press('Enter');
     await expect(main(page)).toContainText('Instale antes de cadastrar a rotina.');
