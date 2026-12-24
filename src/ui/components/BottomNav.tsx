@@ -21,6 +21,7 @@ export function BottomNav({ route }: { route: Route }) {
     exportar: 'mais',
     apagar: 'mais',
     instalar: 'mais',
+    convidar: 'mais',
     sobre: 'mais',
     termos: 'mais',
   };

@@ -18,6 +18,9 @@ test('sem aceitar não há app, em nenhuma rota; aceitar leva ao tutorial e não
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.evaluate(() => void (location.hash = '#/apagar'));
   await expect(heading(page)).toHaveText(TITLE);
+  await page.evaluate(() => void (location.hash = '#/convidar'));
+  await expect(heading(page)).toHaveText(TITLE);
+  await expect(button(page, 'Enviar convite')).toHaveCount(0);
   await page.reload();
   await expect(heading(page)).toHaveText(TITLE);
   expect(await mark(page)).toBeNull();
