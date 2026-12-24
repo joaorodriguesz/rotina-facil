@@ -94,7 +94,7 @@ describe('fechamento da rastreabilidade: fixos, sessões e intervalo', () => {
     expect((await sessionsBlocks()).map((b) => b.marks.includes('conflict'))).toEqual([false, false]);
   });
 
-  it('RN-07: intervalo de 0, 15 ou 30 min vale para a proposta, no ajuste à mão só avisa e não se aplica às tarefas do dia', async () => {
+  it('RN-07: intervalo de 0, 15 ou 30 min vale para a proposta, no ajuste à mão não impede e não se aplica às tarefas do dia', async () => {
     expect((await updateSettings(db, { minGap: 20 as never })).ok).toBe(false);
     await must(updateSettings(db, { minGap: 30 }));
     await fixed('Trabalho', h(6), h(18), [0, 1, 2, 3, 4, 5, 6]);
@@ -117,7 +117,7 @@ describe('fechamento da rastreabilidade: atividades e proposta', () => {
     return r.value;
   };
 
-  it('RN-10: sessão de 15 min a 8 h em múltiplos de 15; abaixo sobe com aviso, acima pergunta; a declarada não sofre o teto de 90 min', async () => {
+  it('RN-10: sessão de 15 min a 8 h em múltiplos de 15; abaixo sobe para 15, acima pergunta; a declarada não sofre o teto de 90 min', async () => {
     const [short, long, over] = [await interpret('ler 5 minutos, 2 vezes por semana'), await interpret('estudar 2h, 1 vez por semana'), await interpret('estudar 9h, 1 vez por semana')];
     expect(short.items[0]).toMatchObject({ fields: { minutes: { value: 15 } } });
     expect(long.items[0]).toMatchObject({ fields: { minutes: { value: 120 }, sessions: { value: 1 } } });
@@ -193,7 +193,7 @@ describe('fechamento da rastreabilidade: atividades e proposta', () => {
     expect((await sessionsBlocks()).some((b) => b.reason!.manual)).toBe(true);
   });
 
-  it('RN-25: ajuste à mão trava a sessão, "Montar semana" e "Propor de novo" só mexem nas outras e nada é recalculado sozinho', async () => {
+  it('RN-25: ajuste à mão trava a sessão, "Montar semana" e "Propor de novo" só mexem nas outras', async () => {
     await activity('Ler');
     await activity('Correr');
     await buildWeek(MONDAY, clock, open);
@@ -273,7 +273,7 @@ describe('fechamento da rastreabilidade: dados, atualização e subrotina', () =
     expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
   });
 
-  it('RN-77: todo tipo, inclusive um criado, tem lista de 1 a 80 caracteres por item e 30 itens; remover abre espaço', async () => {
+  it('RN-77: todo tipo, inclusive um criado, tem lista de itens de até 80 caracteres, no máximo 30; remover abre espaço', async () => {
     const created = await must(createType(db, { name: 'Idiomas', colorId: 'slate', iconId: 'shapes' }, clock.nowSeconds()));
     const typeId = created.types.at(-1)!.id;
     const options = { clock, open };

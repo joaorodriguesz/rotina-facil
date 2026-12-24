@@ -37,6 +37,8 @@ O portão confere que o ID aparece no título de um teste, não que cada cláusu
 **Adiado por D-81** (entrada por texto e voz fora da interface; o código do interpretador segue no repositório, alcançável só pela rota não anunciada `#/texto`):
 - RN-14, RN-30, RN-31 e RN-32: testadas no código, sem uso pela interface entregue.
 - RN-12: a janela "depois do trabalho" **não está implementada** (o interpretador responde "Não entendi"). O restante da regra é testado.
+- RN-40: o tipo por palavra-chave ou "Outros" só é atribuído pelo interpretador e pela revisão, fora da interface.
+- Cláusulas de interpretador de RN-02 (arredondamento com aviso), RN-10 (abaixo de 15 min sobe com aviso) e RN-11 (total semanal): sem uso pela interface entregue.
 - RN-30 (texto vindo de voz) e a exceção de voz da RN-70: **não implementadas**, porque não há voz.
 
 **Outras diferenças em relação ao texto da regra** (para `business-product` decidir; nada foi alterado):
@@ -44,7 +46,7 @@ O portão confere que o ID aparece no título de um teste, não que cada cláusu
 - RN-77: no limite de 30 itens o app oferece apagar, sem mencionar exportar.
 
 ## RF Must e tarefas
-Sem tarefa concluída apenas RF-01 e RF-03 a RF-05, adiados por D-81. Os demais RF Must (06 a 10, 12 a 16, 18 a 20, 24, 25, 27 e 29) têm tarefa concluída no `TASK_BACKLOG.md`. Dos Should, RF-02 e RF-26 saíram por D-81.
+RF-01 e RF-03 a RF-05 foram implementados no código e adiados na interface por D-81. Os demais RF Must (06 a 10, 12 a 16, 18 a 20, 24, 25, 27 e 29) têm tarefa concluída no `TASK_BACKLOG.md`. Dos Should, RF-02 e RF-26 saíram por D-81.
 
 ## Defeito encontrado e corrigido nesta tarefa
 `pwa-flows.spec.ts` falhava de forma intermitente ao remover um fixo. A pergunta "Remover" punha o foco em "Cancelar" um quadro depois de aparecer (`useEffect`) e podia tirar o foco de "Remover": o Enter cancelava. Era do app. O foco passou a ser posto no mesmo quadro (`useLayoutEffect`) nas confirmações de remover e apagar. Teste de regressão em `edit-remove.spec.ts` (falhava antes da correção); o fluxo passou 48 de 48 repetições depois dela.
