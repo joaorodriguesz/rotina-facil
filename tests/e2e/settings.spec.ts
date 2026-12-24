@@ -242,7 +242,7 @@ test('D-87: trocar o início da semana não esconde o plano gravado nem duplica 
 
   await at(page, '2026-12-22T08:05:00', 'visible');
   await page.evaluate(() => void (location.hash = '#/config'));
-  await expect(page.getByRole('main')).toContainText('cada dia fica em uma só semana, a gravada primeiro');
+  await expect(page.getByRole('main')).toContainText('cada dia fica em uma só semana, a salva primeiro');
   await combo(page, 'Semana começa na').selectOption('6');
   await expect.poll(async () => (await stored(page)).settings).toMatchObject({ weekStartDay: 6 });
 
@@ -252,7 +252,7 @@ test('D-87: trocar o início da semana não esconde o plano gravado nem duplica 
   await expect(range).toContainText('21');
   await tap(page.getByRole('button', { name: 'Próxima semana' }));
   await expect(range).toContainText('27');
-  await expect(page.getByRole('main')).toContainText('já estão em outra semana gravada');
+  await expect(page.getByRole('main')).toContainText('já estão em outra semana salva');
   await tap(page.getByRole('button', { name: 'Montar semana' }).first());
   await expect.poll(async () => (await stored(page)).weeks.length).toBe(2);
   const weeks = (await stored(page)).weeks as { weekStart: string; sessions: { day: number }[] }[];

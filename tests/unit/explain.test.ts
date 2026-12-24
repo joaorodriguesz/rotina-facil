@@ -112,9 +112,9 @@ describe('RN-22a, RN-13 e RN-23: "Não coube" com motivo por tabela', () => {
     expect(out.notFit[0]!.reason).toBe(reason);
   });
   it('RN-22a: textos fixos de cada motivo', () => {
-    expect(describeNotFitReason('no_gap')).toBe('Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.');
+    expect(describeNotFitReason('no_gap')).toBe('Os dias disponíveis não têm um horário livre do tamanho da sessão.');
     expect(describeNotFitReason('no_day')).toBe('Há mais sessões do que dias disponíveis (no máximo 1 sessão por dia).');
-    expect(describeNotFitReason('strict_window')).toBe('Há lacuna, mas nenhuma dentro da janela escolhida.');
+    expect(describeNotFitReason('strict_window')).toBe('Há horário livre, mas não no período escolhido.');
     expect(describeNotFitReason('limit')).toBe('Passa de um limite do app: até 8 h por sessão, 7 sessões por atividade e 100 sessões na semana.');
   });
   it('RN-13: "Treino só à noite" sem vaga vai a "Não coube", e "de manhã" sem vaga fica como sessão fora da preferência', () => {

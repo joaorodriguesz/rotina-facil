@@ -137,7 +137,7 @@ test('E-11: remover e editar, desfazer pelo aviso e pelo histórico; o ajuste é
   await page.clock.fastForward(11_000);
   await expect(undo).toHaveCount(0);
   await goTo(page, 'mais');
-  await expect(page.getByText(/passos para desfazer\. Último: Item retirado\./)).toBeVisible();
+  await expect(page.getByText(/passos para desfazer\. Último: Remoção do item salva\./)).toBeVisible();
   await check(page, 't082-mais');
   await button(page, 'Desfazer a última ação').click();
   await expect(page.getByText('Desfeito.')).toBeVisible();
@@ -153,7 +153,7 @@ test('E-11: remover e editar, desfazer pelo aviso e pelo histórico; o ajuste é
   expect((await stored(page)).weeks.find((w) => w.weekStart === '2026-12-14')).toEqual(past);
 });
 
-test('tipos: desfazer atualiza a lista na hora e tira o "Tipo gravado"', async ({ page }) => {
+test('tipos: desfazer atualiza a lista na hora e tira o "Tipo salvo"',async ({ page }) => {
   await goTo(page, 'tipos');
   await page.waitForTimeout(600);
   await link(page, 'Novo tipo').click();
@@ -165,7 +165,7 @@ test('tipos: desfazer atualiza a lista na hora e tira o "Tipo gravado"', async (
   await button(page, 'Desfazer').click();
   await expect(page.getByText('Desfeito.')).toBeVisible();
   await expect(row).toHaveCount(0);
-  await expect(page.getByText('Tipo gravado')).toHaveCount(0);
+  await expect(page.getByText('Tipo salvo.')).toHaveCount(0);
 });
 
 test('Início: desfazer a tarefa concluída em Tarefas atualiza a tela', async ({ page }) => {

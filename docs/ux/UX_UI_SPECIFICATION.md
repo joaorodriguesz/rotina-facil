@@ -90,7 +90,7 @@ Verificação dos textos obrigatórios (telas 02, 04, 15, 16, 18, 24): `docs/ux/
 Tocar num bloco na Semana ou no Dia abre a folha "Detalhes": informações e ações do item e, abaixo, **Subrotina de {tipo}**, com o aviso de que a lista é do tipo e vale para todos os itens dele. Blocos agrupados mostram uma lista por tipo, sem repetir.
 
 - **Com passos:** contagem de pendentes, "Editar a lista" (abre a tela 21 e "Voltar" retorna à mesma semana ou dia) e caixas de 44 px. Marcar é sempre um toque da pessoa; há "Desfazer" no rodapé, com o lugar reservado para nada mudar sob o dedo, e o foco fica na caixa (e volta a ela depois do "Desfazer"). O rodapé tem borda e sombra para mostrar que a lista continua por baixo.
-- **Sem passos:** "Ainda não há passos." e "Criar a lista"; na aba só de leitura, sem o atalho e com o aviso.
+- **Sem passos:** "Ainda não há itens." e "Criar a lista"; na aba só de leitura, sem o atalho e com o aviso.
 - **Semana passada e aba só de leitura:** caixas desabilitadas, com o motivo em texto. Na semana passada, as marcas mostradas são as atuais da lista (o app não guarda histórico delas).
 - **Lista longa:** rola dentro da folha (`overscroll-behavior: contain`), com "Desfazer" e "Fechar" fixos no rodapé; a folha abre no topo.
 
