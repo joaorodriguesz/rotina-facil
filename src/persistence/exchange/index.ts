@@ -91,10 +91,10 @@ async function writeState(tx: Tx, state: AppState, backupId: string | null, impo
 
   // RN-53: o aviso de limpeza fala das tarefas antigas; mantido, apagaria as importadas sem avisar.
   const device = await tx.device();
-  // D-45: importar conta como exportação recente. `reminderState`, quando existir, também tem de sair aqui.
+  // D-45: importar conta como exportação recente. `reminderState` sai: as marcas falam do conjunto antigo (T-078).
   // Registro do aparelho ilegível fica como está: não impede a importação.
-  if (device.ok && (device.value.cleanup !== undefined || importedAt !== undefined)) {
-    const { cleanup: _old, ...rest } = device.value;
+  if (device.ok && (device.value.cleanup !== undefined || device.value.reminderState !== undefined || importedAt !== undefined)) {
+    const { cleanup: _old, reminderState: _marks, ...rest } = device.value;
     const kept = await tx.putDevice(importedAt === undefined ? rest : { ...rest, lastExportAt: importedAt });
     if (!kept.ok) return kept;
   }
@@ -118,7 +118,7 @@ async function writeState(tx: Tx, state: AppState, backupId: string | null, impo
 
 /**
  * Substitui o estado inteiro, tudo ou nada: qualquer falha aborta a transação e o banco fica como estava.
- * `kv/device` é preservado (só o aviso de limpeza de concluídas sai; `importedAt` grava `lastExportAt` junto, D-45). Referências entre registros são do validador (T-055).
+ * `kv/device` é preservado (só saem o aviso de limpeza de concluídas e as marcas de lembrete; `importedAt` grava `lastExportAt` junto, D-45). Referências entre registros são do validador (T-055).
  * `backupId` é o `id` de `createBackup`: se o app for encerrado antes de `discardBackup`, a abertura seguinte apaga
  * essa cópia. `null` = sem cópia a consumir.
  */

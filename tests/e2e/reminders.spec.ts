@@ -1,0 +1,119 @@
+// T-078 (parte de E-09): faixa dos lembretes da subrotina (tela 23) a 320 px, com a rede cortada. Relógio simulado; hoje é
+// terça, 22/12/2026. Dados fictícios. RF-27, RN-80, NFR-19, D-83.
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { expectAccessible } from './axe';
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name, exact: true });
+const banner = (page: Page) => page.getByRole('region', { name: 'Lembrete da subrotina' });
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
+// o toque anterior pode ter sido no mesmo ponto de outra tela: espera a guarda de toque duplo (500 ms), como uma pessoa
+const tap = async (target: Locator) => {
+  await target.page().waitForTimeout(600);
+  await target.click();
+};
+
+async function at(page: Page, time: string) {
+  await page.clock.setFixedTime(time);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+test.use({ viewport: { width: 320, height: 640 } });
+
+let problems: string[];
+
+test.beforeEach(async ({ page, context }) => {
+  problems = [];
+  await page.clock.setFixedTime('2026-12-22T08:00:00');
+  page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && problems.push(m.text()));
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto('/#/texto');
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('trabalho de segunda a sexta, 9h às 18h');
+  await tap(button(page, 'Entender'));
+  await tap(button(page, 'Confirmar 1 item'));
+  await expect(page.getByRole('status').filter({ hasText: /salvo/ })).toBeVisible();
+  await page.evaluate(() => void (location.hash = '#/tipos'));
+  await tap(page.getByRole('link').filter({ has: page.getByText('Trabalho', { exact: true }) }));
+  for (const text of ['Falar com fulano', 'Enviar o relatório']) {
+    const field = page.getByRole('textbox', { name: 'Novo item' });
+    await field.fill(text);
+    await field.press('Enter');
+    await expect(page.getByRole('checkbox', { name: text })).toBeVisible();
+  }
+});
+
+test.afterEach(() => expect(problems).toEqual([]));
+
+test('E-09: avisa na entrada do bloco e a cada 30 min, fecha, aparece no Início e para ao marcar tudo', async ({ page }) => {
+  await tap(nav(page, 'Início'));
+  await expect(heading(page)).toHaveText('Início');
+  await expect(banner(page)).toHaveCount(0);
+
+  await at(page, '2026-12-22T09:00:00');
+  await expect(banner(page)).toContainText('Trabalho: 2 itens por fazer');
+  await expect(banner(page)).toContainText('Falar com fulano');
+  await expect(page.getByRole('main').getByRole('link', { name: /Trabalho: 2 itens por fazer/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  for (const target of await banner(page).locator('a, button').all()) {
+    expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectAccessible(page);
+  await page.screenshot({ path: 'test-results/shots/t078-faixa.png', fullPage: true });
+
+  await tap(banner(page).getByRole('button', { name: 'Fechar' }));
+  await expect(banner(page)).toHaveCount(0);
+  // fechada a faixa, o lembrete continua no Início
+  await expect(page.getByRole('main').getByRole('link', { name: /Trabalho: 2 itens por fazer/ })).toBeVisible();
+  // recarregar no mesmo intervalo não traz a faixa de volta
+  await at(page, '2026-12-22T09:29:00');
+  await page.context().setOffline(false);
+  await page.reload();
+  await expect(page.getByRole('main').getByRole('link', { name: /Trabalho: 2 itens por fazer/ })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+
+  for (const time of ['09:30', '10:00']) {
+    await at(page, `2026-12-22T${time}:00`);
+    await expect(banner(page)).toBeVisible();
+    await tap(banner(page).getByRole('button', { name: 'Fechar' }));
+    await expect(banner(page)).toHaveCount(0);
+  }
+
+  await at(page, '2026-12-22T10:30:00');
+  await tap(banner(page).getByRole('link', { name: 'Abrir lista de Trabalho' }));
+  await expect(heading(page)).toHaveText('Trabalho');
+  await expect(banner(page)).toHaveCount(0);
+  await tap(page.getByRole('checkbox', { name: 'Falar com fulano' }));
+  await expect(page.getByRole('checkbox', { name: 'Falar com fulano' })).toBeChecked();
+  await tap(nav(page, 'Dia'));
+  await expect(banner(page)).toContainText('Trabalho: 1 item por fazer');
+  await page.evaluate(() => void (location.hash = '#/tipos'));
+  await tap(page.getByRole('link').filter({ has: page.getByText('Trabalho', { exact: true }) }));
+  await tap(page.getByRole('checkbox', { name: 'Enviar o relatório' }));
+  await expect(page.getByRole('checkbox', { name: 'Enviar o relatório' })).toBeChecked();
+  await tap(nav(page, 'Início'));
+  await expect(page.getByRole('main')).toContainText('Terça, 22 dezembro');
+  await expect(banner(page)).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('link', { name: /por fazer/ })).toHaveCount(0);
+});
+
+test('NFR-19: com formulário em edição a faixa não aparece; aparece quando a edição acaba', async ({ page }) => {
+  await tap(nav(page, 'Mais'));
+  await tap(page.getByRole('link', { name: 'Tarefas', exact: true }));
+  await expect(heading(page)).toHaveText('Tarefas');
+  const field = page.getByRole('textbox').first();
+  await field.fill('Comprar pão');
+
+  await at(page, '2026-12-22T09:00:00');
+  await page.waitForTimeout(600);
+  await expect(banner(page)).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // o formulário de tarefa nova fica sempre na tela: a edição acaba ao apagar o texto e sair do campo
+  await field.fill('');
+  await field.blur();
+  await at(page, '2026-12-22T09:01:00');
+  await expect(banner(page)).toBeVisible();
+});

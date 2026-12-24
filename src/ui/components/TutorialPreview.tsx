@@ -1,7 +1,7 @@
 // Mini telas do tutorial (T-097): desenho em HTML e CSS, com dados de exemplo. Só enfeite (`aria-hidden`): o texto do
 // passo diz o mesmo. Os nomes vêm das mesmas chaves das telas reais, para não divergirem.
 import type { ComponentChildren } from 'preact';
-import { faBars, faCalendarDay, faCalendarWeek, faCheck, faHouse, faPlus, faTriangleExclamation } from '../icons/fa-solid';
+import { faBars, faCalendarDay, faCalendarWeek, faCheck, faHouse, faListCheck, faPlus, faTriangleExclamation } from '../icons/fa-solid';
 import { MENU_ICONS } from '../icons/menu';
 import type { IconDef } from '../icons/types';
 import { t, type MessageKey } from '../i18n/pt-BR';
@@ -149,6 +149,11 @@ const BODY: Record<PreviewName, () => ComponentChildren> = {
         <Fake name="reminder.later" />
       </span>
       <b>{t('home.reminders')}</b>
+      <span class="pv-card">
+        <span>
+          <Icon icon={faListCheck} /> {t('subReminder.many', { type: work(), count: 2 })}
+        </span>
+      </span>
       <span class="pv-card">
         <span>
           <Icon icon={faTriangleExclamation} /> {t('home.notBuilt')}

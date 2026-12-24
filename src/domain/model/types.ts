@@ -1,6 +1,7 @@
 // Tipos do domínio puro (T-014; DATA_MODEL "Entidades" e "Domínio dos campos"). Só formas: validação e regras vêm em tarefas próprias.
 // IDs são inteiros crescentes controlados pelo app; horários são minutos do dia na grade de 15; datas são `AAAA-MM-DD`;
 // carimbos são segundos desde 1970 UTC dados pelo relógio injetado (o domínio não lê relógio).
+import type { ReminderMark } from '../reminders/due-reminders';
 import type { ColorId, IconId } from './type-catalog';
 import type { DateStr, DayOfWeek } from '../time/calendar';
 
@@ -191,4 +192,6 @@ export interface DeviceState {
   /** "Depois" no lembrete de exportar (T-062): quando a pessoa adiou. */
   readonly exportSnoozedAt?: Timestamp;
   readonly cleanup?: TaskCleanupNotice;
+  /** Último aviso de subrotina por tipo (T-078, RN-80); zerado ao importar. */
+  readonly reminderState?: readonly ReminderMark[];
 }
