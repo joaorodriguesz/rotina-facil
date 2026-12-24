@@ -21,7 +21,7 @@ export const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) 
 export const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
 export const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
 
-export const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock } as const;
+export const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock, offday: faClock } as const;
 
 /** Um ícone por símbolo: conflito e reajuste usam o mesmo triângulo. */
 export const markIcons = (marks: readonly BlockMark[]) => [...new Set(marks.map((m) => MARK_ICONS[m]))];
@@ -118,7 +118,7 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
     );
   // a sessão é o único caso com "Desfazer" (o dos demais é da T-082)
   const removeThisSession = () =>
-    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
+    applyAdjust(view.ref, { kind: 'remove', sessionId: block.sessionId! }).then(
       (outcome) => {
         busy.current = false;
         if (outcome.status === 'saved') onSaved('remove', outcome.undo);

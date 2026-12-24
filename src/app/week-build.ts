@@ -119,7 +119,8 @@ export async function loadNotFit(
       if (!loaded.ok) return loaded;
       types = loaded.value.types;
     }
-    const compared = compareWithPlan(explain(context, state, suggestions), state.plan.sessions, activities.value);
+    // meta da proposta, não a do cadastro: na semana de transição ela é proporcional (D-87)
+    const compared = compareWithPlan(explain(context, state, suggestions), state.plan.sessions, context.activities);
     const items = compared.notFit.map((missing) => {
       const activity = activities.value.find((a) => a.id === missing.activityId)!;
       const type = types.find((t) => t.id === activity.typeId);
@@ -131,7 +132,8 @@ export async function loadNotFit(
         typeName: type?.name ?? '',
         partial: describePartial(missing.placed, missing.requested),
         reason: describeNotFitReason(missing.reason),
-        suggestions: missing.suggestions.map((s) => ({ kind: s.kind, text: describeSuggestion(s) })),
+        // na transição, "N vezes por semana" sairia da meta proporcional e valeria para todas as semanas
+        suggestions: missing.suggestions.filter((s) => state.away.length === 0 || s.kind !== 'reduce_sessions').map((s) => ({ kind: s.kind, text: describeSuggestion(s) })),
       };
     });
     return ok({ status: 'built', items, pending: compared.pending });
@@ -146,11 +148,10 @@ export function weekSummary(
   db: DataDb,
   state: WeekState,
   context: ProposalInput,
-  activities: readonly Activity[],
 ): { readonly notFit: number; readonly pending: number } {
   if (!wasBuilt(db, state)) return { notFit: 0, pending: 0 };
   try {
-    const compared = compareWithPlan(explain(context, state, false), state.plan.sessions, activities);
+    const compared = compareWithPlan(explain(context, state, false), state.plan.sessions, context.activities);
     return { notFit: compared.notFit.length, pending: compared.pending };
   } catch (e) {
     // sem a explicação a grade continua visível; "Montar semana" mostra o erro

@@ -144,3 +144,18 @@ describe('RN-33a: geometria da grade', () => {
     expect(cluster!.items.map((i) => i.inset)).toEqual([0, 0]);
   });
 });
+
+describe('dia ativo (RF-21)', () => {
+  const marksOf = (start: number, activeDay: { start: number; end: number }) =>
+    weekBlocks({ ...base, fixed: [], sessions: [session(3, 0, start, 60)], activeDay })[0]!;
+
+  it('sinaliza a sessão que começa antes ou termina depois, sem mover', () => {
+    expect(marksOf(540, { start: 555, end: 1320 })).toMatchObject({ start: 540, end: 600, marks: ['offday'] });
+    expect(marksOf(540, { start: 360, end: 585 }).marks).toEqual(['offday']);
+  });
+
+  it('não sinaliza a sessão encostada nos limites nem o compromisso fixo fora deles (RN-06)', () => {
+    expect(marksOf(540, { start: 540, end: 600 }).marks).toEqual([]);
+    expect(weekBlocks({ ...base, fixed: [fixed(1, [0], 0, 360, 1)], activeDay: { start: 480, end: 1320 } })[0]!.marks).toEqual([]);
+  });
+});

@@ -6,7 +6,7 @@
 import { dueReminders, type ReminderBlock, type ReminderMark } from '../domain/reminders/due-reminders';
 import type { ColorId, IconId } from '../domain/model/type-catalog';
 import type { Id } from '../domain/model/types';
-import { addDays, type DateStr } from '../domain/time/calendar';
+import { addDays, dayOfWeek, type DateStr } from '../domain/time/calendar';
 import { runTransaction, type DataDb } from '../persistence/db';
 import { listAllActivities } from '../persistence/repositories/activities-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
@@ -18,7 +18,7 @@ import { appDb } from './review';
 import { claimWriterRole } from './storage-status';
 import { createStore, type Store } from './store';
 import type { UseCase } from './use-case';
-import { loadWeekContext } from './usecases/saved-week-use-cases';
+import { hiddenOccurrences, loadWeekContext } from './usecases/saved-week-use-cases';
 import { loadSubroutine } from './usecases/subroutine-use-cases';
 import { weekBlocks } from './week-view';
 
@@ -62,15 +62,18 @@ async function recentBlocks(db: DataDb, clock: Clock, today: DateStr): Promise<r
   if (!activities.ok) return [];
   const yesterday = addDays(today, -1) ?? today;
   const out: ReminderBlock[] = [];
-  let weekStart: DateStr | null = null;
+  const covered = new Set<DateStr>();
   for (const date of [today, yesterday]) {
-    if (weekStart !== null && date >= weekStart) continue; // já veio na semana de hoje
+    if (covered.has(date)) continue; // já veio na semana de hoje
     const { state: week } = await loadWeekContext({ db, clock }, date);
-    weekStart = week.weekStart;
+    for (let i = 0; i < 7; i += 1) {
+      const day = addDays(week.weekStart, i)!;
+      if (!week.away.includes(dayOfWeek(day))) covered.add(day);
+    }
     const blocks = weekBlocks({
       weekStartDay: week.weekStartDay,
       fixed: week.fixed,
-      suppressed: week.record?.suppressed ?? [],
+      suppressed: hiddenOccurrences(week),
       sessions: week.plan.sessions,
       activities: activities.value,
     });

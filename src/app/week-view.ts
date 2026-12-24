@@ -11,12 +11,12 @@ import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
-import { loadWeekContext } from './usecases/saved-week-use-cases';
+import { hiddenOccurrences, loadWeekContext } from './usecases/saved-week-use-cases';
 import { WeekUseCaseError } from './usecases/week-use-cases';
 import { weekSummary } from './week-build';
 
 /** Marcas além da cor (RN-33, RN-05, RN-62), na ordem em que são mostradas. */
-export type BlockMark = 'conflict' | 'readjust' | 'locked' | 'outside';
+export type BlockMark = 'conflict' | 'readjust' | 'locked' | 'outside' | 'offday';
 
 export interface WeekBlock {
   /** Único na semana (tipo, registro e coluna). */
@@ -51,6 +51,8 @@ export interface WeekDay {
   readonly month: number;
   readonly year: number;
   readonly today: boolean;
+  /** Dia que está em outra semana gravada (D-87): sem blocos nem ações nesta tela. */
+  readonly away: boolean;
 }
 
 export interface WeekView {
@@ -68,6 +70,8 @@ export interface WeekView {
   readonly acceptance: { readonly adjustments: number; readonly after: number } | null;
   /** Semana não passada e com atividades cadastradas. */
   readonly canBuild: boolean;
+  /** Primeiro dia que é desta semana: a data a passar às ações (D-87). */
+  readonly ref: DateStr;
   /** Atividades que não couberam (selo "N não couberam"). */
   readonly notFit: number;
   /** Atividades a que faltam sessões que uma nova montagem colocaria. */
@@ -95,6 +99,8 @@ export function weekBlocks(input: {
   readonly sessions: readonly Session[];
   readonly activities: readonly Activity[];
   readonly types?: readonly RoutineType[];
+  /** Sessão fora destes limites é sinalizada sem mover (RF-21); fixo pode ficar fora (RN-06). */
+  readonly activeDay?: { readonly start: number; readonly end: number };
 }): readonly WeekBlock[] {
   const out: Omit<WeekBlock, 'marks'>[] = [];
   const marks = new Map<string, readonly BlockMark[]>();
@@ -127,6 +133,8 @@ export function weekBlocks(input: {
     if (s.needsReadjust) own.push('readjust');
     if (s.locked) own.push('locked');
     if (s.reason === 'fora_da_janela') own.push('outside');
+    const limits = input.activeDay;
+    if (limits !== undefined && (s.start < limits.start || s.start + s.minutes > limits.end)) own.push('offday');
     marks.set(`s${s.id}`, own);
     out.push({
       key: `s${s.id}`,
@@ -214,15 +222,18 @@ export async function loadWeekView(
   for (let column = 0; column < 7; column += 1) {
     const current = addDays(week.weekStart, column)!;
     const [year, month, dayOfMonth] = current.split('-').map(Number) as [number, number, number];
-    days.push({ date: current, day: ((week.weekStartDay + column) % 7) as DayOfWeek, dayOfMonth, month, year, today: diffDays(today, current) === 0 });
+    const day = ((week.weekStartDay + column) % 7) as DayOfWeek;
+    days.push({ date: current, day, dayOfMonth, month, year, today: diffDays(today, current) === 0, away: week.away.includes(day) });
   }
   const blocks = weekBlocks({
     weekStartDay: week.weekStartDay,
     fixed: week.fixed,
-    suppressed: week.record?.suppressed ?? [],
+    suppressed: hiddenOccurrences(week),
     sessions: week.plan.sessions,
     activities: activities.value,
     types,
+    // semana passada é histórico: não se sinaliza
+    ...(week.frozen ? {} : { activeDay: { start: settings.value.activeStart, end: settings.value.activeEnd } }),
   });
   return ok({
     days,
@@ -230,15 +241,20 @@ export async function loadWeekView(
     activeStart: settings.value.activeStart,
     activeEnd: settings.value.activeEnd,
     blocks,
-    free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd),
+    free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd).map((free, i) => (days[i]!.away ? 0 : free)),
+    ref: days.find((d) => !d.away)!.date,
     types,
     frozen: week.frozen,
     acceptance: acceptanceOf(week.record),
-    canBuild: !week.frozen && active.length > 0,
-    ...weekSummary(db.value, week, context, active),
+    // semana de transição cujos dias já passaram todos não tem onde montar (D-87)
+    canBuild: !week.frozen && active.length > 0 && days.some((d) => !d.away && d.date >= today),
+    ...weekSummary(db.value, week, context),
   });
 }
 
-/** Data de referência da semana vizinha: a véspera do primeiro dia ou o dia seguinte ao último. */
-export const neighborDate = (view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null =>
-  from === null ? addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction) : addDays(from, 7 * direction);
+/** Data de referência da semana vizinha: a véspera do primeiro dia DELA ou o dia seguinte ao último (D-87). */
+export function neighborDate(view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null {
+  if (from !== null) return addDays(from, 7 * direction);
+  const own = view.days.filter((d) => !d.away);
+  return addDays(own[direction < 0 ? 0 : own.length - 1]!.date, direction);
+}

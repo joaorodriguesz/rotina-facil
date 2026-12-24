@@ -15,6 +15,7 @@ import type { UseCase } from '../use-case';
 import {
   addDays,
   dayOfWeek,
+  daysElsewhere,
   err,
   firstDayOfWeek,
   isPastWeek,
@@ -37,7 +38,7 @@ import {
 } from '../../domain';
 import { runTransaction } from '../../persistence/db';
 import type { DataDb, Tx } from '../../persistence/db';
-import { findWeekIn, saveWeekIn, WEEK_STORES } from '../../persistence/repositories/weeks-repository';
+import { findWeekIn, findWeeksIn, saveWeekIn, WEEK_STORES } from '../../persistence/repositories/weeks-repository';
 import type { Clock, LocalNow } from '../../platform/clock';
 import {
   addSessionUseCase,
@@ -71,6 +72,8 @@ export interface WeekState {
   readonly fixed: readonly FixedCopy[];
   /** Sessões, semente e contagem gravadas. `unplaced` ("Não coube") é só memória: não é persistido (DATA_MODEL). */
   readonly plan: WeekPlan;
+  /** Dias da janela que pertencem a outra semana gravada (D-87): nada é mostrado, proposto ou posto neles aqui. */
+  readonly away: readonly DayOfWeek[];
 }
 
 const ALL_DAYS: readonly DayOfWeek[] = [0, 1, 2, 3, 4, 5, 6];
@@ -91,6 +94,7 @@ interface Loaded {
   readonly types: readonly RoutineType[];
   readonly settings: Settings;
   readonly nextSessionId: Id;
+  readonly away: readonly DayOfWeek[];
 }
 
 async function load(tx: Tx, weekStart: DateStr, now: LocalNow): Promise<Result<Loaded, DataError>> {
@@ -106,6 +110,8 @@ async function load(tx: Tx, weekStart: DateStr, now: LocalNow): Promise<Result<L
   if (!activities.ok) return activities;
   const types = await tx.getAll('types');
   if (!types.ok) return types;
+  const around = await findWeeksIn(tx, weekStart, 6, 6);
+  if (!around.ok) return around;
   const frozenCopy = record.value !== null && isPastWeek(weekStart, now.date) ? record.value.fixedCopy : null;
   return ok({
     record: record.value,
@@ -114,6 +120,7 @@ async function load(tx: Tx, weekStart: DateStr, now: LocalNow): Promise<Result<L
     types: types.value,
     settings: settings.value,
     nextSessionId: counters.value.session + 1,
+    away: daysElsewhere(weekStart, around.value),
   });
 }
 
@@ -131,7 +138,14 @@ function stateOf(weekStart: DateStr, weekStartDay: DayOfWeek, loaded: Loaded, no
     frozen: isPastWeek(weekStart, now.date),
     fixed: loaded.fixed,
     plan: planOf(loaded, unplaced),
+    away: loaded.away,
   };
+}
+
+/** Supressões para a tela e os lembretes: as da semana mais as ocorrências de fixo nos dias de outra semana (D-87). */
+export function hiddenOccurrences(state: WeekState): Suppression[] {
+  const away = state.away.flatMap((day) => state.fixed.filter((f) => f.days.includes(day)).map((f) => ({ fixedId: f.id, day })));
+  return [...(state.record?.suppressed ?? []), ...away];
 }
 
 /** Blocos fixos da proposta: os da semana menos as supressões ("só esta ocorrência", RN-60/65). */
@@ -147,7 +161,7 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
   return {
     week: {
       weekStartDay,
-      activeDays: ALL_DAYS,
+      activeDays: ALL_DAYS.filter((d) => !loaded.away.includes(d)),
       activeStart: settings.activeStart,
       activeEnd: settings.activeEnd,
       minGap: settings.minGap,
@@ -157,7 +171,8 @@ function contextOf(loaded: Loaded, weekStart: DateStr, weekStartDay: DayOfWeek, 
     // Janela da própria atividade; sem ela, as janelas do tipo, sempre como preferência (RN-12, RN-13).
     activities: loaded.activities.filter((a) => !a.archived).map((a) => ({
       id: a.id,
-      sessions: a.sessions,
+      // semana de transição (D-87): meta proporcional aos dias que são dela
+      sessions: Math.ceil((a.sessions * (7 - loaded.away.length)) / 7),
       minutes: a.sessionMinutes,
       priority: a.priority,
       windows: a.window !== null ? [a.window] : (loaded.types.find((t) => t.id === a.typeId)?.windows ?? []),

@@ -239,7 +239,7 @@ export function DayScreen() {
       running.current = false;
       setProblem(code);
     };
-    applyAdjust(view.days[0]!.date, { kind: 'lock', sessionId: block.sessionId!, locked }).then(
+    applyAdjust(view.ref, { kind: 'lock', sessionId: block.sessionId!, locked }).then(
       (outcome) => {
         if (outcome.status === 'error') fail(outcome.code);
         else {
