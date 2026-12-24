@@ -5,7 +5,7 @@
 // Proposta (T-042; RF-11, RN-25..27): travar e destravar nos detalhes; "Aceitar semana" é a ação principal depois de montada;
 // "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { setEditTarget, takeNotice, type ItemRef } from '../../app/items';
+import { setEditTarget, takeNotice, takeSavedToFit, type ItemRef } from '../../app/items';
 import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
@@ -221,8 +221,9 @@ export function WeekScreen() {
   const latest = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
-  // "Salvo." da edição aberta daqui, ou o que foi removido (tela 11)
-  const [done, setDone] = useState<MessageKey | null>(() => (takeNotice() ? 'items.saved' : null));
+  // "Salvo." da edição aberta daqui ou do primeiro cadastro (T-068), ou o que foi removido (tela 11)
+  const [toFit] = useState(takeSavedToFit);
+  const [done, setDone] = useState<MessageKey | null>(() => (takeNotice() ? (toFit === null ? 'items.saved' : 'week.savedToFit') : null));
   const doneLine = useRef<HTMLParagraphElement>(null);
   const [status, setStatus] = useState<Status>(null);
   const running = useRef(false);
@@ -320,7 +321,7 @@ export function WeekScreen() {
   };
   // o bloco que abriu a folha saiu da tela: o foco vai para o que aconteceu
   useEffect(() => {
-    if (done && done !== 'items.saved') doneLine.current?.focus({ preventScroll: true });
+    if (done && done !== 'items.saved' && done !== 'week.savedToFit') doneLine.current?.focus({ preventScroll: true });
   }, [done]);
   const edit = (_block: WeekBlock, item: ItemRef) => {
     focusWeek(view!.days[0]!.date);
@@ -376,7 +377,7 @@ export function WeekScreen() {
         {!failed && !view && <p role="status">{t('week.loading')}</p>}
         {done && (
           <p class="success" role="status" tabIndex={-1} ref={doneLine}>
-            {t(done)}
+            {t(done, { title: toFit ?? '' })}
           </p>
         )}
         {view && (

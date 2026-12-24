@@ -80,11 +80,13 @@ test('cria um fixo e uma atividade por "Adicionar" e monta a semana, sem rede', 
   await start(page).fill('09:00');
   await end(page).fill('18:00');
   await button(page, 'Salvar').click();
-  await expect(heading(page)).toHaveText('Meus itens');
+  // primeiro cadastro (T-068): leva à semana; a lista continua em "Meus itens"
+  await expect(heading(page)).toHaveText('Semana');
+  await page.evaluate(() => void (location.hash = '#/itens'));
   await expect(card(page, 'Trabalho')).toContainText('Ter, 09:00–18:00');
   await noTextEntry(page);
   await settle(page);
-  await link(page, 'Ver semana').click();
+  await link(page, 'Semana').click();
   await expect(heading(page)).toHaveText('Semana');
 
   await settle(page);
@@ -160,6 +162,9 @@ test('RN-02: 09:07 não é gravado; fim 00:00 é 24:00; travessia da meia-noite 
   await expect(page.getByText('termina no dia seguinte')).toHaveCount(0);
   await check(page, 't093-meia-noite');
   await button(page, 'Salvar').click();
+  // primeiro cadastro (T-068): leva à semana; a lista continua em "Meus itens"
+  await expect(heading(page)).toHaveText('Semana');
+  await page.evaluate(() => void (location.hash = '#/itens'));
   await expect(card(page, 'Curso')).toContainText('Seg, 22:00–24:00');
   expect(await stored(page)).toMatchObject([{ days: [0], start: 1320, end: 1440, pairId: null }]);
 

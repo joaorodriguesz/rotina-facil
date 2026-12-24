@@ -86,6 +86,18 @@ export async function loadItems(db: DataDb): Promise<Result<Items, DataError>> {
   });
 }
 
+/** Nada cadastrado ainda (T-068). Sem conseguir ler, responde `false`: melhor não convidar do que convidar à toa. */
+export async function hasNoItems(open: typeof appDb = appDb): Promise<boolean> {
+  try {
+    const db = await open();
+    if (!db.ok) return false;
+    const loaded = await loadItems(db.value);
+    return loaded.ok && loaded.value.fixed.length === 0 && loaded.value.activities.length === 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Os fixos gravados fora o item que está sendo editado (para o aviso de sobreposição, RN-05). */
 export function otherFixed(context: ReviewContext, editing: ItemRef | null): readonly FixedItem[] {
   if (editing?.kind !== 'fixed') return context.fixed;
@@ -196,7 +208,17 @@ export const takeNewPrefill = (): Prefill | null => {
 
 export const setEditTarget = (item: EditTarget): void => void (editTarget = item);
 export const getEditTarget = (): EditTarget | null => editTarget;
-export const setSavedNotice = (): void => void (notice = 'saved');
+/** `toFit`: nome da atividade que ainda falta encaixar; só a Semana o lê, para dizer o próximo passo (T-068, G1). */
+let savedToFit: string | null = null;
+export const setSavedNotice = (toFit: string | null = null): void => {
+  notice = 'saved';
+  savedToFit = toFit;
+};
+export function takeSavedToFit(): string | null {
+  const current = savedToFit;
+  savedToFit = null;
+  return current;
+}
 export function takeNotice(): 'saved' | null {
   const current = notice;
   notice = null;
