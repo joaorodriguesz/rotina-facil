@@ -36,6 +36,7 @@ function Iphone() {
         <li>{t('install.ios.add')}</li>
         <li>{t('install.ios.open')}</li>
       </ol>
+      <p class="hint">{t('install.ios.untested')}</p>
     </>
   );
 }

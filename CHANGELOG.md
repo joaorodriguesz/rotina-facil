@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Corrigido
+- T-073 (D-57): V1, V2 e V3 (iPhone) registrados como "não verificado" em docs/quality/TEST_STRATEGY.md; "Sobre", instalação e avisos no iPhone deixam de afirmar o que não foi testado.
 - T-085 (R-22): a borda da lacuna livre passa de 2,56:1 para 4,76:1 de contraste.
 - T-085 (G8, D-56, E-10): percurso automático de acessibilidade, CSP, rede e permissões nas telas entregues; registro em `docs/quality/ACCESSIBILITY.md`.
 - T-099 (relato de João, no Android): ao rolar, o título da tela e, na Semana, a linha dos dias continuam à vista; cada tela passa a abrir no topo, em vez de herdar a rolagem da anterior; em tela muito baixa (aparelho deitado), o botão "Montar semana" rola junto com o conteúdo; com texto grande, nome longo ou pouca altura, o título e os dias só ficam fixos se ocuparem até 30% da tela; deitado, os botões do aceite dos termos vão para o fim do texto; "voltar" não força mais o topo e aceitar os termos abre no topo. A confirmação no aparelho real está pendente.

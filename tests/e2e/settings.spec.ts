@@ -137,7 +137,7 @@ test('D-41: recusada, mostra bloqueados; no iPhone sem instalar, explica e não 
 
   await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' }));
   await page.reload();
-  await expect(page.getByRole('main')).toContainText('No iPhone, avisos exigem o app na Tela de Início.');
+  await expect(page.getByRole('main')).toContainText('No iPhone, avisos podem exigir o app na Tela de Início.');
   await expect(enable(page)).toHaveCount(0);
   await expectAccessible(page);
 });
