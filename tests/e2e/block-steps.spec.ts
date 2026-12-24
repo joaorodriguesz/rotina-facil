@@ -68,6 +68,12 @@ const routine = 'trabalho de segunda a sexta, 9h às 18h';
 test('Dia: sem passos oferece criar; marca com "Desfazer", nada marcado sozinho, a 320 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await enter(page, routine, 1);
+  // um dia que não é hoje: a volta da lista tem de cair nele
+  await page.evaluate(() => void (location.hash = '#/dia'));
+  const shown = page.locator('.day-main .week-nav h2');
+  await expect(shown).toHaveText('Terça, 22 dezembro');
+  await tap(button(page, 'Próximo dia'));
+  await expect(shown).toHaveText('Quarta, 23 dezembro');
   await open(page);
   await expect(dialog(page).getByRole('heading', { name: /^Subrotina de / })).toBeVisible();
   await expect(dialog(page).getByText('vale para todos os itens desse tipo')).toBeVisible();
@@ -77,6 +83,7 @@ test('Dia: sem passos oferece criar; marca com "Desfazer", nada marcado sozinho,
 
   // voltou ao Dia; o cartão do tipo conta os passos
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dia');
+  await expect(shown).toHaveText('Quarta, 23 dezembro');
   await open(page);
   await expect(dialog(page).getByRole('checkbox')).toHaveCount(2);
   await expect(dialog(page).locator('i')).toHaveCount(0);
@@ -94,8 +101,13 @@ test('Dia: sem passos oferece criar; marca com "Desfazer", nada marcado sozinho,
   // o "Desfazer" não desloca o que está sob o dedo
   expect([await place(), await height()]).toEqual(before);
   await expect(page.locator('.day-main > .rows')).toContainText('1 pendente de 2');
-  await tap(dialog(page).getByRole('button', { name: 'Desfazer' }));
+  // pelo teclado: depois do "Desfazer" o foco volta à caixa, e um segundo Enter não fecha a folha
+  await dialog(page).getByRole('button', { name: 'Desfazer' }).focus();
+  await page.keyboard.press('Enter');
   await expect(box(page, 'Separar material')).not.toBeChecked();
+  await expect(box(page, 'Separar material')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toBeVisible();
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -155,12 +167,21 @@ test('lista longa rola dentro da folha a 320 px sem prender a página', async ({
 test('Semana: blocos agrupados mostram uma lista por tipo; semana passada só consulta; a lista volta à mesma semana', async ({ page }) => {
   await enter(page, `${routine}; faculdade de segunda a sexta das 14h às 16h`, 2);
   await page.evaluate(() => void (location.hash = '#/semana'));
+  // uma semana que não é a atual: a volta da lista tem de cair nela
+  const range = page.locator('.week-nav h2');
+  const current = await range.innerText();
+  await tap(button(page, 'Próxima semana'));
+  await expect(range).not.toHaveText(current);
+  const next = await range.innerText();
   await tap(slot(page, 'trabalho'));
   await expect(dialog(page).getByRole('heading', { name: /^Subrotina de / })).toHaveCount(2);
   await tap(dialog(page).getByRole('link', { name: /^Criar a lista de / }).first());
   await fillList(page, ['Conferir o material']);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana');
+  await expect(range).toHaveText(next);
 
+  await tap(button(page, 'Semana anterior'));
+  await expect(range).toHaveText(current);
   await tap(button(page, 'Semana anterior'));
   await tap(slot(page, 'trabalho'));
   await expect(dialog(page).getByText('Semana passada: só consulta.')).toBeVisible();
@@ -180,4 +201,17 @@ test('aba só de leitura: a lista aparece, sem marcar', async ({ page, context }
   await tap(block(second, 'trabalho'));
   await expect(dialog(second).getByText('Esta aba está só para leitura: não dá para marcar aqui.')).toBeVisible();
   await expect(box(second, 'Conferir o material')).toBeDisabled();
+});
+
+
+test('aba só de leitura sem passos: avisa e não oferece criar a lista', async ({ page, context }) => {
+  await enter(page, routine, 1);
+
+  await context.setOffline(false);
+  const second = await context.newPage();
+  await second.clock.setFixedTime('2026-12-22T14:20:00');
+  await second.goto('/#/dia');
+  await tap(block(second, 'trabalho'));
+  await expect(dialog(second).getByText('Esta aba está só para leitura: não dá para criar a lista aqui.')).toBeVisible();
+  await expect(dialog(second).getByRole('link', { name: /^Criar a lista de / })).toHaveCount(0);
 });

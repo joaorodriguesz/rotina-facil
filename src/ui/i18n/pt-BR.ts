@@ -525,6 +525,7 @@ export const ptBR = {
   'steps.editLabel': 'Editar a lista de {name}',
   'steps.frozen': 'Semana passada: só consulta. As marcas são as de agora, não as daquela semana.',
   'steps.readOnly': 'Esta aba está só para leitura: não dá para marcar aqui.',
+  'steps.readOnlyEmpty': 'Esta aba está só para leitura: não dá para criar a lista aqui.',
   'subroutine.title': 'Subrotina',
   'subroutine.card': '{name} · subrotina',
   'subroutine.summary': 'Subrotina: {progress}',

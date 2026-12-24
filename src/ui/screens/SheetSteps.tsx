@@ -31,6 +31,7 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
   const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
   const close = useRef<HTMLButtonElement>(null);
+  const marked = useRef<HTMLInputElement | null>(null);
   const ids = types.map((type) => type.id).join();
 
   const load = useCallback(async () => {
@@ -71,6 +72,13 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
     if (!outcome.ok) setProblem(outcome.problem);
   };
 
+  // o "Desfazer" sai da tela: o foco volta à caixa marcada; com o teclado, rola até ela
+  const focusBack = () => {
+    const box = marked.current;
+    if (!box?.isConnected || box.disabled) return close.current?.focus({ preventScroll: true });
+    box.focus({ preventScroll: !document.activeElement?.matches(':focus-visible') });
+  };
+
   const locked = frozen || readOnly;
   const markable = !locked && [...(lists?.values() ?? [])].some((list) => list.length > 0);
 
@@ -91,16 +99,22 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
               <h3 id={heading}>{t('steps.title', { name })}</h3>
               <p class="hint">{t('steps.scope', { name })}</p>
               {/* antes da lista: o atalho não some no fim de uma lista longa */}
-              <a
-                class="btn"
-                href="#/subrotina"
-                aria-label={t(list.length === 0 ? 'steps.createLabel' : 'steps.editLabel', { name })}
-                onClick={() => onList(type.id)}
-              >
-                {t(list.length === 0 ? 'steps.create' : 'steps.edit')}
-              </a>
+              {/* só de leitura e sem passos: não há o que criar */}
+              {!(readOnly && list.length === 0) && (
+                <a
+                  class="btn"
+                  href="#/subrotina"
+                  aria-label={t(list.length === 0 ? 'steps.createLabel' : 'steps.editLabel', { name })}
+                  onClick={() => onList(type.id)}
+                >
+                  {t(list.length === 0 ? 'steps.create' : 'steps.edit')}
+                </a>
+              )}
               {list.length === 0 ? (
-                <p>{t('steps.empty')}</p>
+                <>
+                  <p>{t('steps.empty')}</p>
+                  {readOnly && <p class="hint">{t('steps.readOnlyEmpty')}</p>}
+                </>
               ) : (
                 <>
                   <p class="hint">{progressLabel({ pending: list.filter((i) => !i.done).length, total: list.length })}</p>
@@ -117,7 +131,10 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
                               const done = e.currentTarget.checked;
                               // gravação em andamento: o toque não conta e a caixa volta
                               if (busy.current) e.currentTarget.checked = item.done;
-                              else void mark(item.id, done);
+                              else {
+                                marked.current = e.currentTarget;
+                                void mark(item.id, done);
+                              }
                             }}
                           />
                           <span class="task-name">{item.text}</span>
@@ -132,7 +149,7 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
         })}
       <div class={markable ? 'sheet-foot markable' : 'sheet-foot'}>
         {problem && <Problem problem={problem} />}
-        <UndoNotice notice={notice} onUndone={() => void changed().catch(() => setFailed(true))} onFocusLost={() => close.current?.focus({ preventScroll: true })} />
+        <UndoNotice notice={notice} onUndone={() => void changed().catch(() => setFailed(true))} onFocusLost={focusBack} />
         <button ref={close} type="button" class="btn" autofocus onClick={onClose}>
           {t('week.close')}
         </button>
