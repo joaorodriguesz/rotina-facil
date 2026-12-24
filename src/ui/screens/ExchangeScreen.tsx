@@ -91,7 +91,7 @@ function ReminderInterval({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-function ExportSection() {
+export function ExportSection({ withInterval = true }: { withInterval?: boolean }) {
   // `undefined` = preparando; `null` = erro. O texto fica pronto antes do toque: compartilhar e copiar exigem o gesto.
   const [file, setFile] = useState<ExportFile | null | undefined>(undefined);
   const [days, setDays] = useState<number | null | undefined>(undefined);
@@ -212,7 +212,7 @@ function ExportSection() {
         </button>
       )}
       {/* o arquivo leva as configurações: é preparado de novo depois da mudança */}
-      <ReminderInterval onSaved={() => setAttempt((n) => n + 1)} />
+      {withInterval && <ReminderInterval onSaved={() => setAttempt((n) => n + 1)} />}
     </section>
   );
 }

@@ -69,6 +69,8 @@ async function confirmErase(page: Page) {
 }
 
 async function expectErased(page: Page) {
+  // o aceite também foi apagado (T-102): os termos voltam antes de tudo
+  await button(page, 'Aceito os termos').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible(); // o tutorial de primeira abertura voltou (T-096)
   await page.getByRole('dialog').getByRole('button', { name: 'Pular' }).press('Enter');
   await expect(page.getByText('Tudo foi apagado deste aparelho.')).toBeVisible();
@@ -165,7 +167,7 @@ test('outra janela segurando o banco: falha parcial honesta, nada é mostrado, e
   await other.close();
   const retry = button(page, 'Tentar de novo');
   // a remoção pendente pode terminar sozinha assim que a outra janela fecha
-  await expect(retry.or(page.getByRole('dialog'))).toBeVisible({ timeout: 15_000 });
+  await expect(retry.or(button(page, 'Aceito os termos'))).toBeVisible({ timeout: 15_000 });
   if (await retry.isVisible()) await retry.press('Enter');
   await expectErased(page);
 });

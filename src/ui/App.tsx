@@ -3,6 +3,7 @@ import { erasePending } from '../app/erase';
 import { getStartup, setStartup as publishStartup, subscribeStartup } from '../app/startup';
 import { claimWriterRole } from '../app/storage-status';
 import { purgeDoneTasks } from '../app/tasks';
+import { acceptTerms, termsAccepted, watchTermsAccepted } from '../app/terms';
 import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
 import { ExportReminder } from './components/ExportReminder';
@@ -15,6 +16,7 @@ import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
+import { AboutScreen } from './screens/AboutScreen';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
 import { EraseProgress, EraseScreen } from './screens/EraseScreen';
@@ -31,6 +33,7 @@ import { TypesScreen } from './screens/TypesScreen';
 import { MoreScreen } from './screens/skeletons';
 import { SubroutineScreen } from './screens/SubroutineScreen';
 import { TasksScreen } from './screens/TasksScreen';
+import { TermsGate, TermsScreen } from './screens/TermsScreen';
 import { WeekScreen } from './screens/WeekScreen';
 
 const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element }> = {
@@ -53,6 +56,8 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   exportar: { title: 'exchange.title', view: ExchangeScreen },
   apagar: { title: 'erase.title', view: EraseScreen },
   instalar: { title: 'install.title', view: InstallScreen },
+  termos: { title: 'terms.title', view: TermsScreen },
+  sobre: { title: 'about.menu', view: AboutScreen },
   subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
 
@@ -64,11 +69,19 @@ export function App() {
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
   const [tutorial, setTutorial] = useState(false);
+  // T-102: sem o aceite, nenhuma tela é montada e nada é apagado
+  const [accepted, setAccepted] = useState(termsAccepted);
+  useTapGuard(accepted ? 'accepted' : 'terms');
+  useEffect(() => watchTermsAccepted(() => setAccepted(true)), []);
   // RN-75: a primeira aba aberta é a escritora, mesmo parada numa tela que não lê o banco
   useEffect(() => void claimWriterRole(), []);
-  useEffect(() => void needsTutorial().then(setTutorial), []);
+  useEffect(() => {
+    if (accepted) void needsTutorial().then(setTutorial);
+  }, [accepted]);
   // RN-53: só ao abrir o app, e só o que já foi avisado
-  useEffect(() => void purgeDoneTasks().catch(() => undefined), []);
+  useEffect(() => {
+    if (accepted) void purgeDoneTasks().catch(() => undefined);
+  }, [accepted]);
   const [startup, setStartup] = useState(() => {
     // um "apagar tudo" que não terminou é retomado antes de qualquer tela
     if (erasePending()) publishStartup({ kind: 'erase' });
@@ -81,8 +94,8 @@ export function App() {
     return unsubscribe;
   }, []);
   useEffect(() => {
-    document.title = `${t(title)} · ${t('app.name')}`;
-  }, [title]);
+    document.title = `${t(accepted ? title : 'terms.title')} · ${t('app.name')}`;
+  }, [title, accepted]);
   // os dados não abriram: só as saídas, sem as telas que dependem deles
   if (startup.kind === 'erase') {
     return (
@@ -111,6 +124,18 @@ export function App() {
       <div class="app">
         <UpdateNotice />
         <RecoveryScreen startup={startup} />
+      </div>
+    );
+  }
+  if (!accepted) {
+    const accept = () => {
+      acceptTerms();
+      setAccepted(true);
+    };
+    return (
+      <div class="app">
+        <UpdateNotice />
+        <TermsGate onAccept={accept} />
       </div>
     );
   }

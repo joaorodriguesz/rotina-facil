@@ -25,6 +25,8 @@ export const STORAGE_KEYS = {
   webStorageKeyPrefix: WEB_STORAGE_KEY_PREFIX,
   /** localStorage: o tutorial já foi concluído, pulado ou dispensado (T-096). */
   tutorialSeenKey: `${WEB_STORAGE_KEY_PREFIX}tutorial-seen`,
+  /** localStorage: versão dos termos aceita e data do aceite (T-102). */
+  termsAcceptedKey: `${WEB_STORAGE_KEY_PREFIX}terms-accepted`,
   /** localStorage: "apagar tudo" foi confirmado e ainda não foi verificado (T-061, SEC-28). Sem dado pessoal. */
   erasePendingKey: `${WEB_STORAGE_KEY_PREFIX}erase-pending`,
 } as const;

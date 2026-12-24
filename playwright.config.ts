@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { SEEN } from './tests/e2e/seen';
 
 // E2E (T-007). Usa um navegador JÁ instalado, nunca baixa nenhum. Padrão: Microsoft Edge ('msedge').
 // No CI (T-009) o runner ubuntu-latest já traz o Google Chrome: defina PW_CHANNEL=chrome.
@@ -17,12 +18,12 @@ export default defineConfig({
     // Os E2E de tela cortam a rede logo após carregar; com o service worker ainda instalando, o navegador registra
     // um erro de console. Ele fica bloqueado aqui e é testado em install.spec.ts, que abre o próprio contexto (T-094).
     serviceWorkers: 'block',
-    // T-096: o tutorial conta como já visto; tutorial.spec.ts parte do aparelho vazio.
+    // T-096, T-102: termos aceitos e tutorial visto; tutorial.spec.ts e terms.spec.ts partem sem as marcas.
     storageState: {
       cookies: [],
       origins: ['http://127.0.0.1:4173', 'http://127.0.0.1:4174', 'http://127.0.0.1:4175'].map((origin) => ({
         origin,
-        localStorage: [{ name: 'rf-tutorial-seen', value: '1' }],
+        localStorage: SEEN,
       })),
     },
     viewport: { width: 360, height: 640 },
