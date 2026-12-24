@@ -138,6 +138,7 @@ test('Android: sem a oferta só a instrução; com ela, o botão só pede ao toq
 
 test('"Mais" leva à tela de instalar', async ({ page }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Mais', exact: true }).press('Enter');
+  await page.waitForTimeout(600); // guarda de toque duplo (tap-guard.ts)
   await main(page).getByRole('link', { name: 'Instalar no celular' }).press('Enter');
   await expect(title(page)).toHaveText('Instalar no celular');
 });
