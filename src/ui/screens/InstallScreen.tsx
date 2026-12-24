@@ -36,6 +36,7 @@ function Iphone() {
         <li>{t('install.ios.add')}</li>
         <li>{t('install.ios.open')}</li>
       </ol>
+      <p class="hint">{t('install.ios.untested')}</p>
     </>
   );
 }
@@ -73,7 +74,7 @@ export function InstallScreen() {
         ) : (
           <>
             {isIos() ? <Iphone /> : <Android canPrompt={canPrompt} />}
-            <p class="hint">{t('install.offline')}</p>
+            <p class="hint">{t(isIos() ? 'install.ios.offline' : 'install.offline')}</p>
           </>
         )}
         <p class="hint">{t('install.deviceOnly')}</p>

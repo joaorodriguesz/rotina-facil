@@ -183,6 +183,19 @@ Dependência de V1-V3, V8 e V9: só podem ser feitos após o "sim" do deploy de 
 Complementos manuais: modo avião (RF-20, todos os fluxos exceto voz); TalkBack; 360 px real e zoom 200%; medição NFR-01/02/03 e do primeiro carregamento no Android de entrada (modelo ainda **desconhecido**, bloqueia a medição, ver D-57).
 Matriz mínima (D-31): Chrome Android e Safari iPhone, 2 últimas versões principais estáveis no dia do teste; desktop apenas para desenvolvimento. Seção Mobile da Factory não se aplica (produto é PWA, sem app nativo, D-01); Maestro/Detox/XCUITest não se aplicam.
 
+### 9.1 iPhone: V1, V2 e V3 não verificados (T-073, D-57)
+Registro de 2026-12-24. A pessoa informou que não tem iPhone. Nenhum passo foi executado em iPhone: não há aparelho, versão, resultado nem evidência.
+
+| ID | O que fica em aberto | Situação | Risco |
+|---|---|---|---|
+| V1 | Armazenamento do app instalado, separado ou não do Safari | **não verificado** | R-02, R-03 |
+| V2 | Baixar arquivo, escolher arquivo, compartilhar e copiar o texto | **não verificado** | R-03 |
+| V3 | Dados após 7 dias sem abrir | **não verificado** | R-02 |
+
+- Os textos do app sobre iPhone (tela 02, lembrete de exportar de T-062, "Sobre" de T-084, termos, "Meu uso" e lembretes) continuam **hipótese**: usam "pode" ou dizem que não foi testado. Instalação, uso sem internet, avisos e número no ícone no iPhone também não foram verificados.
+- O WebKit do Playwright (G10) e o user agent de iPhone simulado nos E2E **não substituem** o aparelho: nenhum resultado deles verifica V1, V2 ou V3.
+- Alternativa registrada, sem data: iPhone emprestado, com o roteiro da tabela acima (seção 9), dados fictícios, apagados depois. V3 exige 7 dias de espera.
+
 ## 10. Dados de teste, fixtures e ambientes
 | Fixture (a criar na construção) | Uso |
 |---|---|

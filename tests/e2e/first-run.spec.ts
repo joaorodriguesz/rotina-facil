@@ -157,6 +157,9 @@ test.describe('iPhone (simulado pelo user agent)', () => {
     await expect(main(page)).toContainText('Instale antes de cadastrar a rotina.');
     await expect(main(page)).toContainText('exporte antes de instalar');
     await expect(main(page)).toContainText('Adicionar à Tela de Início');
+    await expect(main(page)).toContainText('Ainda não testamos o app em um iPhone');
+    await expect(main(page)).toContainText('pode abrir e funcionar sem internet; isso ainda não foi testado no iPhone');
+    await expect(main(page)).not.toContainText('o app abre e funciona sem internet');
     await expect(installButton(page)).toHaveCount(0);
     await check(page, 't068-iphone');
     await main(page).getByRole('link', { name: 'Exportar meus dados' }).press('Enter');
