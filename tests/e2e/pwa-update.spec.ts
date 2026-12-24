@@ -2,6 +2,7 @@
 // perder dados; e a passagem do service worker publicado antes desta tarefa para o atual. Requer `npm run build` antes.
 // A "v2" é o mesmo pacote com outra versão escrita no JS e o `sw.js` refeito com o hash novo. Dados fictícios.
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expectAccessible } from './axe';
 import { addFixed, cached, openControlled, test } from './pwa';
 import type { startServer } from './subpath-server.mjs';
 import { markSeen } from './seen';
@@ -92,6 +93,7 @@ test('E-08: a versão nova espera o toque, e o que foi gravado continua lá (320
 
   await checkForUpdate(page);
   await expect(page.getByText(NEW_VERSION)).toBeVisible();
+  await expectAccessible(page); // 19: aviso de versão nova (T-085)
   expect(await registrationState(page)).toEqual(['activated', 'installed', 'none']);
   await expectVersion(page, server.app, v1);
   expect(Object.keys(await cached(page))).toEqual(expect.arrayContaining(Object.keys(v1Cache)));
