@@ -35,6 +35,8 @@ test('SEC-33: texto de privacidade, instalação e crédito dos ícones em Mais 
 
   const link = about.getByRole('link', { name: 'Ver como instalar' });
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // guarda de toque: clique logo após a troca de tela é ignorado
+  await page.waitForTimeout(600);
   await link.click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Instalar no celular');
 });

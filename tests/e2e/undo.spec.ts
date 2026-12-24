@@ -207,9 +207,12 @@ for (const [name, viewport, font] of [
     await createItems(page);
     await page.evaluate((size) => void (document.documentElement.style.fontSize = size), font);
     await expect(button(page, 'Desfazer')).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const bottom = await page.locator('main').evaluate((el) => el.getBoundingClientRect().bottom);
-    const notice = (await page.locator('.app-notice').boundingBox())!;
-    expect(bottom).toBeLessThanOrEqual(notice.y + 1);
+    // a fonte maior ainda muda o leiaute depois da primeira rolagem: rola de novo até assentar
+    await expect(async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const bottom = await page.locator('main').evaluate((el) => el.getBoundingClientRect().bottom);
+      const notice = (await page.locator('.app-notice').boundingBox())!;
+      expect(bottom).toBeLessThanOrEqual(notice.y + 1);
+    }).toPass({ timeout: 5000 });
   });
 }
