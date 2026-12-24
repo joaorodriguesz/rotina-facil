@@ -2,6 +2,7 @@
 // passo diz o mesmo. Os nomes vêm das mesmas chaves das telas reais, para não divergirem.
 import type { ComponentChildren } from 'preact';
 import { faBars, faCalendarDay, faCalendarWeek, faCheck, faHouse, faPlus, faTriangleExclamation } from '../icons/fa-solid';
+import { MENU_ICONS } from '../icons/menu';
 import type { IconDef } from '../icons/types';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { durationLabel } from '../screens/format';
@@ -30,8 +31,13 @@ const TABS: readonly { readonly tab: Tab; readonly icon: IconDef }[] = [
 ];
 
 /** Botão de mentira (não é alvo de toque). `mark`: contorno de "toque aqui". */
-function Fake({ name, primary, mark }: { name: MessageKey; primary?: boolean; mark?: boolean }) {
-  return <span class={['pv-btn', primary && 'primary', mark && 'mark'].filter(Boolean).join(' ')}>{t(name)}</span>;
+function Fake({ name, primary, mark, icon }: { name: MessageKey; primary?: boolean; mark?: boolean; icon?: IconDef }) {
+  return (
+    <span class={['pv-btn', primary && 'primary', mark && 'mark', icon && 'menu'].filter(Boolean).join(' ')}>
+      {icon && <Icon icon={icon} />}
+      {t(name)}
+    </span>
+  );
 }
 
 function Field({ name, children }: { name: MessageKey; children: ComponentChildren }) {
@@ -94,13 +100,13 @@ const BODY: Record<PreviewName, () => ComponentChildren> = {
   ),
   more: () => (
     <>
-      <Fake name="tasks.title" />
-      <Fake name="types.menu" />
-      <Fake name="items.title" />
-      <Fake name="myUse.title" />
-      <Fake name="exchange.title" />
-      <Fake name="install.title" />
-      <Fake name="tutorial.again" />
+      <Fake name="tasks.title" icon={MENU_ICONS.tasks} />
+      <Fake name="types.menu" icon={MENU_ICONS.types} />
+      <Fake name="items.title" icon={MENU_ICONS.items} />
+      <Fake name="myUse.title" icon={MENU_ICONS.myUse} />
+      <Fake name="exchange.title" icon={MENU_ICONS.exchange} />
+      <Fake name="install.title" icon={MENU_ICONS.install} />
+      <Fake name="tutorial.again" icon={MENU_ICONS.tutorial} />
     </>
   ),
   subroutine: () => (

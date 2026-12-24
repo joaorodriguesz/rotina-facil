@@ -242,6 +242,12 @@ textarea.text-input {
   font-weight: 600;
 }
 
+/* Opções de "Mais" (T-100): ícone e texto alinhados à esquerda, para os ícones formarem uma coluna. */
+.btn.menu {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
 .btn.primary {
   background: var(--brand);
   color: var(--surface);
@@ -1614,6 +1620,11 @@ html:has(.day-notice .notice.on) {
   color: var(--brand);
   font-weight: 600;
   text-align: center;
+}
+
+.pv-btn.menu {
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .pv-btn.primary {
