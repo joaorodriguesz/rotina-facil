@@ -394,6 +394,11 @@ function List({ typeId }: { typeId: Id }) {
             </>
           )}
           {items && !editing && (
+            <a class="btn quiet" href="#/config">
+              {t('settings.fromSubroutine')}
+            </a>
+          )}
+          {items && !editing && (
             <form class="add-item" noValidate onSubmit={add}>
               <label class="stacked">
                 <span>{t('subroutine.new')}</span>

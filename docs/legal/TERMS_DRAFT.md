@@ -44,7 +44,7 @@ Criado por RotinaFácil Corp
 | Nada vai a terceiros | `tests/e2e/terms.spec.ts` ("nenhum pedido a outra origem") |
 | Exportar funciona sem aceitar, sem apagar | `tests/e2e/terms.spec.ts` ("quem já usa vê os termos uma vez") |
 | Apagar existe no caminho citado | `tests/e2e/terms.spec.ts` (mesmo teste da primeira linha) e `tests/e2e/erase.spec.ts` |
-| Lembretes só com o app aberto | `tests/unit/terms.test.ts` (sem push nem notificação no código) e `tests/e2e/reminders.spec.ts` |
+| Lembretes só com o app aberto | `tests/unit/terms.test.ts` (sem push nem agendamento no código; avisos do sistema opcionais só com o app aberto, T-080) e `tests/e2e/reminders.spec.ts` |
 
 ## O que o aceite NÃO resolve
 
