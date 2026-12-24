@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { removeItem, removeOccurrence, removeProblem, type ItemRef, type RemoveProblem } from '../../app/items';
 import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+import type { Id } from '../../domain/model/types';
 import type { BlockMark, WeekBlock, WeekDay, WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
 import { faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-solid';
@@ -12,6 +13,7 @@ import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } 
 import { clockLabel, daysInWords } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { REMOVE_PROBLEMS } from './remove-problems';
+import { SheetSteps } from './SheetSteps';
 
 export const dayName = (day: WeekDay): string => t(`day.short.${day.day}` as MessageKey);
 
@@ -49,6 +51,10 @@ interface SheetProps {
   /** Remoção sem "Desfazer" (fixo, ou todas as ocorrências). */
   readonly onRemoved: (message: MessageKey) => void;
   readonly onEdit: (block: WeekBlock, item: ItemRef) => void;
+  /** T-104: vai à tela da lista do tipo; a tela de origem guarda a semana ou o dia para a volta. */
+  readonly onList: (block: WeekBlock, type: Id) => void;
+  /** Um passo da subrotina foi marcado ou desfeito pela folha. */
+  readonly onStepsChanged?: (() => void) | undefined;
   readonly options: readonly Option[];
 }
 
@@ -59,7 +65,7 @@ export interface Option {
 }
 
 /** Uma só folha (diálogo): detalhes e, a partir deles, o ajuste; ou as opções da semana. */
-export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock, onRemoved, onEdit }: SheetProps) {
+export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock, onRemoved, onEdit, onList, onStepsChanged }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // `showModal`: foco preso, Esc fecha e o foco volta ao bloco que abriu.
   useEffect(() => dialog.current?.showModal(), []);
@@ -70,7 +76,7 @@ export function Sheet({ view, state, options, onChange, onSaved, onClose, onLock
     <dialog ref={dialog} class="sheet" aria-labelledby="sheet-title" onClose={onClose}>
       <h2 id="sheet-title">{t(state.kind === 'remove' && state.block.kind === 'fixed' ? 'items.removeFixedTitle' : SHEET_TITLES[state.kind])}</h2>
       {state.kind === 'details' ? (
-        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} onLock={onLock} onEdit={onEdit} />
+        <Details view={view} blocks={state.blocks} onChange={onChange} onClose={close} onLock={onLock} onEdit={onEdit} onList={onList} onStepsChanged={onStepsChanged} />
       ) : state.kind === 'options' ? (
         <Options options={options} onClose={close} />
       ) : state.kind === 'remove' ? (
@@ -211,9 +217,11 @@ function Options({ options, onClose }: { options: readonly Option[]; onClose: ()
   );
 }
 
-type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose' | 'onLock' | 'onEdit'> & { readonly blocks: readonly WeekBlock[] };
+type DetailsProps = Pick<SheetProps, 'view' | 'onChange' | 'onClose' | 'onLock' | 'onEdit' | 'onList' | 'onStepsChanged'> & { readonly blocks: readonly WeekBlock[] };
 
-function Details({ view, blocks, onChange, onClose, onLock, onEdit }: DetailsProps) {
+function Details({ view, blocks, onChange, onClose, onLock, onEdit, onList, onStepsChanged }: DetailsProps) {
+  // blocos agrupados: uma lista por tipo, na ordem dos blocos
+  const types = [...new Set(blocks.map((b) => typeOf(view, b)))].flatMap((type) => type ?? []);
   const action =(block: WeekBlock, label: string, run: () => void, danger?: boolean) => (
     <button
       type="button"
@@ -280,9 +288,13 @@ function Details({ view, blocks, onChange, onClose, onLock, onEdit }: DetailsPro
           );
         })}
       </ul>
-      <button type="button" class="btn" autofocus onClick={onClose}>
-        {t('week.close')}
-      </button>
+      <SheetSteps
+        types={types}
+        frozen={view.frozen}
+        onList={(type) => onList(blocks.find((b) => b.typeId === type)!, type)}
+        onChanged={onStepsChanged}
+        onClose={onClose}
+      />
     </>
   );
 }

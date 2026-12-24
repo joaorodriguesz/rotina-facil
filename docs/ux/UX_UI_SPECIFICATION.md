@@ -86,6 +86,14 @@ Cada mockup traz, no final, uma anotação tracejada (“Estados e notas desta t
 
 Verificação dos textos obrigatórios (telas 02, 04, 15, 16, 18, 24): `docs/ux/frases-obrigatorias.json` lista arquivo, frase e origem (SEC-16, SEC-29, SEC-34, SEC-35, D-47); `npm run check:ux` (`scripts/check-ux-phrases.mjs`) falha se alguma frase sumir. A voz (tela 04) usa o rótulo cauteloso “Tentando reconhecer no aparelho; pode usar o serviço do navegador” até V4 registrar evidência (SEC-16).
 
+### Detalhes do item com a subrotina (T-104; telas 07 e 08)
+Tocar num bloco na Semana ou no Dia abre a folha "Detalhes": informações e ações do item e, abaixo, **Subrotina de {tipo}**, com o aviso de que a lista é do tipo e vale para todos os itens dele. Blocos agrupados mostram uma lista por tipo, sem repetir.
+
+- **Com passos:** contagem de pendentes, "Editar a lista" (abre a tela 21 e "Voltar" retorna à mesma semana ou dia) e caixas de 44 px. Marcar é sempre um toque da pessoa; há "Desfazer" no rodapé, com o lugar reservado para nada mudar sob o dedo, e o foco fica na caixa (e volta a ela depois do "Desfazer"). O rodapé tem borda e sombra para mostrar que a lista continua por baixo.
+- **Sem passos:** "Ainda não há passos." e "Criar a lista"; na aba só de leitura, sem o atalho e com o aviso.
+- **Semana passada e aba só de leitura:** caixas desabilitadas, com o motivo em texto. Na semana passada, as marcas mostradas são as atuais da lista (o app não guarda histórico delas).
+- **Lista longa:** rola dentro da folha (`overscroll-behavior: contain`), com "Desfazer" e "Fechar" fixos no rodapé; a folha abre no topo.
+
 ## Design system e identidade
 _Identidade própria (nome “RotinaFácil”, marca sem logotipo ainda). Nenhuma marca ou interface de terceiros foi copiada. **As decisões de UX D-33..D-37, D-39 e D-40 estão confirmadas. Falta apenas a aprovação formal da identidade visual e do design system** (cores, nome, ícones), ainda não registrada como decisão._
 

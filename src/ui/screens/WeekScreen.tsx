@@ -6,6 +6,7 @@
 // "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { setEditTarget, takeNotice, takeSavedToFit, type ItemRef } from '../../app/items';
+import { setSubroutineTarget } from '../../app/subroutine';
 import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
@@ -328,6 +329,10 @@ export function WeekScreen() {
     setEditTarget({ ...item, from: 'semana' });
     window.location.hash = '#/editar';
   };
+  const openList = (_block: WeekBlock, type: Id) => {
+    focusWeek(view!.days[0]!.date);
+    setSubroutineTarget(type);
+  };
   const readjust = view && !view.frozen ? view.blocks.filter((b) => b.marks.includes('readjust')).length : 0;
 
   const shown = view ? filterBlocks(view.blocks, filter) : [];
@@ -463,7 +468,7 @@ export function WeekScreen() {
               </button>
             )}
             {sheet && (
-              <Sheet view={view} state={sheet} options={options} onChange={setSheet} onSaved={saved} onLock={lock} onRemoved={removed} onEdit={edit} onClose={() => setSheet(null)} />
+              <Sheet view={view} state={sheet} options={options} onChange={setSheet} onSaved={saved} onLock={lock} onRemoved={removed} onEdit={edit} onList={openList} onClose={() => setSheet(null)} />
             )}
           </>
         )}
