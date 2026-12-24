@@ -22,6 +22,8 @@ export function useRoute(): Route {
   useEffect(() => {
     const update = () => setRoute(parseRoute(window.location.hash));
     const changed = () => {
+      // T-099: tela nova (entrada ainda sem marca) abre no topo; no "voltar", fica a rolagem que o navegador restaura
+      if (window.history.state === null) window.scrollTo(0, 0);
       markEntry({ previous: true });
       update();
     };
