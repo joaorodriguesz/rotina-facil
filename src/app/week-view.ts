@@ -246,8 +246,9 @@ export async function loadWeekView(
     types,
     frozen: week.frozen,
     acceptance: acceptanceOf(week.record),
-    canBuild: !week.frozen && active.length > 0,
-    ...weekSummary(db.value, week, context, active),
+    // semana de transição cujos dias já passaram todos não tem onde montar (D-87)
+    canBuild: !week.frozen && active.length > 0 && days.some((d) => !d.away && d.date >= today),
+    ...weekSummary(db.value, week, context),
   });
 }
 

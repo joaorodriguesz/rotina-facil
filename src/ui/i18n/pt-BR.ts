@@ -104,7 +104,7 @@ export const ptBR = {
   'week.markDetail.offday': 'Fora do dia ativo. Continua no mesmo horário.',
   'week.legendLocked': 'Travada',
   'week.legendConflict': 'Conflito ou reajuste',
-  'week.legendOutside': 'Fora da preferência',
+  'week.legendOutside': 'Fora da preferência ou do dia ativo',
   'week.away': 'Os dias com “—” já estão em outra semana gravada: use as setas para vê-los.',
   'week.awayLabel': '{day} {date}: em outra semana gravada',
   'week.filter': 'Filtrar por tipo',
@@ -720,7 +720,7 @@ export const ptBR = {
   'settings.day.minutes': '{minutes} minutos',
   'settings.day.weekStart': 'Semana começa na',
   'settings.day.weekStartHint':
-    'Vale só para semanas ainda não montadas. Na troca, alguns dias podem aparecer em duas semanas; se as duas forem montadas, nesses dias vale a que começa por último.',
+    'Vale só para semanas ainda não montadas. O que já foi montado não muda: cada dia fica em uma só semana, a gravada primeiro, e a nova semana usa apenas os outros dias.',
   'settings.reminders.title': 'Lembretes da subrotina',
   'settings.reminders.hint': 'Marque os tipos que devem lembrar. O lembrete aparece durante um bloco do tipo, se houver item por fazer.',
   'settings.interval': 'Intervalo do lembrete de {type}',

@@ -176,11 +176,25 @@ test('E-12: dia ativo, intervalo e início da semana; sessão fora do limite é 
   await expect(combo(page, 'Início do dia ativo')).toHaveValue('360');
   await expect(combo(page, 'Fim do dia ativo')).toHaveValue('1320');
   await expect(combo(page, 'Intervalo mínimo entre blocos').locator('option')).toHaveText(['0 minutos', '15 minutos', '30 minutos']);
+  // duas recusas seguidas: o campo sempre volta ao gravado
+  for (const end of ['300', '240']) {
+    await combo(page, 'Fim do dia ativo').selectOption(end);
+    await expect(page.getByRole('alert')).toHaveText('O início do dia precisa ser antes do fim. Nada mudou.');
+    await expect(combo(page, 'Fim do dia ativo')).toHaveValue('1320');
+  }
+  // fim e início trocados antes de a tela reler: o par válido é aceito
+  await page.evaluate(() => {
+    const [start, end] = Array.from(document.querySelectorAll('section[aria-labelledby="day-title"] select')) as HTMLSelectElement[];
+    for (const [select, value] of [[end!, '1410'], [start!, '1380']] as const) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ activeStart: 1380, activeEnd: 1410 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await combo(page, 'Início do dia ativo').selectOption('360');
   await combo(page, 'Fim do dia ativo').selectOption('480');
-  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ activeEnd: 480 });
-  // a tela relê depois de gravar: recarregar evita escolher o início com o fim antigo ainda na memória
-  await page.reload();
-  await expect(combo(page, 'Fim do dia ativo')).toHaveValue('480');
+  await expect.poll(async () => (await stored(page)).settings).toMatchObject({ activeStart: 360, activeEnd: 480 });
   await combo(page, 'Início do dia ativo').selectOption('600');
   await expect(page.getByRole('alert')).toHaveText('O início do dia precisa ser antes do fim. Nada mudou.');
   await expect(combo(page, 'Início do dia ativo')).toHaveValue('360');
@@ -228,6 +242,7 @@ test('D-87: trocar o início da semana não esconde o plano gravado nem duplica 
 
   await at(page, '2026-12-22T08:05:00', 'visible');
   await page.evaluate(() => void (location.hash = '#/config'));
+  await expect(page.getByRole('main')).toContainText('cada dia fica em uma só semana, a gravada primeiro');
   await combo(page, 'Semana começa na').selectOption('6');
   await expect.poll(async () => (await stored(page)).settings).toMatchObject({ weekStartDay: 6 });
 

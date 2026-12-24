@@ -2,7 +2,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ok } from '../../src/domain/result';
-import { buildWeek } from '../../src/app/week-build';
+import { buildWeek, loadNotFit } from '../../src/app/week-build';
 import { applyAdjust } from '../../src/app/week-adjust';
 import { loadWeekView, neighborDate } from '../../src/app/week-view';
 import { daysElsewhere, ownerOf } from '../../src/domain/time/week';
@@ -30,7 +30,7 @@ const build = async (date: string) => {
   clock.set(clock.nowSeconds() + 1);
   expect(await buildWeek(date, clock, open)).toBe('built');
 };
-const startOn = (weekStartDay: 0 | 1 | 6) => must(updateSettings(db, { weekStartDay }, clock.nowSeconds()));
+const startOn = (weekStartDay: 0 | 1 | 3 | 6) => must(updateSettings(db, { weekStartDay }, clock.nowSeconds()));
 
 beforeEach(async () => {
   db = await must(openDb(new IDBFactory()));
@@ -61,6 +61,7 @@ describe('D-87: semana de transição', () => {
     await build(next.ref);
     const transition = (await stored('2026-12-27'))!;
     expect(transition.sessions.map((s) => s.day).sort()).toEqual([0, 1, 2, 3, 4, 5]); // meta proporcional: 6 de 7, nenhuma no domingo
+    expect(await view('2026-12-28')).toMatchObject({ pending: 0, notFit: 0 });
     expect(await stored('2026-12-21')).toEqual(old);
     expect((await view('2026-12-27')).days[0]!.date).toBe('2026-12-21');
 
@@ -91,6 +92,47 @@ describe('D-87: semana de transição', () => {
     expect((await stored('2026-12-27'))!.sessions.map((s) => s.day)).toEqual([6]);
     expect((await view('2026-12-28')).days[0]!.date).toBe('2026-12-28');
     expect(await stored('2026-12-28')).toEqual(future);
+  });
+
+  it('meta atingida na transição não fica pendente nem vira "Não coube"', async () => {
+    await must(createActivity(db, { title: 'Leitura', typeId: 5, sessions: 3, sessionMinutes: 30, priority: 'media', window: null, windowStrict: false }, clock.nowSeconds()));
+    await build('2026-12-21');
+    await startOn(1);
+    await build('2026-12-28');
+    expect((await stored('2026-12-22'))!.sessions).toHaveLength(2); // 1 de cada: teto de 7/7 e de 3/7
+    expect(await view('2026-12-28')).toMatchObject({ pending: 0, notFit: 0 });
+    expect((await must(loadNotFit('2026-12-28', false, clock, open))).items).toEqual([]);
+  });
+
+  it('o que não cabe na transição usa a meta proporcional e não sugere mudar as vezes por semana', async () => {
+    await build('2026-12-21');
+    await startOn(6);
+    await must(createActivity(db, { title: 'Curso', typeId: 5, sessions: 7, sessionMinutes: 480, priority: 'baixa', window: null, windowStrict: false }, clock.nowSeconds()));
+    await build('2026-12-28');
+    const { items, pending } = await must(loadNotFit('2026-12-28', true, clock, open));
+    expect(pending).toBe(0);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.partial).toContain('6');
+    expect(items[0]!.suggestions.map((s) => s.kind)).not.toContain('reduce_sessions');
+  });
+
+  it('virada de ano e duas trocas seguidas: nenhum dia em duas semanas', async () => {
+    await build('2026-12-28'); // segunda a domingo, até 3/1/2027
+    await startOn(6);
+    await startOn(1); // terça
+    const next = await view('2027-01-04');
+    expect(next.days.filter((d) => !d.away).map((d) => d.date)).toEqual(['2027-01-04']);
+    await build(next.ref);
+    expect((await stored('2026-12-29'))!.sessions.map((s) => s.day)).toEqual([0]);
+    expect((await view('2027-01-03')).days[0]!.date).toBe('2026-12-28');
+  });
+
+  it('janela em que os dias próprios já passaram não oferece montar', async () => {
+    await build('2026-12-28');
+    await startOn(3); // quinta: de 24 a 30, só 24 a 27 são livres
+    expect((await view('2026-12-25')).canBuild).toBe(true);
+    clock.set(at('2026-12-29'));
+    expect(await view('2026-12-25')).toMatchObject({ frozen: false, canBuild: false });
   });
 
   it('a dona do dia é a gravada há mais tempo; no empate, a de início anterior', () => {
