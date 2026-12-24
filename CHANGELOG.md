@@ -7,7 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Corrigido
-- T-099 (relato de João, no Android): ao rolar, o título da tela e, na Semana, a linha dos dias continuam à vista; cada tela passa a abrir no topo, em vez de herdar a rolagem da anterior; em tela muito baixa (aparelho deitado), o botão "Montar semana" rola junto com o conteúdo. A confirmação no aparelho real está pendente.
+- T-099 (relato de João, no Android): ao rolar, o título da tela e, na Semana, a linha dos dias continuam à vista; cada tela passa a abrir no topo, em vez de herdar a rolagem da anterior; em tela muito baixa (aparelho deitado), o botão "Montar semana" rola junto com o conteúdo; com texto grande, nome longo ou pouca altura, o título e os dias só ficam fixos se ocuparem até 30% da tela; deitado, os botões do aceite dos termos vão para o fim do texto; "voltar" não força mais o topo e aceitar os termos abre no topo. A confirmação no aparelho real está pendente.
 
 ### Adicionado
 - T-080 (pedido de João; RF-28, RN-81, D-41, D-47, SEC-32): tela "Configurações", em "Mais" e pela Subrotina. Por tipo, liga ou desliga o lembrete automático e escolhe 15, 30, 45 ou 60 minutos. "Ativar avisos do sistema" é o único ponto que pede permissão, só ao toque; o aviso sai apenas com o app aberto e fora da vista (sem servidor nem push, não é alarme), com texto genérico e o nome do tipo só por opção. No iPhone sem instalar, a tela explica. Avisos já exibidos são fechados quando os itens são marcados, o tipo é desligado, o bloco acaba ou o nome do tipo é desligado. Sem dependência nova e sem mudança no banco.

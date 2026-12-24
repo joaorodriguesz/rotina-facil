@@ -16,6 +16,7 @@ import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
+import { useFixedTop } from './useFixedTop';
 import { AboutScreen } from './screens/AboutScreen';
 import { AddScreen } from './screens/AddScreen';
 import { DayScreen } from './screens/DayScreen';
@@ -72,14 +73,15 @@ export function App() {
   const { title, view: View } = SCREENS[route];
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
-  // T-099: cada tela abre no topo; o navegador mantém a rolagem da anterior ao trocar o hash
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-  }, [route]);
+  useFixedTop();
   const [tutorial, setTutorial] = useState(false);
   // T-102: sem o aceite, nenhuma tela é montada e nada é apagado
   const [accepted, setAccepted] = useState(termsAccepted);
   useTapGuard(accepted ? 'accepted' : 'terms');
+  // T-099: quem rolou os termos até o fim não herda essa rolagem ao aceitar
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [accepted]);
   useEffect(() => watchTermsAccepted(() => setAccepted(true)), []);
   // RN-75: a primeira aba aberta é a escritora, mesmo parada numa tela que não lê o banco
   useEffect(() => void claimWriterRole(), []);

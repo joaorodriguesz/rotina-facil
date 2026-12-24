@@ -62,7 +62,8 @@ export function useDragSort(list: RefObject<HTMLUListElement | null>, onDrop: (f
 
     const scroll = () => {
       // o título fixo cobre o começo da tela e a barra de baixo, o fim
-      const top = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+      // título que rolou para fora (não fixo) não conta
+      const top = Math.max(0, document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0);
       const bottom = document.querySelector('.nav')?.getBoundingClientRect().top ?? window.innerHeight;
       // só na direção do gesto: começar o arraste junto de uma borda não rola contra o dedo
       const step = y < top + EDGE_PX && y < startClientY ? -SCROLL_PX : y > bottom - EDGE_PX && y > startClientY ? SCROLL_PX : 0;

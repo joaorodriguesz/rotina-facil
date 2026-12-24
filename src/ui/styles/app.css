@@ -10,8 +10,9 @@
   --brand-soft: #e0f2f0;
   /* altura dos itens da barra inferior; o botão fixo da Semana se apoia nela */
   --nav-height: 3.75rem;
-  /* altura do título fixo (respiro + uma linha do h1); a linha dos dias da Semana se apoia nela */
+  /* altura do título e do que fica fixo em cima; useFixedTop.ts mede e atualiza */
   --header-height: calc(env(safe-area-inset-top) + 20px + 1.925rem);
+  --fixed-top: var(--header-height);
 }
 
 *,
@@ -532,6 +533,13 @@ a.btn.back {
   background: var(--surface);
 }
 
+/* T-099: tela deitada e baixa: com texto grande, os botões presos deixariam pouco para ler; vão para o fim */
+@media (max-height: 30em) and (orientation: landscape) {
+  .terms-actions {
+    position: static;
+  }
+}
+
 /* "Sobre e privacidade" em "Mais" (T-084). */
 .about {
   margin-top: 24px;
@@ -652,17 +660,12 @@ a.btn.back {
 /* Visão da semana (tela 07). Largura: 360 px - 8 px de margem - 20 px das horas = 7 colunas de 47 px. */
 html {
   /* o foco por teclado não fica atrás do título nem da barra */
-  scroll-padding-block: var(--header-height) 80px;
+  scroll-padding-block: var(--fixed-top) 80px;
 }
 
-/* a linha dos dias (44 px) também é fixa */
-html:has(.week) {
-  scroll-padding-top: calc(var(--header-height) + 48px);
-}
-
-/* o título da Subrotina tem botões: é mais alto */
-html:has(.sub-top) {
-  scroll-padding-top: calc(env(safe-area-inset-top) + 68px);
+/* T-099: o que ficaria fixo não cabe (texto grande, nome longo, tela baixa): rola junto */
+html[data-loose-top] :is(.top, .week > span:first-child, .week-day) {
+  position: static;
 }
 
 main.week-main {
