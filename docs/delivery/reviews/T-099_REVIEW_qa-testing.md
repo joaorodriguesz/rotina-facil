@@ -1,6 +1,6 @@
 # T-099: revisão de QA
 
-Data: 2026-12-24. Revisor: qa-testing. Commit: `f0cc427` (`git diff main...HEAD`).
+Data: 2026-12-24. Revisor: qa-testing. Primeira rodada: commit `f0cc427` (`git diff main...HEAD`). Reavaliação: commit `24aa443`.
 
 ## Escopo e método
 
@@ -87,4 +87,23 @@ Chromium do Playwright (canal msedge), não o aparelho real. Texto 200% simulado
 
 Com texto a 200% e deitado (640x360), a barra inferior ocupa cerca de 120 px dos 360. Ela não foi alterada.
 
-Veredito: reprovado
+## Reavaliação (commit `24aa443`)
+
+Também estática: não executei a suíte nem o Playwright. Os números de execução do registro acima são da engenharia e não foram reproduzidos por mim. As seções "Graves" e "Menores" descrevem o estado de `f0cc427`.
+
+| Item | Conferência no código |
+|---|---|
+| G1 | Confirmado. `useFixedTop` mede o título e a linha dos dias e, acima de 30% da altura, `data-loose-top` os deixa `static`. A troca não altera a altura do leiaute, então não há oscilação. Os botões dos termos ficam `static` deitado e baixo. |
+| M1 | Confirmado. `--fixed-top` vem da altura medida e vale zero quando nada fica fixo. |
+| M2 | Confirmado. Só entrada de histórico sem marca rola ao topo; o `replaceState` de `import-notice.ts` não passa por esse caminho. |
+| M3 | Confirmado. Efeito próprio dependente de `accepted`. |
+| M4 | Confirmado que os casos existem em `scroll.spec.ts`. |
+| M5 | Confirmado o registro. A reprodução do defeito original foi feita depois da correção, contra o `src` de `main`, como está declarado. |
+
+Nenhum achado novo que bloqueie. Observações, sem ação exigida:
+
+- Com texto grande ou tela deitada, o título e os dias voltam a rolar. É a troca esperada e está no CHANGELOG.
+- Os testes de 200% da Semana medem o espaço até a barra, sem contar o botão fixo com "Desfazer". Esse botão já era fixo em `main`.
+- Continuam pendentes a confirmação no aparelho real (inclusive o texto grande do Android, que o teste só simula pela fonte raiz) e o E2E `webkit`.
+
+Veredito: aprovado
