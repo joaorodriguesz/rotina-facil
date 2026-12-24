@@ -33,6 +33,15 @@ Só `DayScreen`, `ItemsScreen`, `SheetSteps`, `SubroutineScreen`, `TasksScreen` 
 - M9. Cobertura: o título do E2E diz "remover e editar", mas não há edição desfeita; faltam testes de desfazer para confirmar revisão com vários itens (aceite: 8 itens = 1 passo), "só esta ocorrência" em unidade, subrotina e semana de transição.
 - M10. `scroll.spec.ts` e `week.spec.ts` passaram a medir sem o aviso (recarga e troca de tela). O motivo está comentado, mas falta uma verificação de que o aviso geral não cobre conteúdo com texto grande ou tela deitada.
 
+## Reavaliação (commit 8492264)
+
+Somente leitura do diff; a suíte e o Playwright não foram executados nesta revisão. O veredito pressupõe a suíte verde (unitários e E2E, inclusive os novos) no commit a mesclar.
+
+- G1, M1 a M5 e M7 a M10: correções conferidas no código. M6: aceitação adequada (sem perda de dado).
+- M3: a nova conferência continua recusando mudança em tipos, fixos, atividades, subrotina e tarefas alteradas ou criadas; a tolerância vale só para lembretes e tarefas apagadas, que o desfazer não regrava nem recria.
+- M5: a nova conferência não recusa a sequência normal da pilha.
+- Novo, menor: M11. Quando "Montar semana" só renova a cópia dos fixos, o aviso diz "Sessões colocadas na semana." e o desfazer não muda nada visível.
+
 ## Resolução
 
 | ID | Situação | Observação |
@@ -48,5 +57,6 @@ Só `DayScreen`, `ItemsScreen`, `SheetSteps`, `SubroutineScreen`, `TasksScreen` 
 | M8 | Resolvido | Dia e Semana limpam a mensagem no desfazer. |
 | M9 | Resolvido | E2E de edição desfeita; unitários de revisão com 8 itens (1 passo), só esta ocorrência, subrotina e semana de transição. |
 | M10 | Resolvido | E2E em tela deitada (640x360) e texto a 200%: o fim do conteúdo não fica sob o aviso geral. Não substitui a conferência em aparelho real. |
+| M11 | Aceito | Só o texto do aviso, em caso raro; o passo é necessário para o histórico não ser recusado (M2). |
 
-Veredito: reprovado
+Veredito: aprovado
