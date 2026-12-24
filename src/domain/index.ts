@@ -20,3 +20,4 @@ export * from './proposal';
 export * from './model/export-format';
 export * from './model/import-error';
 export * from './rules/import-warnings';
+export * from './reminders/due-reminders';
