@@ -35,4 +35,6 @@ Correção sugerida: no iPhone, usar "pode" ou "ainda não testado" nessa frase 
 | M1 | Menor | Resolvido | `myUse.iphone`: "o risco pode ser maior" |
 | M2 | Menor | Resolvido | `install.ios.export`: "tenta importar o arquivo (ainda não testado no iPhone); guarde-o" |
 
-Veredito: reprovado
+Reavaliação de `df4bd3a` por leitura do diff: G1, M1 e M2 conferidos, sem achado novo. As seções acima descrevem o estado em `33abdf6`. O resultado de E2E citado na tabela é de quem corrigiu; este revisor não executou testes.
+
+Veredito: aprovado
