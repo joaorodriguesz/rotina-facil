@@ -24,6 +24,10 @@ export function MoreScreen() {
           <Icon icon={MENU_ICONS.items} />
           {t('items.title')}
         </a>
+        <a class="btn menu" href="#/config">
+          <Icon icon={MENU_ICONS.settings} />
+          {t('settings.title')}
+        </a>
         <a class="btn menu" href="#/uso">
           <Icon icon={MENU_ICONS.myUse} />
           {t('myUse.title')}
@@ -48,7 +52,6 @@ export function MoreScreen() {
           <Icon icon={MENU_ICONS.about} />
           {t('about.menu')}
         </a>
-        <p class="hint">{t('more.emptyHint')}</p>
       </div>
       <p class="credit">{t('more.version', { version: APP_VERSION })}</p>
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}

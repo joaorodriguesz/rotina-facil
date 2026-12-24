@@ -1,0 +1,130 @@
+// T-080 (parte de E-12): Configurações (tela 15) e avisos do sistema com permissão simulada. Hoje é terça, 22/12/2026.
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { expectAccessible } from './axe';
+
+type Spy = { asked: number; shown: string[] };
+const spy = (page: Page) => page.evaluate(() => (window as unknown as { __rf: Spy }).__rf);
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+const enable = (page: Page) => page.getByRole('button', { name: 'Ativar avisos do sistema' });
+const interval = (page: Page) => page.getByRole('combobox', { name: 'Intervalo do lembrete de Trabalho' });
+
+// espera a guarda de toque duplo (500 ms), como uma pessoa
+const tap = async (target: Locator) => {
+  await target.page().waitForTimeout(600);
+  await target.click();
+};
+
+async function fake(page: Page, answer: 'granted' | 'denied') {
+  await page.addInitScript((answer) => {
+    const state: Spy = { asked: 0, shown: [] };
+    (window as unknown as { __rf: Spy }).__rf = state;
+    const api = {
+      permission: sessionStorage.getItem('perm') ?? 'default',
+      requestPermission: async () => {
+        state.asked += 1;
+        sessionStorage.setItem('perm', answer);
+        return (api.permission = answer);
+      },
+    };
+    Object.defineProperty(window, 'Notification', { value: api, configurable: true });
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+      value: async () => ({ showNotification: async (title: string) => void state.shown.push(title) }),
+      configurable: true,
+    });
+  }, answer);
+}
+
+/** Muda a hora simulada com o app visível ou fora da vista. */
+async function at(page: Page, time: string, visibility: 'visible' | 'hidden') {
+  await page.clock.setFixedTime(time);
+  await page.evaluate((v) => {
+    Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, visibility);
+}
+
+async function routine(page: Page) {
+  await page.goto('/#/texto');
+  await page.getByRole('textbox', { name: 'Sua rotina com as suas palavras' }).fill('trabalho de segunda a sexta, 9h às 18h');
+  await tap(page.getByRole('button', { name: 'Entender' }));
+  await tap(page.getByRole('button', { name: 'Confirmar 1 item' }));
+  await expect(page.getByRole('status').filter({ hasText: /salvo/ })).toBeVisible();
+  await page.evaluate(() => void (location.hash = '#/tipos'));
+  await tap(page.getByRole('link').filter({ has: page.getByText('Trabalho', { exact: true }) }));
+  const field = page.getByRole('textbox', { name: 'Novo item' });
+  await field.fill('Enviar o relatório');
+  await field.press('Enter');
+  await expect(page.getByRole('checkbox', { name: 'Enviar o relatório' })).toBeVisible();
+}
+
+test.use({ viewport: { width: 320, height: 640 } });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime('2026-12-22T08:00:00');
+});
+
+test('E-12 (parte): por Mais, liga, desliga e muda o intervalo; vale depois de recarregar e nada é pedido', async ({ page }) => {
+  await fake(page, 'granted');
+  await page.goto('/#/mais');
+  await tap(page.getByRole('main').getByRole('link', { name: 'Configurações' }));
+  await expect(heading(page)).toHaveText('Configurações');
+  const work = page.getByRole('checkbox', { name: 'Trabalho' });
+  await expect(work).toBeChecked();
+  await expect(interval(page)).toHaveValue('30');
+  await expect(interval(page).locator('option')).toHaveText(['A cada 15 minutos', 'A cada 30 minutos', 'A cada 45 minutos', 'A cada 60 minutos']);
+  await expect(page.getByRole('main')).toContainText('Com o app fechado, ou pausado pelo aparelho, ele não chega');
+  await interval(page).selectOption('45');
+  await expect(interval(page)).toHaveValue('45');
+  await page.reload();
+  await expect(interval(page)).toHaveValue('45');
+  await tap(work);
+  await expect(work).not.toBeChecked();
+  await expect(interval(page)).toHaveCount(0);
+  await page.reload();
+  await expect(work).not.toBeChecked();
+  await tap(work);
+  await expect(interval(page)).toHaveValue('45');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expectAccessible(page);
+  await page.screenshot({ path: 'test-results/shots/t080-configuracoes.png', fullPage: true });
+  expect((await spy(page)).asked).toBe(0);
+});
+
+test('D-41, D-47: permissão só no toque; aviso só com o app fora da vista, genérico ou com o nome', async ({ page }) => {
+  await fake(page, 'granted');
+  await routine(page);
+  await tap(page.getByRole('link', { name: 'Configurar lembretes e avisos' }));
+  await expect(heading(page)).toHaveText('Configurações');
+  expect((await spy(page)).asked).toBe(0);
+  await tap(enable(page));
+  await expect(page.getByRole('main')).toContainText('Situação: permitidos');
+  await expect(enable(page)).toHaveCount(0);
+  expect((await spy(page)).asked).toBe(1);
+
+  await page.evaluate(() => void (location.hash = '#/inicio'));
+  await at(page, '2026-12-22T09:00:00', 'hidden');
+  await expect.poll(async () => (await spy(page)).shown).toEqual(['RotinaFácil: você tem itens pendentes']);
+
+  await at(page, '2026-12-22T09:01:00', 'visible');
+  await page.evaluate(() => void (location.hash = '#/config'));
+  const name = page.getByRole('checkbox', { name: 'Mostrar o nome do tipo no aviso' });
+  await tap(name);
+  await expect(name).toBeChecked();
+  await at(page, '2026-12-22T09:30:00', 'hidden');
+  await expect.poll(async () => (await spy(page)).shown.at(-1)).toBe('Trabalho: 1 item pendente');
+  expect((await spy(page)).shown).toHaveLength(2);
+});
+
+test('D-41: recusada, mostra bloqueados; no iPhone sem instalar, explica e não oferece o botão', async ({ page }) => {
+  await fake(page, 'denied');
+  await page.goto('/#/config');
+  await tap(enable(page));
+  await expect(page.getByRole('main')).toContainText('Situação: bloqueados');
+  await expect(enable(page)).toHaveCount(0);
+
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' }));
+  await page.reload();
+  await expect(page.getByRole('main')).toContainText('No iPhone, avisos exigem o app na Tela de Início.');
+  await expect(enable(page)).toHaveCount(0);
+  await expectAccessible(page);
+});

@@ -29,6 +29,7 @@ import { ItemsScreen } from './screens/ItemsScreen';
 import { MyUseScreen } from './screens/MyUseScreen';
 import { NotFitScreen } from './screens/NotFitScreen';
 import { RecoveryScreen } from './screens/RecoveryScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
 import { EditTypeScreen, NewTypeScreen } from './screens/TypeFormScreen';
 import { TypesScreen } from './screens/TypesScreen';
 import { MoreScreen } from './screens/skeletons';
@@ -60,6 +61,7 @@ const SCREENS: Record<Route, { title: MessageKey; view: () => preact.JSX.Element
   convidar: { title: 'invite.title', view: InviteScreen },
   termos: { title: 'terms.title', view: TermsScreen },
   sobre: { title: 'about.menu', view: AboutScreen },
+  config: { title: 'settings.title', view: SettingsScreen },
   subrotina: { title: 'subroutine.title', view: () => <SubroutineScreen /> },
 };
 

@@ -1,6 +1,7 @@
 // Driver dos lembretes da subrotina (T-078; RF-27, RN-80..82, NFR-19): junta o relógio, os blocos de ontem e de hoje,
 // as listas e as marcas, e aplica a política pura de `domain/reminders`. Só a aba escritora grava as marcas em
-// `kv/reminders`; a somente leitura mostra a faixa sem gravar. Sem notificação do sistema nem permissão.
+// `kv/reminders`; a somente leitura mostra a faixa sem gravar. Com o app aberto mas fora da vista, o que vence vira
+// pedido de aviso do sistema (T-080), só na aba escritora e depois de gravada a marca. Nenhuma permissão é pedida aqui.
 // Cada avaliação também atualiza o número no ícone do app com os pendentes dos blocos ativos (T-079; RF-29).
 import { dueReminders, type ReminderBlock, type ReminderMark } from '../domain/reminders/due-reminders';
 import type { ColorId, IconId } from '../domain/model/type-catalog';
@@ -11,6 +12,7 @@ import { listAllActivities } from '../persistence/repositories/activities-reposi
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { setIconBadge } from '../platform/badge';
+import { pageHidden } from '../platform/notices';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
 import { claimWriterRole } from './storage-status';
@@ -32,7 +34,14 @@ export interface ReminderCard {
   readonly dismissed: boolean;
 }
 
+/** Lembretes que venceram com o app fora da vista. `withTypeName` é a opção D-47. */
+export interface DueNotice {
+  readonly withTypeName: boolean;
+  readonly types: readonly { readonly typeId: Id; readonly typeName: string; readonly count: number }[];
+}
+
 export interface ReminderOptions {
+  readonly hidden?: () => boolean;
   readonly clock?: Clock;
   readonly open?: typeof appDb;
   readonly isWriter?: () => Promise<boolean>;
@@ -44,6 +53,7 @@ export interface ReminderDriver {
   readonly store: Store<readonly ReminderCard[]>;
   refresh(): Promise<unknown>;
   dismiss(keys: readonly string[]): Promise<unknown>;
+  onNotice(listener: (notice: DueNotice) => void): () => void;
 }
 
 /** Fixos (sem os suprimidos) e sessões de ontem e de hoje; ontem pode ser da semana anterior. */
@@ -84,10 +94,11 @@ async function readMarks(db: DataDb): Promise<readonly ReminderMark[] | null> {
 const writeMarks = (db: DataDb, marks: readonly ReminderMark[]) =>
   runTransaction(db, [], 'readwrite', (tx) => tx.putReminderMarks(marks), { automatic: true });
 
-export function createReminderDriver({ clock = systemClock, open = appDb, isWriter = claimWriterRole, badge = setIconBadge }: ReminderOptions = {}): ReminderDriver {
+export function createReminderDriver({ clock = systemClock, open = appDb, isWriter = claimWriterRole, badge = setIconBadge, hidden = pageHidden }: ReminderOptions = {}): ReminderDriver {
   const store = createStore<readonly ReminderCard[]>([]);
   // fechados nesta página: é o que vale na aba somente leitura, que não grava
   const closed = new Set<string>();
+  const listeners = new Set<(notice: DueNotice) => void>();
   const keyOf = (m: ReminderMark): string => `${m.typeId}:${m.blockKey}:${m.slot}`;
 
   async function evaluate(): Promise<readonly ReminderCard[]> {
@@ -109,7 +120,17 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
       settings: settings.value.reminders,
       marks,
     });
-    if (JSON.stringify(outcome.marks) !== JSON.stringify(marks) && stored !== null && (await isWriter())) await writeMarks(db.value, outcome.marks);
+    let saved = false;
+    if (JSON.stringify(outcome.marks) !== JSON.stringify(marks) && stored !== null && (await isWriter())) saved = (await writeMarks(db.value, outcome.marks)).ok;
+    const due = outcome.reminders.filter((x) => x.due);
+    // sem a marca gravada o mesmo intervalo venceria de novo a cada avaliação
+    if (saved && due.length > 0 && hidden()) {
+      const notice: DueNotice = {
+        withTypeName: settings.value.noticeText === 'withTypeName',
+        types: due.map((x) => ({ typeId: x.typeId, typeName: types.value.types.find((y) => y.id === x.typeId)?.name ?? '', count: x.pending.length })),
+      };
+      listeners.forEach((listener) => listener(notice));
+    }
     return outcome.reminders.map(({ typeId, pending }) => {
       const mark = outcome.marks.find((m) => m.typeId === typeId)!;
       const key = keyOf(mark);
@@ -144,6 +165,10 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
   return {
     store,
     refresh: () => store.execute(step(evaluateAndCount)),
+    onNotice: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     dismiss: (keys) =>
       store.execute(
         step(async (cards) => {
