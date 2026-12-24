@@ -4,6 +4,15 @@
 - Critérios: T-079 (`TASK_BACKLOG.md`), RF-29, RN-82, SEC-32.
 - Método: leitura do diff e do código ao redor; inspeção das capturas `test-results/shots/t079-tipos.png` e `t079-iphone.png`, já existentes. A suíte e o Playwright **não** foram executados por este revisor (testes em andamento); nenhum resultado de teste é atestado aqui.
 
+## Reavaliação de `50f897f`
+
+Feita por leitura do diff, sem executar a suíte nem o Playwright. As seções abaixo descrevem o estado em `c73358f`; a situação atual está na tabela de resolução.
+
+- G1 corrigido: o texto diz que o número no ícone do app não aparece no iPhone e que a contagem fica dentro do app, também com o app instalado (sem o link "Como instalar"). CHANGELOG e E2E acompanham.
+- M1, M3 e M5 corrigidos como descrito na tabela. M2, M4 e M6 aceitos como menores em aberto; não bloqueiam.
+- Estabilização dos E2E: sem afrouxamento. `E-09` passa a esperar a marca "fechada" gravada antes de recarregar, e `addFixed` espera o tutorial sair do DOM e usa rótulos exatos. Nenhum teste foi pulado nem teve asserção removida; a única asserção trocada acompanha o texto novo.
+- Nenhum achado novo. O veredito vale pela leitura; a mesclagem ainda depende da suíte e do CI verdes no commit.
+
 ## Conferido sem defeito
 
 - Permissões: não há `requestPermission` em `src/`; `badge.ts` só chama `setAppBadge`/`clearAppBadge`. A gravação automática das marcas continua sem pedir armazenamento persistente (SEC-32).
@@ -56,4 +65,4 @@ RF-29 fala em "tela de configuração", que ainda não existe. A explicação s�
 | M5 | Menor | Resolvido | E2E: tudo marcado zera, iPhone instalado, rota sem faixa e outro dia. |
 | M6 | Menor | Aceito | A tela de configuração ainda não existe (T-080 ou posterior); até lá a explicação fica na faixa. |
 
-Veredito: reprovado
+Veredito: aprovado
