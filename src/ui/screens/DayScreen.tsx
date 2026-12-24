@@ -3,9 +3,10 @@
 // (`BlockSheet`). Nomes são dados da pessoa: só como texto (SEC-01).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { dayEntries, focusDay, gapPrefill, localNow, nowMark, shiftDay, takeFocusedDay, type DayEntry } from '../../app/day-view';
+import { dismissNotice, onUndone } from '../../app/history';
 import { setEditTarget, setNewPrefill, takeNotice, type ItemRef } from '../../app/items';
 import { loadProgress, setSubroutineTarget, type Progress } from '../../app/subroutine';
-import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+import { applyAdjust, type WeekErrorCode } from '../../app/week-adjust';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
@@ -14,12 +15,12 @@ import { useReminders } from '../components/ReminderBanner';
 import { TypeSwatch } from '../components/TypeSwatch';
 import { faChevronRight } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
-import { adjustError, type AdjustKind } from './AdjustForm';
+import { adjustError } from './AdjustForm';
 import { iconOf, markIcons, Sheet, titleOf, typeOf, type SheetState } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { progressLabel } from './subroutine-summary';
-import { UndoNotice, type Notice } from './UndoNotice';
+import { UndoNotice } from './UndoNotice';
 import { useNow } from './useNow';
 import { PX_PER_HOUR } from './week-geometry';
 
@@ -161,7 +162,6 @@ export function DayScreen() {
   });
   const [{ view, date: loaded, failed, progress = null }, setLoad] = useState<Load>({ view: null, date: null, failed: false });
   const [sheet, setSheet] = useState<SheetState | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [problem, setProblem] = useState<WeekErrorCode | null>(null);
   const [saved] = useState(takeNotice);
   const [showSaved, setShowSaved] = useState(saved !== null);
@@ -188,12 +188,20 @@ export function DayScreen() {
   }, [date]);
   // relê também quando o dia vira
   useEffect(() => load(), [load, now.date]);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setProblem(null);
+        load();
+      }),
+    [load],
+  );
   // virou a semana com a folha aberta: ela falava da semana anterior
   useEffect(() => setSheet(null), [view?.days[0]?.date]);
 
   const move = () => {
     setProblem(null);
-    setNotice(null);
+    dismissNotice();
     setShowSaved(false);
     setRemovedText(null);
   };
@@ -232,7 +240,7 @@ export function DayScreen() {
   const lock = (block: WeekBlock) => {
     if (!view || running.current) return;
     running.current = true;
-    setNotice(null);
+    dismissNotice();
     setProblem(null);
     const locked = !block.marks.includes('locked');
     const fail = (code: WeekErrorCode) => {
@@ -244,7 +252,6 @@ export function DayScreen() {
         if (outcome.status === 'error') fail(outcome.code);
         else {
           running.current = false;
-          if (outcome.status === 'saved') setNotice({ message: locked ? 'adjust.saved.lock' : 'adjust.saved.unlock', undo: outcome.undo });
         }
         load();
       },
@@ -252,16 +259,16 @@ export function DayScreen() {
     );
   };
 
-  const adjusted = (kind: AdjustKind, undo: UndoStep) => {
+  const adjusted = () => {
     setSheet(null);
     setProblem(null);
     setRemovedText(null);
-    setNotice({ message: `adjust.saved.${kind}`, undo });
     load();
   };
   const removed = (message: MessageKey) => {
     setSheet(null);
-    move();
+    setProblem(null);
+    setShowSaved(false);
     setRemovedText(message);
     load();
   };
@@ -355,14 +362,7 @@ export function DayScreen() {
         )}
       </main>
       <div class="day-notice">
-        <UndoNotice
-          notice={notice}
-          onUndone={() => {
-            setProblem(null);
-            load();
-          }}
-          onFocusLost={() => title.current?.focus({ preventScroll: true })}
-        />
+        <UndoNotice onFocusLost={() => title.current?.focus({ preventScroll: true })} />
         {problem !== null && (
           <p class="error" role="alert">
             {adjustError(problem)}

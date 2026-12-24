@@ -14,6 +14,7 @@ import { checkGridTime } from '../domain/time/grid';
 import { runTransaction, type DataDb } from '../persistence/db';
 import { STORE } from '../persistence/storage-keys';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep, type StepKind } from './history';
 import { appDb, cleanTitle } from './review';
 import { createStore } from './store';
 import type { UseCase } from './use-case';
@@ -90,6 +91,7 @@ function failure(e: unknown): TaskOutcome {
 }
 
 async function execute(
+  kind: StepKind,
   make: (deps: TaskDeps) => UseCase<readonly Task[]>,
   { clock = systemClock, open = appDb }: TaskOptions,
   extra: { overSession?: string | null; droppedTime?: boolean } = {},
@@ -104,6 +106,7 @@ async function execute(
         () => 'undone' as const,
         () => 'NO_CHANGE' as const, // qualquer recusa: a tela diz que não conseguiu desfazer
       );
+    recordStep(kind, undo);
     return { ok: true, undo, overSession: extra.overSession ?? null, droppedTime: extra.droppedTime ?? false };
   } catch (e) {
     return failure(e);
@@ -134,17 +137,22 @@ export async function saveTask(id: Id | null, input: TaskInput, options: TaskOpt
       return failure(e);
     }
   }
-  return execute((deps) => (id === null ? createTaskUseCase(deps, clean) : updateTaskUseCase(deps, id, clean)), options, { overSession });
+  return execute(
+    id === null ? 'taskAdded' : 'taskSaved',
+    (deps) => (id === null ? createTaskUseCase(deps, clean) : updateTaskUseCase(deps, id, clean)),
+    options,
+    { overSession },
+  );
 }
 
-export const removeTask = (id: Id, options: TaskOptions = {}): Promise<TaskOutcome> =>
-  execute((deps) => removeTaskUseCase(deps, id), options);
+export const removeTask = (id: Id, options: TaskOptions = {}, kind: StepKind = 'taskRemoved'): Promise<TaskOutcome> =>
+  execute(kind, (deps) => removeTaskUseCase(deps, id), options);
 
 export const setTaskDone = (id: Id, done: boolean, options: TaskOptions = {}): Promise<TaskOutcome> =>
-  execute((deps) => setTaskDoneUseCase(deps, id, done), options);
+  execute(done ? 'taskDone' : 'taskUndone', (deps) => setTaskDoneUseCase(deps, id, done), options);
 
 export const reorderTask = (id: Id, direction: -1 | 1, options: TaskOptions = {}): Promise<TaskOutcome> =>
-  execute((deps) => reorderTaskUseCase(deps, id, direction), options);
+  execute('taskOrder', (deps) => reorderTaskUseCase(deps, id, direction), options);
 
 /** RN-53 "mover para hoje": mantém o horário se hoje ele estiver livre de fixos; senão vai sem horário. */
 export async function moveTaskToToday(task: Task, options: TaskOptions = {}): Promise<TaskOutcome> {
@@ -165,7 +173,7 @@ export async function moveTaskToToday(task: Task, options: TaskOptions = {}): Pr
     }
   }
   const input = { title: task.title, date: today, start, minutes };
-  return execute((deps) => updateTaskUseCase(deps, task.id, input), options, { droppedTime });
+  return execute('taskMoved', (deps) => updateTaskUseCase(deps, task.id, input), options, { droppedTime });
 }
 
 const readCleanup = (db: DataDb) =>

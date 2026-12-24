@@ -12,10 +12,11 @@ import { listActivities } from '../persistence/repositories/activities-repositor
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import type { DataDb } from '../persistence/db';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep } from './history';
 import { appDb } from './review';
 import { createStore } from './store';
 import { buildSavedWeek, loadWeek, loadWeekContext, type WeekState } from './usecases/saved-week-use-cases';
-import { explainPlan, WeekUseCaseError } from './usecases/week-use-cases';
+import { explainPlan, WeekUseCaseError, type WeekErrorCode } from './usecases/week-use-cases';
 
 /** Semanas montadas nesta visita: sem nenhuma sessão colocada nada é gravado, e o selo precisa saber que houve tentativa. */
 const builtWeeks = new WeakMap<DataDb, Set<DateStr>>();
@@ -169,8 +170,24 @@ export async function buildWeek(date: DateStr, clock: Clock = systemClock, open:
   const deps = { db: db.value, clock };
   try {
     const store = createStore(await loadWeek(deps, date));
-    await store.execute(buildSavedWeek(deps));
-    builtWeeks.set(db.value, (builtWeeks.get(db.value) ?? new Set<DateStr>()).add(store.getState().weekStart));
+    const before = store.getState();
+    const { inverse } = await store.execute(buildSavedWeek(deps));
+    const after = store.getState();
+    const built = builtWeeks.get(db.value) ?? new Set<DateStr>();
+    const first = !built.has(after.weekStart);
+    builtWeeks.set(db.value, built.add(after.weekStart));
+    // nada mudou na semana: não há passo para desfazer (RN-64)
+    if (JSON.stringify([before.plan.sessions, before.plan.seed]) !== JSON.stringify([after.plan.sessions, after.plan.seed])) {
+      recordStep('build', async (): Promise<'undone' | WeekErrorCode> => {
+        try {
+          await createStore(await loadWeek(deps, date)).execute(inverse);
+          if (first) built.delete(after.weekStart);
+          return 'undone';
+        } catch (e) {
+          return e instanceof WeekUseCaseError ? e.code : 'DATA_ERROR';
+        }
+      });
+    }
     return 'built';
   } catch (e) {
     if (!(e instanceof WeekUseCaseError)) return 'failed';

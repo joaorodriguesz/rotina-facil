@@ -5,9 +5,10 @@
 // Proposta (T-042; RF-11, RN-25..27): travar e destravar nos detalhes; "Aceitar semana" é a ação principal depois de montada;
 // "Propor de novo" fica em "Opções" (UX: o que é raro fica no segundo toque). Todos com "Desfazer".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { dismissNotice, onUndone } from '../../app/history';
 import { setEditTarget, takeNotice, takeSavedToFit, type ItemRef } from '../../app/items';
 import { setSubroutineTarget } from '../../app/subroutine';
-import { applyAdjust, type AdjustChange, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+import { applyAdjust, type AdjustChange, type WeekErrorCode } from '../../app/week-adjust';
 import { buildWeek, focusedWeek, focusWeek, type BuildOutcome } from '../../app/week-build';
 import { filterBlocks, loadWeekView, neighborDate, type BlockMark, type WeekBlock, type WeekDay, type WeekView } from '../../app/week-view';
 import type { Id, RoutineType } from '../../domain/model/types';
@@ -16,11 +17,10 @@ import { Icon } from '../components/Icon';
 import { faCheck, faChevronRight, faCircleCheck, faClock, faLock, faPlus, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { armTapGuard } from '../tap-guard';
-import type { AdjustKind } from './AdjustForm';
 import { dayName, iconOf, markIcons, Sheet, titleOf, typeOf, type Option, type SheetState } from './BlockSheet';
 import { clockLabel, hoursLabel } from './format';
 import { TYPE_ICONS } from './ItemFields';
-import { UndoNotice, type Notice } from './UndoNotice';
+import { UndoNotice } from './UndoNotice';
 import { ICON_MIN_PX, MICRO_ICON_PX, TINY_PX, TITLE_MIN_PX, gridHeight, gridRange, hourMarks, layoutDay, type Cluster, type Placed, type Range } from './week-geometry';
 
 const monthName = (month: number): string => t(`month.${month}` as MessageKey);
@@ -220,7 +220,6 @@ export function WeekScreen() {
   const [date, setDate] = useState<DateStr | null>(focusedWeek);
   const [{ view, failed }, setLoad] = useState<Load>({ view: null, failed: false });
   const [sheet, setSheet] = useState<SheetState | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const latest = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
   const [filter, setFilter] = useState<Id | null>(null);
@@ -250,6 +249,14 @@ export function WeekScreen() {
   }, [date]);
   useEffect(() => load(), [load]);
   useEffect(() => focusWeek(null), []);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setStatus(null);
+        load();
+      }),
+    [load],
+  );
   // app instalado que ficou aberto de um dia para o outro: "hoje" é relido ao voltar
   useEffect(() => {
     const refresh = () => document.visibilityState === 'visible' && load();
@@ -262,7 +269,7 @@ export function WeekScreen() {
     if (!next) return;
     setDone(null);
     setStatus(null);
-    setNotice(null);
+    dismissNotice();
     asked.current = next;
     setDate(next);
   };
@@ -271,7 +278,7 @@ export function WeekScreen() {
     if (!view || running.current) return;
     running.current = true;
     setDone(null);
-    setNotice(null);
+    dismissNotice();
     setStatus(BUSY);
     const done = (result: BuildOutcome) => {
       running.current = false;
@@ -287,17 +294,16 @@ export function WeekScreen() {
   };
 
   /** Travar, destravar, propor de novo e aceitar: um passo cada, com "Desfazer" (RN-64). */
-  const step = (change: AdjustChange, message: MessageKey) => {
+  const step = (change: AdjustChange) => {
     if (!view || running.current) return;
     running.current = true;
     setDone(null);
-    setNotice(null);
+    dismissNotice();
     setStatus(null);
     applyAdjust(view.ref, change).then(
       (outcome) => {
         running.current = false;
-        if (outcome.status === 'saved') setNotice({ message, undo: outcome.undo });
-        else if (outcome.status === 'error') setStatus(stepStatus(change.kind, outcome.code));
+        if (outcome.status === 'error') setStatus(stepStatus(change.kind, outcome.code));
         load();
       },
       () => {
@@ -308,22 +314,20 @@ export function WeekScreen() {
   };
   const lock = (block: WeekBlock) => {
     const locked = !block.marks.includes('locked');
-    step({ kind: 'lock', sessionId: block.sessionId!, locked }, locked ? 'adjust.saved.lock' : 'adjust.saved.unlock');
+    step({ kind: 'lock', sessionId: block.sessionId!, locked });
   };
-  const repropose = () => step({ kind: 'repropose' }, 'adjust.saved.repropose');
-  const accept = () => step({ kind: 'accept' }, 'adjust.saved.accept');
+  const repropose = () => step({ kind: 'repropose' });
+  const accept = () => step({ kind: 'accept' });
 
-  const saved = (kind: AdjustKind, undo: UndoStep) => {
+  const saved = () => {
     setSheet(null);
     setDone(null);
     setStatus(null);
-    setNotice({ message: `adjust.saved.${kind}`, undo });
     load();
   };
   const removed = (message: MessageKey) => {
     setSheet(null);
     setStatus(null);
-    setNotice(null);
     setDone(message);
     load();
   };
@@ -483,14 +487,7 @@ export function WeekScreen() {
       </main>
       {view?.canBuild && (
         <div class="week-build">
-          <UndoNotice
-            notice={notice}
-            onUndone={() => {
-              setStatus(null);
-              load();
-            }}
-            onFocusLost={() => title.current?.focus({ preventScroll: true })}
-          />
+          <UndoNotice onFocusLost={() => title.current?.focus({ preventScroll: true })} />
           <div class="week-actions">
             {primary !== null && (
               <button

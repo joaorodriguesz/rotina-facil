@@ -8,9 +8,12 @@ import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import { checkTypeName, checkTypeWindows, WINDOWS_PER_TYPE_MAX } from '../domain/rules/routine-types';
 import { hasVisibleChar } from '../interpreter/apply-answers';
-import { loadTypesUsage, seedInitialTypes, type TypesState } from '../persistence/repositories/types-repository';
+import { loadTypesState, loadTypesUsage, seedInitialTypes, type TypesState } from '../persistence/repositories/types-repository';
+import type { DataDb } from '../persistence/db';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep, type StepKind } from './history';
 import { appDb, cleanTitle } from './review';
+import { createStore } from './store';
 import { createTypeUseCase, removeTypeUseCase, TypeUseCaseError, updateTypeUseCase } from './usecases/types-use-cases';
 import type { UseCase } from './use-case';
 
@@ -99,9 +102,22 @@ export async function loadTypes(clock: Clock = systemClock, open: typeof appDb =
   return loadTypesUsage(db.value);
 }
 
-async function run(useCase: UseCase<TypesState>, before: TypesState): Promise<Result<void, DataError>> {
+/** Executa o passo e o põe no desfazer da sessão (T-082). */
+async function run(kind: StepKind, db: DataDb, useCase: UseCase<TypesState>, before: TypesState): Promise<Result<void, DataError>> {
   try {
-    await useCase.run(before);
+    const store = createStore(before);
+    const { inverse } = await store.execute(useCase);
+    const after = JSON.stringify(store.getState());
+    recordStep(kind, async () => {
+      // o inverso devolve o cadastro inteiro: só age se nada mudou desde o passo
+      const current = await loadTypesState(db);
+      if (!current.ok) return 'DATA_ERROR';
+      if (JSON.stringify(current.value) !== after) return 'UNDO_CONFLICT';
+      return store.execute(inverse).then(
+        () => 'undone' as const,
+        () => 'NO_CHANGE' as const,
+      );
+    });
     return ok(undefined);
   } catch (e) {
     if (e instanceof TypeUseCaseError) return err(e.error);
@@ -126,7 +142,7 @@ export async function saveType(
     iconId: draft.iconId,
     windows: complete(draft.windows).map(({ start, end }) => ({ start, end })),
   };
-  return run(editing === null ? createTypeUseCase(deps, input) : updateTypeUseCase(deps, editing, input), types.state);
+  return run('typeSaved', db.value, editing === null ? createTypeUseCase(deps, input) : updateTypeUseCase(deps, editing, input), types.state);
 }
 
 export async function removeType(
@@ -138,7 +154,7 @@ export async function removeType(
 ): Promise<Result<void, DataError>> {
   const db = await open();
   if (!db.ok) return db;
-  return run(removeTypeUseCase({ db: db.value, clock }, id, destinationId ?? undefined), types.state);
+  return run('typeRemoved', db.value, removeTypeUseCase({ db: db.value, clock }, id, destinationId ?? undefined), types.state);
 }
 
 // Passagem entre a lista e o formulário: só em memória (o hash não leva dado, SEC-01).

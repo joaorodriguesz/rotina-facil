@@ -5,7 +5,7 @@ export function Screen({ title, children }: { title: string; children: Component
   return (
     <>
       <header class="top">
-        <h1>{title}</h1>
+        <h1 tabIndex={-1}>{title}</h1>
       </header>
       <main>{children}</main>
     </>
