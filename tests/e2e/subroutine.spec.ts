@@ -110,7 +110,10 @@ test('RF-25: criar, marcar, desmarcar, reordenar, apagar e "Desmarcar todos", a 
   await check(page, 't051-21-lista');
 
   await tap(button(page, 'Editar'));
+  await expect(button(page, 'Subir Falar com a equipe')).toHaveCount(0);
+  await tap(button(page, 'Mover <i>Separar material</i>'));
   await expect(button(page, 'Subir <i>Separar material</i>')).toBeDisabled();
+  await tap(button(page, 'Mover Falar com a equipe'));
   await tap(button(page, 'Subir Falar com a equipe'));
   await expect(page.getByRole('listitem').first()).toContainText('Falar com a equipe');
   await tap(button(page, 'Editar Falar com a equipe'));
@@ -206,4 +209,141 @@ test('D-39: abre pelo cartão no Dia e pelo atalho em Tarefas', async ({ page })
   await expect(heading(page)).toHaveText('Tipos');
   await tap(row(page, 'Trabalho'));
   await expect(box(page, 'Abrir a agenda')).toBeVisible();
+});
+
+// T-103: ordem pela alça. Lista de `count` itens aberta em modo "Editar".
+const sortable = async (page: Page, count: number) => {
+  await tap(row(page, 'Trabalho'));
+  for (let i = 1; i <= count; i++) await add(page, `Item ${i}`);
+  await tap(button(page, 'Editar'));
+};
+
+const order = async (page: Page) => (await stored(page)).map((s) => s.replace('1:', ''));
+const handle = (page: Page, name: string) => button(page, `Mover ${name}`);
+
+const middle = async (target: Locator) => {
+  const bounds = (await target.boundingBox())!;
+  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+};
+
+test('T-103: a alça abre "Subir" e "Descer", o teclado reordena com anúncio, "Desfazer" continua e a ordem persiste, a 320 px', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await sortable(page, 3);
+  const announced = page.getByRole('status').filter({ hasText: 'posição' });
+
+  await tap(handle(page, 'Item 3'));
+  await expect(handle(page, 'Item 3')).toHaveAttribute('aria-expanded', 'true');
+  await expect(button(page, 'Descer Item 3')).toBeDisabled();
+  await check(page, 't103-menu');
+  await tap(button(page, 'Subir Item 3'));
+  await expect(announced).toHaveText('Item 3: posição 2 de 3.');
+  await expect(handle(page, 'Item 3')).toBeFocused();
+  await expect(button(page, 'Subir Item 3')).toHaveCount(0);
+  expect(await order(page)).toEqual(['Item 1', 'Item 3', 'Item 2']);
+
+  // setas na alça: o foco acompanha o item, sem passar pelo "Desfazer"
+  await page.keyboard.press('ArrowUp');
+  await expect(announced).toHaveText('Item 3: posição 1 de 3.');
+  await expect(handle(page, 'Item 3')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('status').filter({ hasText: 'já é o primeiro' })).toHaveText('Item 3 já é o primeiro.');
+  await page.keyboard.press('ArrowDown');
+  await expect(announced).toHaveText('Item 3: posição 2 de 3.');
+  await expect(handle(page, 'Item 3')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Subir Item 3')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Subir Item 3')).toHaveCount(0);
+
+  await tap(button(page, 'Desfazer'));
+  await expect(page.getByRole('listitem').first()).toContainText('Item 3');
+  expect(await order(page)).toEqual(['Item 3', 'Item 1', 'Item 2']);
+
+  await context.setOffline(false);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  requests = [];
+  expect(await order(page)).toEqual(['Item 3', 'Item 1', 'Item 2']);
+});
+
+test.describe('T-103: arraste por toque', () => {
+  test.use({ hasTouch: true });
+  // toques de verdade (com `touch-action` e `pointercancel`) só pelo protocolo do Chromium
+  test.skip(({ browserName }) => browserName !== 'chromium', 'toque sintetizado pelo protocolo do Chromium');
+
+  const touch = async (page: Page) => {
+    const session = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', point?: { x: number; y: number }) =>
+      session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    return {
+      send,
+      async drag(from: { x: number; y: number }, to: { x: number; y: number }) {
+        await send('touchStart', from);
+        for (let i = 1; i <= 10; i++) await send('touchMove', { x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 });
+      },
+    };
+  };
+
+  test('arrasta pela alça, desiste com Esc e com toque cancelado, e "Desfazer" volta', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await sortable(page, 3);
+    const finger = await touch(page);
+    const rows = page.getByRole('listitem');
+    await page.waitForTimeout(600);
+
+    for (const giveUp of ['Esc', 'cancel']) {
+      await finger.drag(await middle(handle(page, 'Item 3')), await middle(handle(page, 'Item 1')));
+      await expect(rows.nth(2)).toHaveClass(/dragging/);
+      if (giveUp === 'Esc') {
+        await page.keyboard.press('Escape');
+        await finger.send('touchEnd');
+      } else await finger.send('touchCancel');
+      await expect(page.locator('.sorting, .dragging')).toHaveCount(0);
+      expect(await order(page)).toEqual(['Item 1', 'Item 2', 'Item 3']);
+    }
+
+    const target = await middle(handle(page, 'Item 1'));
+    await finger.drag(await middle(handle(page, 'Item 3')), { x: target.x, y: target.y - 20 });
+    await check(page, 't103-arrastando');
+    await finger.send('touchEnd');
+    await expect(rows.first()).toContainText('Item 3');
+    await expect(page.locator('.sorting, .dragging')).toHaveCount(0);
+    await expect(page.getByText('Ordem alterada.')).toBeVisible();
+    // soltar o arraste não abre o menu
+    await expect(button(page, 'Subir Item 3')).toHaveCount(0);
+    expect(await order(page)).toEqual(['Item 3', 'Item 1', 'Item 2']);
+
+    await tap(button(page, 'Desfazer'));
+    await expect(rows.first()).toContainText('Item 1');
+    expect(await order(page)).toEqual(['Item 1', 'Item 2', 'Item 3']);
+  });
+
+  test('perto da borda a página rola sozinha; fora da alça o dedo rola a página sem reordenar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await sortable(page, 8);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const finger = await touch(page);
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    await page.waitForTimeout(600);
+
+    const name = await middle(page.getByText('Item 2', { exact: true }));
+    await finger.drag(name, { x: name.x, y: name.y - 150 });
+    await finger.send('touchEnd');
+    await expect.poll(scrolled).toBeGreaterThan(0);
+    expect((await order(page))[0]).toBe('Item 1');
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(600);
+    const nav = (await page.getByRole('navigation').boundingBox())!;
+    const start = await middle(handle(page, 'Item 1'));
+    await finger.drag(start, { x: start.x, y: nav.y - 10 });
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    await expect.poll(scrolled).toBeGreaterThanOrEqual(end - 1);
+    await finger.send('touchEnd');
+    await expect(page.getByRole('listitem').last()).toContainText('Item 1');
+    expect((await order(page)).at(-1)).toBe('Item 1');
+  });
 });

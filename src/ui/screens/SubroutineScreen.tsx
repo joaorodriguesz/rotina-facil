@@ -1,7 +1,7 @@
-// Tela 21, subrotina de um tipo (T-051; RF-25, RN-77, RN-78, D-39). Marcar e adicionar na lista; "Editar" mostra subir,
-// descer, mudar o texto e apagar. Marcar, apagar e "Desmarcar todos" têm "Desfazer". Textos são dados da pessoa: só como
-// texto (SEC-01).
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+// Tela 21, subrotina de um tipo (T-051, T-103; RF-25, RN-77, RN-78, D-39). Marcar e adicionar na lista; "Editar" mostra a
+// alça de ordem (arrastar, tocar para "Subir"/"Descer" ou setas do teclado), mudar o texto e apagar. Marcar, reordenar,
+// apagar e "Desmarcar todos" têm "Desfazer". Textos são dados da pessoa: só como texto (SEC-01).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { loadTypes, setTypeTarget } from '../../app/routine-types';
 import {
   addItem,
@@ -19,8 +19,9 @@ import {
 } from '../../app/subroutine';
 import type { ChecklistItem, Id, RoutineType } from '../../domain/model/types';
 import { Icon } from '../components/Icon';
-import { faArrowDown, faArrowLeft, faArrowUp, faPlus, faTrashCan, faTriangleExclamation } from '../icons/fa-solid';
+import { faArrowDown, faArrowLeft, faArrowUp, faBars, faPlus, faTrashCan, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
+import { useDragSort } from '../useDragSort';
 import { useUnsaved } from '../useUnsaved';
 import { hasPreviousScreen } from '../routes';
 import { useTapGuard } from '../tap-guard';
@@ -148,6 +149,11 @@ function List({ typeId }: { typeId: Id }) {
   const busy = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState<Id | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const sortable = useRef<HTMLUListElement>(null);
+  const refocus = useRef<Id | null>(null);
+  const drag = useDragSort(sortable, (from, to) => void move(from, to));
 
   const load = useCallback(async () => {
     const [types, list] = [await loadTypes(), await loadTypeItems(typeId)];
@@ -166,7 +172,7 @@ function List({ typeId }: { typeId: Id }) {
   // o que muda sob o dedo não recebe o segundo toque
   useTapGuard(`${editing}:${renaming}:${(items ?? []).map((i) => i.id).join()}`);
 
-  const act = async (work: () => Promise<ItemOutcome>, done?: MessageKey) => {
+  const act = async (work: () => Promise<ItemOutcome>, done?: MessageKey, keepFocus = false) => {
     if (busy.current) return false;
     busy.current = true;
     setProblem(null);
@@ -178,8 +184,30 @@ function List({ typeId }: { typeId: Id }) {
       return false;
     }
     // sem aviso novo, o anterior sai: desfazer depois de outra mudança seria recusado
-    setNotice(done ? { message: done, undo: outcome.undo } : null);
+    setNotice(done ? { message: done, undo: outcome.undo, keepFocus } : null);
     return true;
+  };
+
+  // a lista nova chegou: solta o deslocamento do arraste e devolve o foco à alça que se moveu
+  useLayoutEffect(() => {
+    drag.cancel();
+    drag.reset();
+    const id = refocus.current;
+    refocus.current = null;
+    if (id !== null) sortable.current?.querySelector<HTMLElement>(`[data-handle="${id}"]`)?.focus();
+  }, [items]);
+
+  const move = async (from: number, to: number) => {
+    const item = items?.[from];
+    if (!item || busy.current) return drag.reset();
+    const name = item.text;
+    const total = items.length;
+    if (to < 0 || to >= total) return setAnnouncement(t(to < 0 ? 'subroutine.first' : 'subroutine.last', { name }));
+    refocus.current = item.id;
+    setMenu(null);
+    if (await act(() => moveItem(item.id, to), 'subroutine.moved', true)) {
+      setAnnouncement(t('subroutine.position', { name, position: to + 1, total }));
+    } else drag.reset();
   };
 
   const add = async (event: Event) => {
@@ -191,6 +219,7 @@ function List({ typeId }: { typeId: Id }) {
   const toggleMode = () => {
     setEditing(!editing);
     setRenaming(null);
+    setMenu(null);
     setProblem(null);
   };
 
@@ -240,22 +269,59 @@ function List({ typeId }: { typeId: Id }) {
       );
     }
     return (
-      <li key={item.id} class={item.done ? 'task done' : 'task'}>
-        <p class="task-name">{name}</p>
-        <div class="task-actions">
-          <button type="button" class="btn" disabled={index === 0} aria-label={t('tasks.up', { name })} onClick={() => void act(() => moveItem(item.id, -1))}>
-            <Icon icon={faArrowUp} />
+      <li key={item.id} class={item.done ? 'task done sortable' : 'task sortable'}>
+        <div class="sort-head">
+          <button
+            type="button"
+            class="btn quiet drag-handle"
+            data-handle={item.id}
+            aria-label={t('subroutine.handle', { name })}
+            aria-expanded={menu === item.id}
+            aria-describedby={list.length > 1 ? 'sort-hint' : undefined}
+            onPointerDown={(e) => drag.start(e, index)}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={(e) => {
+              if (!drag.isDragClick(e)) setMenu(menu === item.id ? null : item.id);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setMenu(null);
+              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+              e.preventDefault();
+              void move(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+            }}
+          >
+            <Icon icon={faBars} />
           </button>
+          <p class="task-name">{name}</p>
+        </div>
+        {menu === item.id && (
+          <div class="actions sort-menu">
+            <button type="button" class="btn" disabled={index === 0} aria-label={t('tasks.up', { name })} onClick={() => void move(index, index - 1)}>
+              <Icon icon={faArrowUp} />
+              {t('subroutine.up')}
+            </button>
+            <button
+              type="button"
+              class="btn"
+              disabled={index === list.length - 1}
+              aria-label={t('tasks.down', { name })}
+              onClick={() => void move(index, index + 1)}
+            >
+              <Icon icon={faArrowDown} />
+              {t('subroutine.down')}
+            </button>
+          </div>
+        )}
+        <div class="task-actions">
           <button
             type="button"
             class="btn"
-            disabled={index === list.length - 1}
-            aria-label={t('tasks.down', { name })}
-            onClick={() => void act(() => moveItem(item.id, 1))}
+            aria-label={t('review.editItem', { name })}
+            onClick={() => {
+              setMenu(null);
+              setRenaming(item.id);
+            }}
           >
-            <Icon icon={faArrowDown} />
-          </button>
-          <button type="button" class="btn" aria-label={t('review.editItem', { name })} onClick={() => setRenaming(item.id)}>
             {t('review.edit')}
           </button>
           <button
@@ -304,7 +370,17 @@ function List({ typeId }: { typeId: Id }) {
           {list.length > 0 && (
             <>
               <p class="hint">{progressLabel({ pending, total: list.length })}</p>
-              <ul class="task-list">{list.map(row)}</ul>
+              {editing && list.length > 1 && (
+                <p class="hint" id="sort-hint">
+                  {t('subroutine.sortHint')}
+                </p>
+              )}
+              <ul class="task-list" ref={sortable}>
+                {list.map(row)}
+              </ul>
+              <p class="sr-only" role="status">
+                {announcement}
+              </p>
             </>
           )}
           {items && !editing && (

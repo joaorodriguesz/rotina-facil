@@ -119,8 +119,9 @@ export const setItemDone = (id: Id, done: boolean, options: SubroutineOptions = 
 export const removeItem = (id: Id, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
   execute((deps) => removeSubroutineItemUseCase(deps, id), options);
 
-export const moveItem = (id: Id, direction: -1 | 1, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
-  execute((deps) => reorderSubroutineItemUseCase(deps, id, direction), options);
+/** `to`: posição de destino na lista do tipo, a partir de 0. */
+export const moveItem = (id: Id, to: number, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
+  execute((deps) => reorderSubroutineItemUseCase(deps, id, to), options);
 
 export const uncheckAll = (typeId: Id, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
   execute((deps) => uncheckAllSubroutineUseCase(deps, typeId), options);

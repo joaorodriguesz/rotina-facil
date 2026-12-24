@@ -6,6 +6,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 
 ## [Unreleased]
 
+### Alterado
+- T-103 (pedido de João; RN-78): na Subrotina, em "Editar", a ordem muda arrastando pela alça de cada item, no lugar das setas sempre visíveis. Tocar na alça abre "Subir" e "Descer"; no teclado, as setas na alça movem o item; a posição nova é anunciada ao leitor de tela. A página rola sozinha nas bordas, Esc desiste do arraste e reordenar passou a ter "Desfazer". Sem dependência nova.
+
 ### Corrigido
 - Importar (tela 16): o foco em "Cancelar" é aplicado junto com o resumo. Antes chegava um instante depois e podia tirar o foco de "Substituir tudo", e o Enter cancelava sem aviso (causa da falha intermitente do E2E E-06).
 

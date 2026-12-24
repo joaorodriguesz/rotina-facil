@@ -8,6 +8,8 @@ const UNDO_MS = 10_000;
 export interface Notice {
   readonly message: MessageKey;
   readonly undo: UndoStep;
+  /** O foco fica onde está (reordenar pelo teclado segue na alça); o "Desfazer" continua alcançável. */
+  readonly keepFocus?: boolean;
 }
 
 const undoMessage = (code: WeekErrorCode): MessageKey => {
@@ -36,7 +38,7 @@ export function UndoNotice({ notice, onUndone, onFocusLost }: Props) {
     expired.current = false;
     busy.current = false;
     // o botão é fixo na tela: sem rolar, senão o `scroll-padding` tira da vista o que a pessoa tocou
-    button.current?.focus({ preventScroll: true });
+    if (!notice.keepFocus) button.current?.focus({ preventScroll: true });
     const timer = setTimeout(() => {
       expired.current = true;
       if (button.current?.matches(':focus-visible')) return;

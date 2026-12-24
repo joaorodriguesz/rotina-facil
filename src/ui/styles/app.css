@@ -2058,3 +2058,54 @@ html:has(.day-notice .notice.on) {
 .home-empty .warn {
   color: #78350f;
 }
+
+/* Reordenar a subrotina pela alça (T-103). `touch-action` só na alça: o resto da linha continua rolando a página. */
+.sort-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sort-head p.task-name {
+  margin: 0;
+}
+
+.btn.quiet.drag-handle {
+  flex: none;
+  align-self: center;
+  padding: 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+.sort-menu {
+  padding-block: 8px;
+}
+
+.task-list.sorting {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grabbing;
+}
+
+.task-list.sorting .sortable {
+  position: relative;
+  transform: translateY(var(--drag-y, 0));
+  transition: transform 0.15s;
+  background: var(--surface);
+}
+
+.task-list.sorting .sortable.dragging {
+  z-index: 1;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 25%);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-list.sorting .sortable {
+    transition: none;
+  }
+}
