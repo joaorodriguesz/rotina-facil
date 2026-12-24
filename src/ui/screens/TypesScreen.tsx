@@ -1,6 +1,7 @@
 // Tela 14, Tipos de rotina (T-036; RF-12, RN-40..43, D-34). Cada linha abre a subrotina (21), onde fica "Editar tipo"; cor sempre com ícone e nome.
 // Nomes são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { loadTypes, takeTypeNotice, TYPES_MAX, type Types } from '../../app/routine-types';
 import { loadProgress, setSubroutineTarget, type Progress } from '../../app/subroutine';
 import type { Id } from '../../domain/model/types';
@@ -16,9 +17,20 @@ export function TypesScreen() {
   const [types, setTypes] = useState<Types | null>(null);
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState<ReadonlyMap<Id, Progress> | null>(null);
-  const [done] = useState(takeTypeNotice);
+  const [done, setDone] = useState(takeTypeNotice);
   const reminders = useReminders();
   const status = useRef<HTMLParagraphElement>(null);
+
+  // muda a cada desfazer: a lista é relida e "Tipo gravado" deixa de valer
+  const [version, setVersion] = useState(0);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setDone(null);
+        setVersion((n) => n + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -35,7 +47,7 @@ export function TypesScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [version]);
   useEffect(() => {
     if (done) status.current?.focus();
   }, []);

@@ -14,6 +14,7 @@ import {
   type ExportFile,
   type ImportSummary,
 } from '../../app/exchange';
+import { onUndone } from '../../app/history';
 import { loadReminderInterval, saveReminderInterval } from '../../app/export-reminder';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
@@ -99,6 +100,17 @@ export function ExportSection({ withInterval = true }: { withInterval?: boolean 
   const [attempt, setAttempt] = useState(0);
   // copiar não prova que a pessoa guardou o texto (T-058, M2): só conta quando ela confirma
   const [copied, setCopied] = useState(false);
+  // o arquivo pronto é o de antes do desfazer: prepara de novo
+  useEffect(
+    () =>
+      onUndone(() => {
+        setFile(undefined);
+        setResult(null);
+        setCopied(false);
+        setAttempt((n) => n + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;

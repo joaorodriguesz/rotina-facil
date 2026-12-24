@@ -18,6 +18,9 @@ async function seedWeek(page: Page) {
   await button(page, 'Confirmar 3 itens').click();
   await nav(page, 'Semana').click();
   await expect(button(page, 'Montar semana')).toBeVisible();
+  // T-082: recarrega para medir a tela sem o aviso de 10 s
+  await page.reload();
+  await expect(button(page, 'Montar semana')).toBeVisible();
 }
 
 /** Nada cobre o centro do elemento: é ele (ou um filho dele) que receberia o toque. */

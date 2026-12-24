@@ -3,6 +3,7 @@
 // nas demais telas sem formulário, sem faixa; nos formulários e em exportar ou apagar nem se consulta o banco. Com formulário em
 // edição, não aparece nem muda. Com os avisos do sistema permitidos (T-080), a conta segue com o app fora da vista. Textos dos itens são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { reminderDriver, type ReminderCard } from '../../app/reminders';
 import { setSubroutineTarget } from '../../app/subroutine';
 import { isIos } from '../../app/install';
@@ -45,6 +46,9 @@ export function ReminderBanner({ route }: { route: Route }) {
   const active = ROUTES_WITH_REMINDERS.includes(route);
   const [shown, setShown] = useState<readonly ReminderCard[]>([]);
   const { installed } = useInstall();
+
+  // o desfazer muda itens e tipos em qualquer tela: a conta e o número do ícone são refeitos
+  useEffect(() => onUndone(() => void reminderDriver.refresh().catch(() => undefined)), []);
 
   // D-47: texto genérico por padrão; o nome do tipo só pela opção
   useEffect(
