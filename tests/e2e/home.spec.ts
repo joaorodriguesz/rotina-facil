@@ -123,8 +123,11 @@ test('lembrete do que não coube leva aos motivos', async ({ page }) => {
 test('o que vira a noite mostra o fim real em Agora, não 24:00', async ({ page }) => {
   await enter(page, 'trabalho terça das 22h às 6h', 1);
   await nav(page, 'Início').click();
-  await at(page, '2026-12-22T23:00:00');
-  await expect(summary(page)).toContainText('trabalho, até 06:00 de amanhã');
+  // A tela pode ainda não estar ouvindo o "visibilitychange" logo após a navegação: repete o aviso.
+  await expect(async () => {
+    await at(page, '2026-12-22T23:00:00');
+    await expect(summary(page)).toContainText('trabalho, até 06:00 de amanhã', { timeout: 500 });
+  }).toPass();
   await expect(summary(page)).not.toContainText('24:00');
   await at(page, '2026-12-23T01:00:00');
   await expect(summary(page)).toContainText('trabalho, até 06:00');
