@@ -10,7 +10,8 @@ import { focusWeek } from '../../app/week-build';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
-import { faCalendarDay, faCalendarWeek, faPlus, faTriangleExclamation } from '../icons/fa-solid';
+import { openSubroutine, reminderTitle, useReminders } from '../components/ReminderBanner';
+import { faCalendarDay, faCalendarWeek, faListCheck, faPlus, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { iconOf, markIcons, titleOf, typeOf } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
@@ -80,11 +81,23 @@ function ReminderText({ text, cta }: { text: string; cta: string }) {
 
 function Reminders({ view }: { view: WeekView }) {
   const reminders = weekReminders(view);
-  if (reminders.length === 0) return null;
+  // o lembrete ativo da subrotina também fica aqui, mesmo com a faixa fechada (D-83)
+  const subroutine = useReminders();
+  if (reminders.length === 0 && subroutine.length === 0) return null;
   return (
     <section aria-labelledby="home-reminders">
       <h2 id="home-reminders">{t('home.reminders')}</h2>
       <ul class="home-list">
+        {subroutine.map((card) => (
+          <li key={`sub-${card.typeId}`}>
+            <a class="home-reminder" href="#/subrotina" onClick={() => openSubroutine(card.typeId)}>
+              <Icon icon={faListCheck} />
+              <span>
+                {reminderTitle(card)} <strong>{t('subReminder.open')}</strong>
+              </span>
+            </a>
+          </li>
+        ))}
         {reminders.map((reminder) => (
           <li key={reminder}>
             {reminder === 'not-fit' ? (

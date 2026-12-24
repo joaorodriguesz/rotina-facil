@@ -56,6 +56,8 @@ export const KV_KEY = {
   usage: 'usage',
   meta: 'meta',
   device: 'device',
+  /** Marcas dos lembretes da subrotina (T-078): chave própria, para a versão anterior continuar lendo `device`. */
+  reminders: 'reminders',
   /** ID da cópia de segurança cuja substituição foi confirmada (SEC-34). */
   replaced: 'replaced',
 } as const;

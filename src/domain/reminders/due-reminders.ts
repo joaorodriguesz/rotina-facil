@@ -36,6 +36,8 @@ export interface ReminderMark {
   readonly intervalMin: number;
   /** Fim do bloco, em minutos de parede desde 1970-01-01: depois dele a marca é podada. */
   readonly endsAt: number;
+  /** A pessoa fechou a faixa deste intervalo (T-078): o aviso seguinte nasce sem a marca. */
+  readonly dismissed?: true;
 }
 
 export interface ActiveReminder {

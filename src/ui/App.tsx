@@ -7,6 +7,7 @@ import { needsTutorial } from '../app/tutorial';
 import { BottomNav } from './components/BottomNav';
 import { ExportReminder } from './components/ExportReminder';
 import { ImportedNotice } from './components/ImportedNotice';
+import { ReminderBanner } from './components/ReminderBanner';
 import { Screen } from './components/Screen';
 import { StorageNotice } from './components/StorageNotice';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -119,6 +120,7 @@ export function App() {
       <ImportedNotice />
       <UpdateNotice />
       {(route === 'inicio' || route === 'semana') && <ExportReminder key={route} />}
+      <ReminderBanner route={route} />
       <View />
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}

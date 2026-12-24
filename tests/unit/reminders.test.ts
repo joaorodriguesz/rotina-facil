@@ -23,7 +23,7 @@ interface World {
   settings?: readonly ReminderSetting[];
 }
 
-/** Driver falso: guarda as marcas entre avaliações (como `kv/device.reminderState`, gravado em JSON). */
+/** Driver falso: guarda as marcas entre avaliações (como `kv/reminders`, gravado em JSON). */
 function driver(world: World = {}) {
   let marks: readonly ReminderMark[] = [];
   const tick = (time: string, over: World & { date?: string; seconds?: number } = {}) => {

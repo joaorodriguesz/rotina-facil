@@ -1800,6 +1800,47 @@ html:has(.day-notice .notice.on) {
   gap: 8px;
 }
 
+/* T-078: faixa da subrotina (tela 23), no fluxo, no topo: não cobre nada. */
+.sub-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: calc(8px + env(safe-area-inset-top)) 16px 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.sub-reminder p,
+.sub-reminder ul {
+  margin: 0;
+}
+
+.sub-reminder ul {
+  padding-left: 18px;
+}
+
+.sub-reminder .reminder-actions .btn {
+  border-color: var(--surface);
+  background: transparent;
+  color: var(--surface);
+}
+
+.sub-reminder .reminder-actions .btn.primary {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sub-reminder :focus-visible {
+  outline-color: var(--surface);
+}
+
+.sub-reminder .hint {
+  color: var(--line);
+}
+
 /* tarefas do dia (tela 13, T-046) */
 .task-form {
   display: flex;
