@@ -492,6 +492,11 @@ a.btn.back {
   font-size: 1.0625rem;
 }
 
+/* "Sobre e privacidade" em "Mais" (T-084). */
+.about {
+  margin-top: 24px;
+}
+
 .card h3 {
   margin: 0;
   font-size: 1rem;
