@@ -48,5 +48,14 @@
 | M5 | Menor | Corrigido | Frase movida para a coluna de regras. |
 | M6 | Menor | Aceito | Risco baixo; registrado no D-87. |
 | M7 | Menor | Aceito em parte | Cobertos: virada de ano, duas trocas seguidas e meta proporcional. Lembretes, Início, `freeStarts`, marca na tela Dia e semana passada sem marca usam os mesmos `away`/`weekBlocks` já testados; ficam sem teste próprio. |
+| M8 | Menor | Aberto | Novo na reavaliação (abaixo). |
 
-Veredito: reprovado
+## Reavaliação (commit `6b098b0`, 2026-12-24)
+
+Somente leitura do diff. A suíte e o Playwright **não** foram executados por esta revisão, inclusive os testes novos: a aprovação vale com essa execução passando.
+
+G1, G2 e G3 estão corrigidos no código, e a tabela acima confere com o diff. M2 aceito sem objeção. Um menor novo:
+
+- **M8. Janela só com dias passados perde o "Desfazer" na Semana.** Com `canBuild` falso, `WeekScreen.tsx` não desenha a barra `week-build`, onde fica o `UndoNotice`. A janela, porém, não é "passada" e os blocos continuam editáveis. Reproduzir: semana de transição gravada com sessão; depois do último dia próprio, e antes do fim da janela, remover a sessão pela Semana. Não aparece "Desfazer". Caso raro.
+
+Veredito: aprovado
