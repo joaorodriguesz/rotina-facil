@@ -32,7 +32,7 @@ import { UndoNotice, type Notice } from './UndoNotice';
 const problemText = (problem: ItemProblem): string => t(`subroutine.error.${problem}` as MessageKey, { max: ITEM_TEXT_MAX, items: ITEMS_MAX });
 const isTextProblem = (problem: ItemProblem | null): boolean => problem?.startsWith('text') ?? false;
 
-function Problem({ problem, id }: { problem: ItemProblem; id?: string }) {
+export function Problem({ problem, id }: { problem: ItemProblem; id?: string }) {
   return (
     <p class="error" role="alert" id={id}>
       <Icon icon={faTriangleExclamation} />

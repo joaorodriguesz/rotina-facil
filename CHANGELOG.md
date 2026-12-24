@@ -6,6 +6,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 
 ## [Unreleased]
 
+### Adicionado
+- T-104 (pedido de João; RF-25, RN-78): tocar num item na Semana ou no Dia mostra, abaixo das informações, os passos da subrotina do tipo, com caixas para marcar, "Desfazer" e atalho para criar ou editar a lista. Blocos agrupados mostram uma lista por tipo; semana passada e aba só de leitura são só consulta. Lista longa rola dentro da folha, com "Fechar" sempre à mão. Sem dependência nova.
+
 ### Alterado
 - T-103 (pedido de João; RN-78): na Subrotina, em "Editar", a ordem muda arrastando pela alça de cada item, no lugar das setas sempre visíveis. Tocar na alça abre "Subir" e "Descer"; no teclado, as setas na alça movem o item; a posição nova é anunciada ao leitor de tela. A página rola sozinha nas bordas, Esc desiste do arraste e reordenar passou a ter "Desfazer". Sem dependência nova.
 
