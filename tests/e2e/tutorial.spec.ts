@@ -13,10 +13,8 @@ const TITLES = [
   'Mais: o resto',
   'Subrotina: passos',
   'Marque o que fez',
-  'Lembretes',
-  'Seus dados',
-  'Cadastre: o que é',
-  'Cadastre: quando',
+  'Lembretes e dados',
+  'Primeiro cadastro',
   'Encaixe o resto',
 ];
 const FIRST = 'Cadastrar minha primeira rotina';
@@ -178,6 +176,38 @@ test('rever em "Mais" começa do primeiro passo e devolve o foco', async ({ page
   await expect(button(page, 'Rever o tutorial')).toBeFocused();
 });
 
+test.describe('iPhone sem o app instalado (simulado pelo user agent)', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' });
+  const WARNING = 'instale antes de cadastrar a rotina';
+
+  test('avisa nos passos de dados e final, e o botão principal leva a instalar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await advanceTo(page, 'Lembretes e dados');
+    await expect(dialog(page)).toContainText(WARNING);
+    await button(page, 'Próximo').click();
+    await expect(dialog(page)).not.toContainText(WARNING);
+    await button(page, 'Próximo').click();
+    await expect(dialog(page)).toContainText(WARNING);
+    const primary = button(page, 'Instalar no celular');
+    await expect(primary).toHaveClass(/primary/);
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    await expect(button(page, FIRST)).toBeInViewport({ ratio: 1 });
+    await expect(button(page, FIRST)).not.toHaveClass(/primary/);
+    await expectAccessible(page);
+    await page.screenshot({ path: 'test-results/shots/t097-iphone-final.png' });
+    await primary.click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await mark(page)).toBe('1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Instalar no celular' })).toBeVisible();
+  });
+
+  test('o cadastro continua disponível como ação secundária', async ({ page }) => {
+    await advanceTo(page, 'Encaixe o resto');
+    await button(page, FIRST).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Adicionar' })).toBeVisible();
+  });
+});
+
 test('quem já tem itens cadastrados e não tem a marca não é interrompido', async ({ page }) => {
   await button(page, 'Pular').click();
   await page.evaluate(() => void (location.hash = '#/texto'));
@@ -187,4 +217,9 @@ test('quem já tem itens cadastrados e não tem a marca não é interrompido', a
   await expect(page.getByRole('status')).toContainText('salvo');
   await page.evaluate(() => localStorage.clear());
   await reloadClean(page);
+  // ao rever, o último botão não fala em "primeira rotina"
+  await page.getByRole('navigation').getByRole('link', { name: 'Mais', exact: true }).click();
+  await button(page, 'Rever o tutorial').click();
+  await advanceTo(page, 'Encaixe o resto');
+  await expect(button(page, 'Adicionar item à rotina')).toBeVisible();
 });

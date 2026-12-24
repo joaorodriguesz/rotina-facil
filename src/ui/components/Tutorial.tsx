@@ -1,10 +1,13 @@
 // Tutorial (T-096, T-097; D-81): diálogo modal (foco preso, Esc fecha). Fechar de qualquer jeito conta como visto.
 // A guarda de toque duplo só é armada ao abrir e ao fechar, não a cada passo: "Próximo" fica no mesmo lugar e
-// toques seguidos têm de valer.
+// toques seguidos têm de valer. No iPhone sem o app instalado, instalar vem antes de cadastrar (RN-76).
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isIos } from '../../app/install';
+import { hasNoItems } from '../../app/items';
 import { markTutorialSeen } from '../../app/tutorial';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { useTapGuard } from '../tap-guard';
+import { useInstall } from '../useInstall';
 import { TutorialPreview, type PreviewName } from './TutorialPreview';
 
 interface Step {
@@ -27,11 +30,9 @@ const STEPS: readonly Step[] = [
   step('day', 2),
   step('more', 2),
   step('subroutine', 3),
-  step('check', 3),
-  step('reminders', 2),
-  step('data', 2),
-  step('formWhat', 2),
-  step('formWhen', 3),
+  step('check', 4),
+  step('reminders', 3),
+  step('form', 4),
   step('build', 2),
 ];
 
@@ -43,6 +44,13 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
   const current = STEPS[index]!;
   const last = index === STEPS.length - 1;
   useTapGuard('tutorial');
+  const { installed } = useInstall();
+  const installFirst = isIos() && !installed;
+  // o aviso entra nos passos que falam dos dados e do cadastro final
+  const warn = installFirst && (current.preview === 'reminders' || last);
+  const [hasItems, setHasItems] = useState(false);
+  useEffect(() => void hasNoItems().then((none) => setHasItems(!none)), []);
+  const firstLabel = t(hasItems ? 'tutorial.addMore' : 'tutorial.first');
   useEffect(() => {
     dialog.current?.showModal();
     next.current?.focus();
@@ -55,16 +63,18 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
     markTutorialSeen();
     dialog.current?.close();
   };
-  // só leva ao formulário: nada é criado sem a pessoa preencher e salvar
-  const first = () => {
+  // só leva à tela: nada é criado sem a pessoa preencher e salvar
+  const go = (hash: string) => {
     close();
-    window.location.hash = '#/adicionar';
+    window.location.hash = hash;
   };
+  const first = () => go('#/adicionar');
   const back = () => {
     setIndex(index - 1);
     // no primeiro passo "Voltar" some: o foco não pode se perder
     if (index === 1) next.current?.focus();
   };
+  const progress = t('tutorial.progress', { step: index + 1, total: STEPS.length });
   return (
     <dialog
       ref={dialog}
@@ -78,7 +88,10 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
       }}
     >
       <div class="tutorial-head">
-        <p class="hint">{t('tutorial.progress', { step: index + 1, total: STEPS.length })}</p>
+        {/* o leitor de tela ouve o progresso junto com o passo novo, na região viva abaixo */}
+        <p class="hint" aria-hidden="true">
+          {progress}
+        </p>
         <button type="button" class="btn quiet" onClick={close}>
           {t('tutorial.skip')}
         </button>
@@ -89,13 +102,15 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       {/* rola em tela baixa; os botões ficam parados embaixo */}
-      <div class="tutorial-scroll" ref={body} tabIndex={0}>
-        <div class="tutorial-text" aria-live="polite">
+      <div class="tutorial-scroll" ref={body} tabIndex={0} role="region" aria-label={t('tutorial.content')}>
+        <div class="tutorial-text" aria-live="polite" aria-atomic="true">
+          <span class="sr-only">{progress}</span>
           <h2 id="tutorial-title">{t(current.title)}</h2>
           <div id="tutorial-text">
             {current.text.map((key) => (
               <p key={key}>{t(key)}</p>
             ))}
+            {warn && <p class="warn">{t('install.invite.ios')}</p>}
           </div>
         </div>
         <TutorialPreview name={current.preview} />
@@ -104,8 +119,18 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
         <button type="button" class={index === 0 ? 'btn hidden' : 'btn'} onClick={back}>
           {t('tutorial.back')}
         </button>
-        <button ref={next} type="button" class="btn primary" onClick={last ? first : () => setIndex(index + 1)}>
-          {t(last ? 'tutorial.first' : 'tutorial.next')}
+        {last && installFirst && (
+          <button type="button" class="btn" onClick={first}>
+            {firstLabel}
+          </button>
+        )}
+        <button
+          ref={next}
+          type="button"
+          class="btn primary"
+          onClick={!last ? () => setIndex(index + 1) : installFirst ? () => go('#/instalar') : first}
+        >
+          {!last ? t('tutorial.next') : installFirst ? t('install.title') : firstLabel}
         </button>
       </div>
     </dialog>

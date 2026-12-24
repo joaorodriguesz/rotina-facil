@@ -1508,9 +1508,9 @@ html:has(.day-notice .notice.on) {
   margin: 0;
 }
 
-/* no último passo o botão tem nome comprido: fica em cima, na largura toda */
+/* no último passo os nomes são compridos: um por linha, com o principal embaixo */
 .tutorial-actions.last {
-  flex-direction: column-reverse;
+  flex-direction: column;
 }
 
 .sheet .tutorial-actions.last .btn {
@@ -1533,6 +1533,30 @@ html:has(.day-notice .notice.on) {
   border-radius: 14px;
   background: var(--page);
   font-size: 0.8125rem;
+}
+
+.pv-label {
+  display: block;
+  padding: 4px 10px 0;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pv-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.pv-tab.on .pv-circle {
+  border: 2px solid var(--surface);
 }
 
 .pv-body {
@@ -1601,12 +1625,6 @@ html:has(.day-notice .notice.on) {
 .pv .mark {
   outline: 3px solid #b45309;
   outline-offset: 1px;
-}
-
-.pv-two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
 }
 
 .pv-card,

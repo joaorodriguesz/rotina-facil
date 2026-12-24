@@ -16,9 +16,7 @@ export type PreviewName =
   | 'subroutine'
   | 'check'
   | 'reminders'
-  | 'data'
-  | 'formWhat'
-  | 'formWhen'
+  | 'form'
   | 'build';
 
 type Tab = 'home' | 'week' | 'add' | 'day' | 'more';
@@ -95,14 +93,15 @@ const BODY: Record<PreviewName, () => ComponentChildren> = {
     </>
   ),
   more: () => (
-    <span class="pv-two">
+    <>
       <Fake name="tasks.title" />
       <Fake name="types.menu" />
       <Fake name="items.title" />
+      <Fake name="myUse.title" />
       <Fake name="exchange.title" />
       <Fake name="install.title" />
       <Fake name="tutorial.again" />
-    </span>
+    </>
   ),
   subroutine: () => (
     <>
@@ -128,41 +127,34 @@ const BODY: Record<PreviewName, () => ComponentChildren> = {
         <span>{t('subroutine.checked')}</span>
         <Fake name="undo.action" mark />
       </span>
+      {/* um depois do outro: "Desmarcar todos" só aparece depois de tocar em "Editar" */}
       <span class="pv-row">
-        <Fake name="review.edit" />
+        <Fake name="review.edit" mark />
+        <span>→</span>
         <Fake name="subroutine.uncheckAll" />
       </span>
     </>
   ),
   reminders: () => (
     <>
+      <span class="pv-card warn">
+        <span>{t('reminder.never')}</span>
+        <Fake name="reminder.export" primary />
+        <Fake name="reminder.later" />
+      </span>
       <b>{t('home.reminders')}</b>
       <span class="pv-card">
         <span>
           <Icon icon={faTriangleExclamation} /> {t('home.notBuilt')}
         </span>
       </span>
-      <span class="pv-card warn">
-        <span>{t('reminder.never')}</span>
-        <Fake name="reminder.export" primary />
-      </span>
     </>
   ),
-  data: () => (
-    <>
-      <Fake name="exchange.title" mark />
-      <Fake name="install.title" mark />
-    </>
-  ),
-  formWhat: () => (
+  form: () => (
     <>
       <Fake name="review.manualFixed" primary />
       <Field name="review.field.title">{work()}</Field>
       <Field name="review.field.type">{work()}</Field>
-    </>
-  ),
-  formWhen: () => (
-    <>
       <span class="pv-chips">
         {([0, 1, 2, 3, 4, 5, 6] as const).map((day) => (
           <span class={day < 5 ? 'pv-chip on' : 'pv-chip'} key={day}>
@@ -190,12 +182,17 @@ export function TutorialPreview({ name }: { name: PreviewName }) {
   const current = TAB_OF[name];
   return (
     <div class="pv" aria-hidden="true">
+      {/* os botões desenhados não funcionam: o rótulo avisa */}
+      <span class="pv-label">{t('tutorial.example')}</span>
       <div class="pv-body">{BODY[name]()}</div>
       {current && (
         <div class="pv-nav">
           {TABS.map(({ tab, icon }) => (
             <span key={tab} class={tab === current ? 'pv-tab on' : 'pv-tab'}>
-              <Icon icon={icon} />
+              {/* o "Adicionar" é redondo, como na barra real */}
+              <span class={tab === 'add' ? 'pv-circle' : undefined}>
+                <Icon icon={icon} />
+              </span>
               <span>{t(`nav.${tab}`)}</span>
             </span>
           ))}
