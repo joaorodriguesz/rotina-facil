@@ -382,6 +382,26 @@ textarea.text-input {
   color: var(--surface);
 }
 
+/* T-079: pendentes do bloco ativo sobre o ícone do tipo. */
+.swatch {
+  position: relative;
+}
+
+.type-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
 .swatch.c-blue {
   background: #1d4ed8;
 }
@@ -1837,7 +1857,8 @@ html:has(.day-notice .notice.on) {
   outline-color: var(--surface);
 }
 
-.sub-reminder .hint {
+.sub-reminder .hint,
+.sub-reminder .hint a {
   color: var(--line);
 }
 

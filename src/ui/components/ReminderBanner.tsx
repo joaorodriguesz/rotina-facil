@@ -1,18 +1,22 @@
 // Tela 23 (T-078; RF-27, RN-80, RN-82, NFR-19): faixa no topo com os pendentes da subrotina, com o app aberto. Só nas telas
-// de consulta: nos formulários, na própria lista e em exportar ou apagar ela nem consulta o banco. Com formulário em
+// de consulta. A contagem (T-079) também é recalculada
+// nas demais telas sem formulário, sem faixa; nos formulários e em exportar ou apagar nem se consulta o banco. Com formulário em
 // edição, não aparece nem muda. Textos dos itens são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
 import { reminderDriver, type ReminderCard } from '../../app/reminders';
 import { setSubroutineTarget } from '../../app/subroutine';
+import { isIos } from '../../app/install';
 import { hasOpenForm } from '../../app/update';
 import type { Id } from '../../domain/model/types';
 import { faListCheck } from '../icons/fa-solid';
 import { t } from '../i18n/pt-BR';
 import type { Route } from '../routes';
 import { useTapGuard } from '../tap-guard';
+import { useInstall } from '../useInstall';
 import { Icon } from './Icon';
 
 const ROUTES_WITH_REMINDERS: readonly Route[] = ['inicio', 'semana', 'dia', 'tarefas', 'mais'];
+const ROUTES_WITH_COUNT: readonly Route[] = [...ROUTES_WITH_REMINDERS, 'subrotina', 'tipos', 'itens', 'uso', 'instalar', 'nao-coube'];
 const TICK_MS = 30_000;
 const NAMES_SHOWN = 3;
 
@@ -39,16 +43,17 @@ const inEdit = (): boolean =>
 export function ReminderBanner({ route }: { route: Route }) {
   const active = ROUTES_WITH_REMINDERS.includes(route);
   const [shown, setShown] = useState<readonly ReminderCard[]>([]);
+  const { installed } = useInstall();
 
   useEffect(() => {
-    if (!active) return setShown([]);
+    if (!active) setShown([]);
+    if (!ROUTES_WITH_COUNT.includes(route)) return;
     const { store } = reminderDriver;
     const unsubscribe = store.subscribe((cards) => {
       // o foco é conferido aqui também: a pessoa pode ter entrado num campo durante a avaliação (NFR-19)
-      if (!store.isEditing() && !inEdit()) setShown(cards.filter((c) => !c.dismissed));
+      if (active && !store.isEditing() && !inEdit()) setShown(cards.filter((c) => !c.dismissed));
     });
     const tick = () => {
-      if (document.visibilityState !== 'visible') return;
       store.setEditing(inEdit());
       // o lembrete nunca atrapalha: falha de leitura só deixa a faixa como estava
       void reminderDriver
@@ -57,14 +62,15 @@ export function ReminderBanner({ route }: { route: Route }) {
         .catch(() => undefined);
     };
     tick();
-    const timer = setInterval(tick, TICK_MS);
+    // o relógio só anda com o app à frente; ao sair, uma última conta deixa o número do ícone em dia
+    const timer = setInterval(() => document.visibilityState === 'visible' && tick(), TICK_MS);
     document.addEventListener('visibilitychange', tick);
     return () => {
       unsubscribe();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [active, route]);
+  }, [route]);
 
   useTapGuard(shown.map((c) => c.key).join());
 
@@ -117,6 +123,11 @@ export function ReminderBanner({ route }: { route: Route }) {
         </button>
       </div>
       <p class="hint">{t('subReminder.hint')}</p>
+      {isIos() && (
+        <p class="hint">
+          {t('subReminder.ios')} {!installed && <a href="#/instalar">{t('subReminder.iosLink')}</a>}
+        </p>
+      )}
     </section>
   );
 }

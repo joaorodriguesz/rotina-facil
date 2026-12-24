@@ -10,8 +10,9 @@ import { focusWeek } from '../../app/week-build';
 import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
 import { Screen } from '../components/Screen';
+import { TypeSwatch } from '../components/TypeSwatch';
 import { openSubroutine, reminderTitle, useReminders } from '../components/ReminderBanner';
-import { faCalendarDay, faCalendarWeek, faListCheck, faPlus, faTriangleExclamation } from '../icons/fa-solid';
+import { faCalendarDay, faCalendarWeek, faPlus, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { iconOf, markIcons, titleOf, typeOf } from './BlockSheet';
 import { clockLabel, durationLabel } from './format';
@@ -91,7 +92,7 @@ function Reminders({ view }: { view: WeekView }) {
         {subroutine.map((card) => (
           <li key={`sub-${card.typeId}`}>
             <a class="home-reminder" href="#/subrotina" onClick={() => openSubroutine(card.typeId)}>
-              <Icon icon={faListCheck} />
+              <TypeSwatch colorId={card.colorId} iconId={card.iconId} count={card.pending.length} />
               <span>
                 {reminderTitle(card)} <strong>{t('subReminder.open')}</strong>
               </span>

@@ -1,13 +1,16 @@
 // Driver dos lembretes da subrotina (T-078; RF-27, RN-80..82, NFR-19): junta o relógio, os blocos de ontem e de hoje,
 // as listas e as marcas, e aplica a política pura de `domain/reminders`. Só a aba escritora grava as marcas em
 // `kv/reminders`; a somente leitura mostra a faixa sem gravar. Sem notificação do sistema nem permissão.
+// Cada avaliação também atualiza o número no ícone do app com os pendentes dos blocos ativos (T-079; RF-29).
 import { dueReminders, type ReminderBlock, type ReminderMark } from '../domain/reminders/due-reminders';
+import type { ColorId, IconId } from '../domain/model/type-catalog';
 import type { Id } from '../domain/model/types';
 import { addDays, type DateStr } from '../domain/time/calendar';
 import { runTransaction, type DataDb } from '../persistence/db';
 import { listAllActivities } from '../persistence/repositories/activities-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
+import { setIconBadge } from '../platform/badge';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
 import { claimWriterRole } from './storage-status';
@@ -22,6 +25,8 @@ export interface ReminderCard {
   readonly key: string;
   readonly typeId: Id;
   readonly typeName: string;
+  readonly colorId: ColorId;
+  readonly iconId: IconId;
   /** Textos dos itens não feitos, na ordem da pessoa. */
   readonly pending: readonly string[];
   readonly dismissed: boolean;
@@ -31,6 +36,7 @@ export interface ReminderOptions {
   readonly clock?: Clock;
   readonly open?: typeof appDb;
   readonly isWriter?: () => Promise<boolean>;
+  readonly badge?: (count: number) => void;
 }
 
 export interface ReminderDriver {
@@ -78,7 +84,7 @@ async function readMarks(db: DataDb): Promise<readonly ReminderMark[] | null> {
 const writeMarks = (db: DataDb, marks: readonly ReminderMark[]) =>
   runTransaction(db, [], 'readwrite', (tx) => tx.putReminderMarks(marks), { automatic: true });
 
-export function createReminderDriver({ clock = systemClock, open = appDb, isWriter = claimWriterRole }: ReminderOptions = {}): ReminderDriver {
+export function createReminderDriver({ clock = systemClock, open = appDb, isWriter = claimWriterRole, badge = setIconBadge }: ReminderOptions = {}): ReminderDriver {
   const store = createStore<readonly ReminderCard[]>([]);
   // fechados nesta página: é o que vale na aba somente leitura, que não grava
   const closed = new Set<string>();
@@ -107,14 +113,24 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
     return outcome.reminders.map(({ typeId, pending }) => {
       const mark = outcome.marks.find((m) => m.typeId === typeId)!;
       const key = keyOf(mark);
+      const type = types.value.types.find((t) => t.id === typeId);
       return {
         key,
         typeId,
-        typeName: types.value.types.find((t) => t.id === typeId)?.name ?? '',
+        typeName: type?.name ?? '',
+        colorId: type?.colorId ?? 'slate',
+        iconId: type?.iconId ?? 'shapes',
         pending: pending.map((i) => i.text),
         dismissed: mark.dismissed === true || closed.has(key),
       };
     });
+  }
+
+  // fechar a faixa não zera o número: os itens continuam por fazer
+  async function evaluateAndCount(): Promise<readonly ReminderCard[]> {
+    const cards = await evaluate();
+    badge(cards.reduce((total, c) => total + c.pending.length, 0));
+    return cards;
   }
 
   // a fila da store serializa as avaliações e o fechar: duas não gravam por cima uma da outra
@@ -127,7 +143,7 @@ export function createReminderDriver({ clock = systemClock, open = appDb, isWrit
 
   return {
     store,
-    refresh: () => store.execute(step(evaluate)),
+    refresh: () => store.execute(step(evaluateAndCount)),
     dismiss: (keys) =>
       store.execute(
         step(async (cards) => {
