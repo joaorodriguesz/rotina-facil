@@ -152,3 +152,64 @@ test('E-11: remover e editar, desfazer pelo aviso e pelo histórico; o ajuste é
   await expect(page.getByText(/Nada para desfazer nesta visita/)).toBeVisible();
   expect((await stored(page)).weeks.find((w) => w.weekStart === '2026-12-14')).toEqual(past);
 });
+
+test('tipos: desfazer atualiza a lista na hora e tira o "Tipo gravado"', async ({ page }) => {
+  await goTo(page, 'tipos');
+  await page.waitForTimeout(600);
+  await link(page, 'Novo tipo').click();
+  await page.getByRole('textbox', { name: 'Nome' }).fill('Idiomas');
+  await button(page, 'Salvar').click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Idiomas' });
+  await expect(row).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await button(page, 'Desfazer').click();
+  await expect(page.getByText('Desfeito.')).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('Tipo gravado')).toHaveCount(0);
+});
+
+test('Início: desfazer a tarefa concluída em Tarefas atualiza a tela', async ({ page }) => {
+  await goTo(page, 'tarefas');
+  await page.getByRole('textbox', { name: 'Nova tarefa' }).fill('Ligar');
+  await button(page, 'Adicionar tarefa').click();
+  // a caixa só muda depois de gravar
+  await page.getByRole('checkbox', { name: /Ligar/ }).click();
+  await expect(page.getByRole('checkbox', { name: /Ligar/ })).toBeChecked();
+  await goTo(page, 'inicio');
+  const done = page.locator('.home-task.done');
+  await expect(done).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await button(page, 'Desfazer').click();
+  await expect(done).toHaveCount(0);
+  await expect(page.locator('.home-task')).toHaveCount(1);
+});
+
+test('editar um item e desfazer devolve o nome e a lista se atualiza', async ({ page }) => {
+  await createItems(page);
+  await page.waitForTimeout(600);
+  await button(page, 'Editar Trabalho').click();
+  await page.getByRole('textbox', { name: 'Nome' }).fill('Escritório');
+  await button(page, 'Salvar').click();
+  await expect(page.getByRole('heading', { name: 'Escritório' })).toBeVisible();
+  await page.waitForTimeout(600);
+  await button(page, 'Desfazer').click();
+  await expect(page.getByRole('heading', { name: 'Trabalho' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Escritório' })).toHaveCount(0);
+  expect((await stored(page)).fixed.map((f) => f.title)).toEqual(['Trabalho']);
+});
+
+for (const [name, viewport, font] of [
+  ['tela deitada', { width: 640, height: 360 }, '100%'],
+  ['texto grande', { width: 360, height: 640 }, '200%'],
+] as const) {
+  test(`o aviso geral não cobre o fim do conteúdo: ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await createItems(page);
+    await page.evaluate((size) => void (document.documentElement.style.fontSize = size), font);
+    await expect(button(page, 'Desfazer')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const bottom = await page.locator('main').evaluate((el) => el.getBoundingClientRect().bottom);
+    const notice = (await page.locator('.app-notice').boundingBox())!;
+    expect(bottom).toBeLessThanOrEqual(notice.y + 1);
+  });
+}

@@ -1,6 +1,7 @@
 // Tela 12, cadastro e edição manual (T-035; RF-06, RF-16, RN-02, RN-05, RN-10, RN-66, RN-73). Sem interpretador.
 // Mesmos campos, validação e conversão da revisão. Nada é gravado antes de "Salvar".
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { focusWeek } from '../../app/week-build';
 import { findDraft, getEditTarget, loadItems, otherFixed, saveItem, setSavedNotice, takeNewPrefill, type EditTarget, type Items } from '../../app/items';
 import { appDb, blankDraft, draftErrors, editDraft, overlapWarnings, type Draft, type DraftError, type DraftPatch } from '../../app/review';
@@ -69,19 +70,38 @@ function ItemForm({ editing, fromAdd = false }: { editing: EditTarget | null; fr
   const origin = prefill ? 'dia' : editing?.from;
   const leave = origin ? () => void (window.location.hash = `#/${origin}`) : toList;
 
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
+  /** `undone`: o cadastro voltou atrás; o que a pessoa não mexeu acompanha. */
+  const load = async (undone = false) => {
+    const db = await appDb();
+    const loaded = db.ok ? await loadItems(db.value) : db;
+    if (!alive.current) return;
+    if (!loaded.ok) return setFailure('review.loadFailed');
+    setItems(loaded.value);
+    if (!editing) {
+      const blank = { ...blankDraft(0, 'fixed', '', loaded.value.context.types), ...prefill } as Draft;
+      const current = latestDraft.current;
+      if (!current) return setDraft(blank);
+      // item novo: fica o que foi digitado; só o tipo que deixou de existir é trocado
+      if (!loaded.value.context.types.some((type) => type.id === current.typeId)) setDraft({ ...current, typeId: blank.typeId });
+      return;
+    }
+    const found = findDraft(loaded.value, editing);
+    if (!found) return toList();
+    if (!undone) return setDraft(found);
+    if (JSON.stringify(latestDraft.current) !== JSON.stringify(opened.current)) return;
+    opened.current = found;
+    setDraft(found);
+  };
+  useEffect(() =>
+    onUndone(() => {
+      setFailure(null);
+      load(true).catch(() => alive.current && setFailure('review.loadFailed'));
+    }),
+  );
   useEffect(() => {
     alive.current = true;
-    const load = async () => {
-      const db = await appDb();
-      const loaded = db.ok ? await loadItems(db.value) : db;
-      if (!alive.current) return;
-      if (!loaded.ok) return setFailure('review.loadFailed');
-      setItems(loaded.value);
-      if (!editing) return setDraft({ ...blankDraft(0, 'fixed', '', loaded.value.context.types), ...prefill } as Draft);
-      const found = findDraft(loaded.value, editing);
-      if (found) setDraft(found);
-      else toList();
-    };
     load().catch(() => alive.current && setFailure('review.loadFailed'));
     return () => {
       alive.current = false;

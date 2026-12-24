@@ -1,6 +1,7 @@
 // Tela inicial (T-095; D-83): o que há hoje, o que está em andamento, o próximo, tempo livre e lembretes. Só leitura;
 // ajustar é no Dia e na Semana. Os lembretes são calculados com o app aberto. Nomes são dados da pessoa (SEC-01).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { localNow } from '../../app/day-view';
 import { isIos } from '../../app/install';
 import { hasNoItems } from '../../app/items';
@@ -237,6 +238,7 @@ export function HomeScreen() {
   }, []);
   // relê quando o dia vira e quando o app volta à frente
   useEffect(() => load(), [load, now.date]);
+  useEffect(() => onUndone(load), [load]);
   useEffect(() => {
     const refresh = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', refresh);

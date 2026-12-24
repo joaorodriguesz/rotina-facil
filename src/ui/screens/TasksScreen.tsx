@@ -155,7 +155,15 @@ export function TasksScreen() {
     setLoadFailed(!loaded.ok);
   }, []);
   useEffect(() => void load().catch(() => setLoadFailed(true)), [load]);
-  useEffect(() => onUndone(() => void load()), [load]);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setMessage(null);
+        setFailure(null);
+        void load();
+      }),
+    [load],
+  );
 
   const day = tasks ? tasksOfDay(tasks, date) : [];
   const untimed = day.filter((task) => task.start === null);

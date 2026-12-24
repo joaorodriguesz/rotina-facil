@@ -192,6 +192,8 @@ export function DayScreen() {
     () =>
       onUndone(() => {
         setProblem(null);
+        setShowSaved(false);
+        setRemovedText(null);
         load();
       }),
     [load],

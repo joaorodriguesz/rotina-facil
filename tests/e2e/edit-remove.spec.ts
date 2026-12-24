@@ -113,10 +113,10 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   await expect(question(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await expect(question(page).getByRole('radio', { name: 'Só esta ocorrência' })).toBeChecked();
   await check(page, 't048-11-fixo');
-  await expect(question(page)).toContainText('Sai só neste dia. Nas próximas semanas ele volta. Dá para desfazer enquanto o app estiver aberto.');
+  await expect(question(page)).toContainText('Sai só neste dia. Nas próximas semanas ele volta. Dá para desfazer em Mais (últimos 20 passos).');
   // G1: antes de escolher "Todas", a folha diz em quais dias o compromisso é apagado
   await expect(question(page).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(
-    'Apaga o compromisso em: segunda, terça, quarta, quinta e sexta. Vale da semana de hoje em diante; semanas passadas não mudam. Dá para desfazer enquanto o app estiver aberto.',
+    'Apaga o compromisso em: segunda, terça, quarta, quinta e sexta. Vale da semana de hoje em diante; semanas passadas não mudam. Dá para desfazer em Mais (últimos 20 passos).',
   );
   await question(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(work(page, 'Qua')).toHaveCount(1);
@@ -158,7 +158,7 @@ test('E-11: só esta ocorrência, editar, precisa reajustar e todas; a semana pa
   // todas: a atividade sai desta semana em diante e fica arquivada por causa da passada
   await act(page, page.getByRole('button', { name: /Academia.*precisa reajustar/ }), 'Remover', 'Academia');
   await question(page).getByText('Todas', { exact: true }).click();
-  await expect(question(page).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(/da semana de hoje em diante.*Dá para desfazer enquanto o app estiver aberto\./);
+  await expect(question(page).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(/da semana de hoje em diante.*Dá para desfazer em Mais \(últimos 20 passos\)\./);
   await check(page, 't048-11-todas');
   await question(page).getByRole('button', { name: 'Remover', exact: true }).click();
   await expect(status(page, 'Atividade removida.')).toBeFocused();
@@ -234,7 +234,7 @@ test('atividade: os textos dizem os dias e o que não muda; "só esta vez" em ab
   await other.goto('/#/semana');
   await act(other, gym(other), 'Remover', 'Academia');
   await expect(question(other).getByRole('radio', { name: 'Todas' })).toHaveAccessibleDescription(
-    /Na semana mostrada há sessões em: .+ e .+\. .*Dá para desfazer enquanto o app estiver aberto\./,
+    /Na semana mostrada há sessões em: .+ e .+\. .*Dá para desfazer em Mais \(últimos 20 passos\)\./,
   );
   await question(other).getByRole('button', { name: 'Remover', exact: true }).click();
   await expect(question(other).getByRole('alert')).toContainText('só para leitura');

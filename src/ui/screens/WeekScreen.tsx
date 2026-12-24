@@ -252,6 +252,7 @@ export function WeekScreen() {
   useEffect(
     () =>
       onUndone(() => {
+        setDone(null);
         setStatus(null);
         load();
       }),

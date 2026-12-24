@@ -192,7 +192,7 @@ test('fora do dia ativo pede confirmação; desfazer depois de outra mudança é
 
   await week(page, true);
   await button(page, 'Desfazer').click();
-  await expect(status(page, 'Não dá para desfazer: a semana mudou depois. Nada foi alterado.')).toBeVisible();
+  await expect(status(page, 'Não dá para desfazer: houve uma mudança depois. Nada foi alterado e o histórico de desfazer foi limpo.')).toBeVisible();
   expect(await week(page)).toMatchObject({ adjustments: 2, sessions: [{ day: 6, start: 1290 }] });
 });
 

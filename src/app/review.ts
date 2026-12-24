@@ -18,6 +18,7 @@ import { type DataDb } from '../persistence/db';
 import { listActivities } from '../persistence/repositories/activities-repository';
 import { listFixed } from '../persistence/repositories/fixed-repository';
 import { openMigrated } from '../persistence/migration';
+import { loadItemsState } from '../persistence/repositories/review-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
@@ -407,12 +408,17 @@ export async function confirmDrafts(
     if (!activities.ok) return activities;
     const store = createStore({ fixed: fixed.value, activities: activities.value });
     const { inverse } = await store.execute(confirmReview({ db, clock }, items));
-    recordStep(kind, () =>
-      store.execute(inverse).then(
+    const after = JSON.stringify(store.getState());
+    recordStep(kind, async () => {
+      // o inverso devolve o cadastro inteiro: só age se nada mudou desde o passo
+      const current = await loadItemsState(db);
+      if (!current.ok) return 'DATA_ERROR';
+      if (JSON.stringify(current.value) !== after) return 'UNDO_CONFLICT';
+      return store.execute(inverse).then(
         () => 'undone' as const,
         () => 'NO_CHANGE' as const,
-      ),
-    );
+      );
+    });
   } catch (e) {
     if (e instanceof ReviewUseCaseError) return err(e.error);
     throw e;

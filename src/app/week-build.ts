@@ -9,6 +9,7 @@ import { err, ok } from '../domain/result';
 import type { Result } from '../domain/result';
 import type { DateStr } from '../domain/time/calendar';
 import { listActivities } from '../persistence/repositories/activities-repository';
+import { getWeek } from '../persistence/repositories';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import type { DataDb } from '../persistence/db';
 import { systemClock, type Clock } from '../platform/clock';
@@ -163,6 +164,13 @@ export function weekSummary(
 
 export type BuildOutcome = 'built' | 'frozen' | 'stale' | 'limit' | 'failed';
 
+/** O registro gravado da semana, sem o carimbo de atualização. */
+async function savedContent(db: DataDb, weekStart: DateStr): Promise<string> {
+  const read = await getWeek(db, weekStart);
+  if (!read.ok) throw new WeekUseCaseError('DATA_ERROR', read.error);
+  return JSON.stringify(read.value && { ...read.value, updatedAt: 0 });
+}
+
 /** "Montar semana" (RF-08): um passo, com a semente da semana (0 na primeira). Grava com a cópia dos fixos (RN-65). */
 export async function buildWeek(date: DateStr, clock: Clock = systemClock, open: typeof appDb = appDb): Promise<BuildOutcome> {
   const db = await open();
@@ -170,14 +178,15 @@ export async function buildWeek(date: DateStr, clock: Clock = systemClock, open:
   const deps = { db: db.value, clock };
   try {
     const store = createStore(await loadWeek(deps, date));
-    const before = store.getState();
+    const before = await savedContent(db.value, store.getState().weekStart);
     const { inverse } = await store.execute(buildSavedWeek(deps));
     const after = store.getState();
     const built = builtWeeks.get(db.value) ?? new Set<DateStr>();
     const first = !built.has(after.weekStart);
     builtWeeks.set(db.value, built.add(after.weekStart));
-    // nada mudou na semana: não há passo para desfazer (RN-64)
-    if (JSON.stringify([before.plan.sessions, before.plan.seed]) !== JSON.stringify([after.plan.sessions, after.plan.seed])) {
+    // nada gravado mudou: não há passo (RN-64). Renovar só a cópia dos fixos conta, senão o desfazer de um passo mais
+    // antigo acharia a semana diferente da que ele deixou
+    if (before !== (await savedContent(db.value, after.weekStart))) {
       recordStep('build', async (): Promise<'undone' | WeekErrorCode> => {
         try {
           await createStore(await loadWeek(deps, date)).execute(inverse);

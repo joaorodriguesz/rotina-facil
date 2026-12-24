@@ -102,17 +102,36 @@ export async function loadTypes(clock: Clock = systemClock, open: typeof appDb =
   return loadTypesUsage(db.value);
 }
 
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Lembretes (Configurações) não são passo e o desfazer os preserva; a limpeza de tarefas só apaga, e o desfazer não recria
+ * tarefa. Nenhum dos dois é conflito.
+ */
+function changedSince(after: TypesState, current: TypesState): boolean {
+  return (
+    !same(after.types, current.types) ||
+    !same(after.fixed, current.fixed) ||
+    !same(after.activities, current.activities) ||
+    !same(after.subroutine, current.subroutine) ||
+    current.tasks.some((task) => !same(task, after.tasks.find((x) => x.id === task.id)))
+  );
+}
+
 /** Executa o passo e o põe no desfazer da sessão (T-082). */
-async function run(kind: StepKind, db: DataDb, useCase: UseCase<TypesState>, before: TypesState): Promise<Result<void, DataError>> {
+async function run(kind: StepKind, db: DataDb, useCase: UseCase<TypesState>): Promise<Result<void, DataError>> {
+  // o `before` do desfazer é o do banco, não o que a tela carregou
+  const before = await loadTypesState(db);
+  if (!before.ok) return before;
   try {
-    const store = createStore(before);
+    const store = createStore(before.value);
     const { inverse } = await store.execute(useCase);
-    const after = JSON.stringify(store.getState());
+    const after = store.getState();
     recordStep(kind, async () => {
-      // o inverso devolve o cadastro inteiro: só age se nada mudou desde o passo
+      // o inverso regrava o cadastro: só age se o que ele regravaria não mudou desde o passo
       const current = await loadTypesState(db);
       if (!current.ok) return 'DATA_ERROR';
-      if (JSON.stringify(current.value) !== after) return 'UNDO_CONFLICT';
+      if (changedSince(after, current.value)) return 'UNDO_CONFLICT';
       return store.execute(inverse).then(
         () => 'undone' as const,
         () => 'NO_CHANGE' as const,
@@ -127,7 +146,7 @@ async function run(kind: StepKind, db: DataDb, useCase: UseCase<TypesState>, bef
 
 /** Só chame com `typeDraftErrors` vazio. `editing` nulo cria. */
 export async function saveType(
-  types: Types,
+  _types: Types,
   editing: Id | null,
   draft: TypeDraft,
   clock: Clock = systemClock,
@@ -142,11 +161,11 @@ export async function saveType(
     iconId: draft.iconId,
     windows: complete(draft.windows).map(({ start, end }) => ({ start, end })),
   };
-  return run('typeSaved', db.value, editing === null ? createTypeUseCase(deps, input) : updateTypeUseCase(deps, editing, input), types.state);
+  return run('typeSaved', db.value, editing === null ? createTypeUseCase(deps, input) : updateTypeUseCase(deps, editing, input));
 }
 
 export async function removeType(
-  types: Types,
+  _types: Types,
   id: Id,
   destinationId: Id | null,
   clock: Clock = systemClock,
@@ -154,7 +173,7 @@ export async function removeType(
 ): Promise<Result<void, DataError>> {
   const db = await open();
   if (!db.ok) return db;
-  return run('typeRemoved', db.value, removeTypeUseCase({ db: db.value, clock }, id, destinationId ?? undefined), types.state);
+  return run('typeRemoved', db.value, removeTypeUseCase({ db: db.value, clock }, id, destinationId ?? undefined));
 }
 
 // Passagem entre a lista e o formulário: só em memória (o hash não leva dado, SEC-01).

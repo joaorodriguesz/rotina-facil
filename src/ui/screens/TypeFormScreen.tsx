@@ -1,6 +1,7 @@
 // Criar e editar um tipo de rotina (T-036; RF-12, RN-12, RN-41, RN-42, D-34, D-49): nome, cor, ícone, janelas e, na
 // edição, remover com destino. Nada é gravado antes de "Salvar"; remover pede confirmação.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import {
   COLOR_IDS,
   getTypeTarget,
@@ -174,19 +175,34 @@ function TypeForm({ editing }: { editing: number | null }) {
   const opened = useRef<TypeDraft | null>(null);
   opened.current ??= draft;
   useUnsaved(busy || JSON.stringify(draft) !== JSON.stringify(opened.current));
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   const alive = useRef(true);
   const addWindow = useRef<HTMLButtonElement>(null);
 
-  const load = async () => {
+  /** `undone`: o cadastro voltou atrás; o que a pessoa não mexeu acompanha. */
+  const load = async (undone = false) => {
     const loaded = await loadTypes();
     if (!alive.current) return;
     if (!loaded.ok) return setFailure('review.loadFailed');
     setTypes(loaded.value);
     if (editing === null) return setDraft((current) => current ?? newTypeDraft());
     const found = loaded.value.state.types.find((x) => x.id === editing);
-    if (found) setDraft((current) => current ?? typeDraft(found));
-    else toList();
+    if (!found) return toList();
+    const fresh = typeDraft(found);
+    if (undone && JSON.stringify(latestDraft.current) === JSON.stringify(opened.current)) {
+      opened.current = fresh;
+      return setDraft(fresh);
+    }
+    setDraft((current) => current ?? fresh);
   };
+  useEffect(() =>
+    onUndone(() => {
+      setFailure(null);
+      setOverflow(null);
+      load(true).catch(() => alive.current && setFailure('review.loadFailed'));
+    }),
+  );
   useEffect(() => {
     alive.current = true;
     load().catch(() => alive.current && setFailure('review.loadFailed'));
