@@ -152,6 +152,8 @@ test('E-03: mover, mudar duração, adicionar e remover, com confirmações, err
   // M1 da T-038: o cadeado do bloco coberto aparece no canto do alvo, por cima de tudo
   const lock = group.locator('.slot-marks [data-mark="lock"]');
   await expect(lock).toBeVisible();
+  // T-099: ao meio da tela, longe do título e dos dias fixos
+  await lock.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   expect(
     await lock.evaluate((el) => {
       const box = el.getBoundingClientRect();

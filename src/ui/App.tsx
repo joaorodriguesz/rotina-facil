@@ -72,6 +72,10 @@ export function App() {
   const { title, view: View } = SCREENS[route];
   useLayoutEffect(installTapGuard, []);
   useTapGuard(route);
+  // T-099: cada tela abre no topo; o navegador mantém a rolagem da anterior ao trocar o hash
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
   const [tutorial, setTutorial] = useState(false);
   // T-102: sem o aceite, nenhuma tela é montada e nada é apagado
   const [accepted, setAccepted] = useState(termsAccepted);

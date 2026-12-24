@@ -10,6 +10,8 @@
   --brand-soft: #e0f2f0;
   /* altura dos itens da barra inferior; o botão fixo da Semana se apoia nela */
   --nav-height: 3.75rem;
+  /* altura do título fixo (respiro + uma linha do h1); a linha dos dias da Semana se apoia nela */
+  --header-height: calc(env(safe-area-inset-top) + 20px + 1.925rem);
 }
 
 *,
@@ -47,7 +49,12 @@ body {
   fill: currentColor;
 }
 
+/* T-099: o título continua à vista ao rolar; fica acima do conteúdo, que passa por baixo. */
 .top {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  background: var(--surface);
   padding: calc(14px + env(safe-area-inset-top)) 16px 6px;
 }
 
@@ -644,7 +651,18 @@ a.btn.back {
 
 /* Visão da semana (tela 07). Largura: 360 px - 8 px de margem - 20 px das horas = 7 colunas de 47 px. */
 html {
-  scroll-padding-bottom: 80px;
+  /* o foco por teclado não fica atrás do título nem da barra */
+  scroll-padding-block: var(--header-height) 80px;
+}
+
+/* a linha dos dias (44 px) também é fixa */
+html:has(.week) {
+  scroll-padding-top: calc(var(--header-height) + 48px);
+}
+
+/* o título da Subrotina tem botões: é mais alto */
+html:has(.sub-top) {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 68px);
 }
 
 main.week-main {
@@ -697,7 +715,18 @@ main.week-main {
   row-gap: 4px;
 }
 
+/* T-099: dias fixos logo abaixo do título; o canto das horas tapa os números que passam por baixo. */
+.week > span:first-child,
 .week-day {
+  position: sticky;
+  z-index: 1;
+  top: var(--header-height);
+  background: var(--surface);
+}
+
+.week-day {
+  /* tapa os cantos arredondados de cima, por onde os blocos apareciam ao passar */
+  box-shadow: 0 -8px 0 var(--surface);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1052,6 +1081,13 @@ html:has(.week-build) {
 
 .week-build p {
   margin: 0;
+}
+
+/* T-099: tela muito baixa (aparelho deitado): o botão rola junto, para sobrar grade. Com "Desfazer", continua fixo. */
+@media (max-height: 480px) {
+  .week-build:not(:has(.notice.on)) {
+    position: static;
+  }
 }
 
 .week-actions {
