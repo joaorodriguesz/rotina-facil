@@ -21,7 +21,7 @@ export const typeOf = (view: WeekView, block: WeekBlock) => view.types.find((x) 
 export const iconOf = (view: WeekView, block: WeekBlock) => TYPE_ICONS[typeOf(view, block)?.iconId ?? 'shapes'] ?? faShapes;
 export const titleOf = (block: WeekBlock): string => block.title ?? t('review.noName');
 
-export const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock } as const;
+export const MARK_ICONS = { conflict: faTriangleExclamation, readjust: faTriangleExclamation, locked: faLock, outside: faClock, offday: faClock } as const;
 
 /** Um ícone por símbolo: conflito e reajuste usam o mesmo triângulo. */
 export const markIcons = (marks: readonly BlockMark[]) => [...new Set(marks.map((m) => MARK_ICONS[m]))];

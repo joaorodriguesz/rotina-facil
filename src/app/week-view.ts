@@ -16,7 +16,7 @@ import { WeekUseCaseError } from './usecases/week-use-cases';
 import { weekSummary } from './week-build';
 
 /** Marcas além da cor (RN-33, RN-05, RN-62), na ordem em que são mostradas. */
-export type BlockMark = 'conflict' | 'readjust' | 'locked' | 'outside';
+export type BlockMark = 'conflict' | 'readjust' | 'locked' | 'outside' | 'offday';
 
 export interface WeekBlock {
   /** Único na semana (tipo, registro e coluna). */
@@ -95,6 +95,8 @@ export function weekBlocks(input: {
   readonly sessions: readonly Session[];
   readonly activities: readonly Activity[];
   readonly types?: readonly RoutineType[];
+  /** Sessão fora destes limites é sinalizada sem mover (RF-21); fixo pode ficar fora (RN-06). */
+  readonly activeDay?: { readonly start: number; readonly end: number };
 }): readonly WeekBlock[] {
   const out: Omit<WeekBlock, 'marks'>[] = [];
   const marks = new Map<string, readonly BlockMark[]>();
@@ -127,6 +129,8 @@ export function weekBlocks(input: {
     if (s.needsReadjust) own.push('readjust');
     if (s.locked) own.push('locked');
     if (s.reason === 'fora_da_janela') own.push('outside');
+    const limits = input.activeDay;
+    if (limits !== undefined && (s.start < limits.start || s.start + s.minutes > limits.end)) own.push('offday');
     marks.set(`s${s.id}`, own);
     out.push({
       key: `s${s.id}`,
@@ -223,6 +227,8 @@ export async function loadWeekView(
     sessions: week.plan.sessions,
     activities: activities.value,
     types,
+    // semana passada é histórico: não se sinaliza
+    ...(week.frozen ? {} : { activeDay: { start: settings.value.activeStart, end: settings.value.activeEnd } }),
   });
   return ok({
     days,

@@ -1,14 +1,17 @@
 // Tela 15, Configurações (T-080; RF-28, RN-81, RN-82, D-41, D-47, SEC-32): lembretes da subrotina por tipo e avisos do
-// sistema. Grava na hora. Este é o único ponto que pede a permissão de avisos, e só no toque. Nomes são dados da pessoa (SEC-01).
+// sistema; e dia e semana (T-081; RF-21, RN-06..08). Grava na hora. Este é o único ponto que pede a permissão de avisos, e só no toque. Nomes são dados da pessoa (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
 import { isIos } from '../../app/install';
 import { closeNotices, noticeState, requestNoticePermission, type NoticeState } from '../../app/notices';
 import { reminderDriver } from '../../app/reminders';
 import {
   loadReminderSettings,
+  MIN_GAP_VALUES,
   REMINDER_INTERVALS,
+  saveDaySettings,
   saveShowTypeName,
   saveTypeReminder,
+  type DaySettings,
   type ReminderSettings,
   type TypeReminder,
 } from '../../app/reminder-settings';
@@ -18,6 +21,7 @@ import { TypeSwatch } from '../components/TypeSwatch';
 import { faArrowLeft, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { hasPreviousScreen } from '../routes';
+import { clockLabel } from './format';
 import { useInstall } from '../useInstall';
 
 const STATE_TEXT: Record<NoticeState, MessageKey> = {
@@ -64,6 +68,76 @@ function SystemNotices({ showTypeName, onShowTypeName }: { showTypeName: boolean
       <p class="hint" id="notices-name-hint">
         {t('settings.notices.typeNameHint')}
       </p>
+    </section>
+  );
+}
+
+const QUARTERS = Array.from({ length: 97 }, (_, i) => i * 15);
+
+function Choice(props: { label: string; value: number; values: readonly number[]; text: (value: number) => string; hint?: string; onChange: (value: number) => void }) {
+  const hintId = `hint-${props.label.replace(/\s+/g, '-')}`;
+  return (
+    <div class="stack">
+      <label class="field">
+        {props.label}
+        <select
+          class="text-input"
+          value={String(props.value)}
+          aria-describedby={props.hint ? hintId : undefined}
+          onChange={(e) => props.onChange(Number(e.currentTarget.value))}
+        >
+          {props.values.map((value) => (
+            <option key={value} value={String(value)}>
+              {props.text(value)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {props.hint && (
+        <p class="hint" id={hintId}>
+          {props.hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DayAndWeek({ day, onSave }: { day: DaySettings; onSave: (patch: Partial<DaySettings>) => void }) {
+  const [wrongOrder, setWrongOrder] = useState(false);
+  // grava só o campo mudado; a persistência também recusa início depois do fim
+  const limits = (activeStart: number, activeEnd: number, patch: Partial<DaySettings>) => {
+    setWrongOrder(activeStart >= activeEnd);
+    if (activeStart < activeEnd) onSave(patch);
+  };
+  return (
+    <section class="stack" aria-labelledby="day-title">
+      <h2 id="day-title">{t('settings.day.title')}</h2>
+      <Choice label={t('settings.day.start')} value={day.activeStart} values={QUARTERS.slice(0, -1)} text={clockLabel} onChange={(v) => limits(v, day.activeEnd, { activeStart: v })} />
+      <Choice label={t('settings.day.end')} value={day.activeEnd} values={QUARTERS.slice(1)} text={clockLabel} hint={t('settings.day.hint')} onChange={(v) => limits(day.activeStart, v, { activeEnd: v })} />
+      {wrongOrder && (
+        <p class="error" role="alert">
+          <Icon icon={faTriangleExclamation} />
+          <span>{t('settings.day.order')}</span>
+        </p>
+      )}
+      <Choice
+        label={t('settings.day.minGap')}
+        value={day.minGap}
+        values={MIN_GAP_VALUES}
+        text={(minutes) => t('settings.day.minutes', { minutes })}
+        onChange={(v) => {
+          const minGap = MIN_GAP_VALUES.find((x) => x === v);
+          if (minGap !== undefined) onSave({ minGap });
+        }}
+      />
+      <Choice
+        label={t('settings.day.weekStart')}
+        value={day.weekStartDay}
+        values={[0, 1, 2, 3, 4, 5, 6]}
+        text={(d) => t(`day.long.${d}` as MessageKey)}
+        hint={t('settings.day.weekStartHint')}
+        onChange={(v) => onSave({ weekStartDay: v as DaySettings['weekStartDay'] })}
+      />
     </section>
   );
 }
@@ -141,6 +215,7 @@ export function SettingsScreen() {
               if (!show) void closeNotices();
               void save(saveShowTypeName(show));
             }} />
+            <DayAndWeek day={settings.day} onSave={(patch) => void save(saveDaySettings(patch))} />
           </>
         )}
       </div>
