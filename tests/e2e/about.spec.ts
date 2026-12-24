@@ -12,6 +12,7 @@ const REQUIRED = [
   'pode ser sensível',
   'Android (Chrome)',
   'iPhone (Safari)',
+  'No iPhone, isso ainda não foi testado',
 ];
 
 test('SEC-33: texto de privacidade, instalação e crédito dos ícones em Mais > Sobre, legível a 320 px', async ({ page }) => {
