@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Adicionado
+- T-080 (pedido de João; RF-28, RN-81, D-41, D-47, SEC-32): tela "Configurações", em "Mais" e pela Subrotina. Por tipo, liga ou desliga o lembrete automático e escolhe 15, 30, 45 ou 60 minutos. "Ativar avisos do sistema" é o único ponto que pede permissão, só ao toque; o aviso sai apenas com o app aberto e fora da vista (sem servidor nem push, não é alarme), com texto genérico e o nome do tipo só por opção. No iPhone sem instalar, a tela explica. Avisos já exibidos são fechados quando os itens são marcados, o tipo é desligado, o bloco acaba ou o nome do tipo é desligado. Sem dependência nova e sem mudança no banco.
 - T-104 (pedido de João; RF-25, RN-78): tocar num item na Semana ou no Dia mostra, abaixo das informações, os passos da subrotina do tipo, com caixas para marcar, "Desfazer" e atalho para criar ou editar a lista. Blocos agrupados mostram uma lista por tipo; semana passada e aba só de leitura são só consulta. Lista longa rola dentro da folha, com "Fechar" sempre à mão. Sem dependência nova.
 
 ### Alterado

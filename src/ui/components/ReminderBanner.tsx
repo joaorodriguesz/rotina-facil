@@ -1,11 +1,12 @@
 // Tela 23 (T-078; RF-27, RN-80, RN-82, NFR-19): faixa no topo com os pendentes da subrotina, com o app aberto. Só nas telas
 // de consulta. A contagem (T-079) também é recalculada
 // nas demais telas sem formulário, sem faixa; nos formulários e em exportar ou apagar nem se consulta o banco. Com formulário em
-// edição, não aparece nem muda. Textos dos itens são dados da pessoa: só como texto (SEC-01).
+// edição, não aparece nem muda. Com os avisos do sistema permitidos (T-080), a conta segue com o app fora da vista. Textos dos itens são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
 import { reminderDriver, type ReminderCard } from '../../app/reminders';
 import { setSubroutineTarget } from '../../app/subroutine';
 import { isIos } from '../../app/install';
+import { NOTICE_TAG, closeNotices, noticeState, showNotice } from '../../app/notices';
 import { hasOpenForm } from '../../app/update';
 import type { Id } from '../../domain/model/types';
 import { faListCheck } from '../icons/fa-solid';
@@ -16,7 +17,7 @@ import { useInstall } from '../useInstall';
 import { Icon } from './Icon';
 
 const ROUTES_WITH_REMINDERS: readonly Route[] = ['inicio', 'semana', 'dia', 'tarefas', 'mais'];
-const ROUTES_WITH_COUNT: readonly Route[] = [...ROUTES_WITH_REMINDERS, 'subrotina', 'tipos', 'itens', 'uso', 'instalar', 'nao-coube'];
+const ROUTES_WITH_COUNT: readonly Route[] = [...ROUTES_WITH_REMINDERS, 'subrotina', 'tipos', 'itens', 'uso', 'instalar', 'nao-coube', 'config'];
 const TICK_MS = 30_000;
 const NAMES_SHOWN = 3;
 
@@ -45,6 +46,28 @@ export function ReminderBanner({ route }: { route: Route }) {
   const [shown, setShown] = useState<readonly ReminderCard[]>([]);
   const { installed } = useInstall();
 
+  // D-47: texto genérico por padrão; o nome do tipo só pela opção
+  useEffect(
+    () =>
+      reminderDriver.onNotice(({ withTypeName, types }) => {
+        if (!withTypeName) return void showNotice(t('notice.generic'), NOTICE_TAG);
+        for (const { typeId, typeName, count } of types) {
+          void showNotice(t(count === 1 ? 'notice.one' : 'notice.many', { type: typeName, count }), `${NOTICE_TAG}-${typeId}`);
+        }
+      }),
+    [],
+  );
+
+  // itens marcados, tipo desligado ou bloco encerrado: o aviso que já não vale sai da bandeja
+  useEffect(
+    () =>
+      reminderDriver.store.subscribe((cards) => {
+        const live = new Set(cards.map((c) => `${NOTICE_TAG}-${c.typeId}`));
+        void closeNotices((tag) => (tag === NOTICE_TAG ? live.size === 0 : !live.has(tag)));
+      }),
+    [],
+  );
+
   useEffect(() => {
     if (!active) setShown([]);
     if (!ROUTES_WITH_COUNT.includes(route)) return;
@@ -62,8 +85,9 @@ export function ReminderBanner({ route }: { route: Route }) {
         .catch(() => undefined);
     };
     tick();
-    // o relógio só anda com o app à frente; ao sair, uma última conta deixa o número do ícone em dia
-    const timer = setInterval(() => document.visibilityState === 'visible' && tick(), TICK_MS);
+    // o relógio só anda com o app à frente, ou fora da vista quando há avisos permitidos; ao sair, uma última conta
+    // deixa o número do ícone em dia. O sistema pode pausar o app: nada é garantido
+    const timer = setInterval(() => (document.visibilityState === 'visible' || noticeState() === 'granted') && tick(), TICK_MS);
     document.addEventListener('visibilitychange', tick);
     return () => {
       unsubscribe();
@@ -123,7 +147,7 @@ export function ReminderBanner({ route }: { route: Route }) {
         </button>
       </div>
       <p class="hint">{t('subReminder.hint')}</p>
-      {isIos() && (
+      {isIos() && noticeState() !== 'granted' && (
         <p class="hint">
           {t('subReminder.ios')} {!installed && <a href="#/instalar">{t('subReminder.iosLink')}</a>}
         </p>

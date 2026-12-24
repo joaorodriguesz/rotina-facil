@@ -114,6 +114,29 @@ describe('driver dos lembretes', () => {
     expect(calls).toEqual([3, 'clear']);
   });
 
+  it('T-080: aviso só do que vence com o app fora da vista, uma vez por intervalo, só na aba escritora', async () => {
+    await replaceAll(db, state([aFixed()]), null);
+    let hidden = false;
+    const notices: unknown[] = [];
+    const listening = async () => {
+      const d = createReminderDriver({ clock, open: async () => ok(db), isWriter: async () => writer, hidden: () => hidden });
+      d.onNotice((n) => notices.push(n));
+      await load(d);
+    };
+    await listening(); // visível: a faixa basta
+    hidden = true;
+    await listening(); // mesmo intervalo
+    expect(notices).toEqual([]);
+    clock.set(at('2026-12-22T09:30:00'));
+    writer = false;
+    await listening();
+    expect(notices).toEqual([]);
+    writer = true;
+    await listening();
+    await listening();
+    expect(notices).toEqual([{ withTypeName: false, types: [{ typeId: expect.any(Number), typeName: 'Trabalho', count: 1 }] }]);
+  });
+
   it('sem item pendente não há lembrete', async () => {
     await replaceAll(db, state([aFixed()], [], true), null);
     expect(await load(driver())).toEqual([]);

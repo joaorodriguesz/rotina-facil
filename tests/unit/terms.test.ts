@@ -36,10 +36,16 @@ describe('aceite dos termos', () => {
 });
 
 describe('promessas do texto', () => {
-  it('lembretes só com o app aberto: o código não usa push, notificação nem agendamento em segundo plano', () => {
-    const background = /showNotification|new Notification|requestPermission|pushManager|periodicSync|TimestampTrigger|addEventListener\(\s*['"](push|sync|periodicsync)['"]/;
-    const found = walkSources(resolve('src')).filter((file: string) => background.test(readFileSync(file, 'utf8')));
-    expect(found).toEqual([]);
+  const using = (pattern: RegExp): string[] =>
+    walkSources(resolve('src')).filter((file: string) => pattern.test(readFileSync(file, 'utf8')));
+
+  it('lembretes só com o app aberto: o código não usa push nem agendamento em segundo plano', () => {
+    expect(using(/new Notification|pushManager|periodicSync|TimestampTrigger|showTrigger|addEventListener\(\s*['"](push|sync|periodicsync)['"]/)).toEqual([]);
+  });
+
+  it('SEC-32: aviso do sistema e pedido de permissão só no adaptador de avisos (T-080)', () => {
+    const found = using(/\.showNotification\(|\.requestPermission\(/);
+    expect(found.map((file) => file.replaceAll('\\', '/').split('/src/')[1])).toEqual(['platform/notices.ts']);
   });
 
   it('não alega conformidade nem revisão de advogado', () => {

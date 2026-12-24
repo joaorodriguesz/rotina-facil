@@ -199,7 +199,7 @@ test('RF-29: com a API do ícone, o número acompanha os pendentes; no iPhone se
   await at(page, '2026-12-22T09:00:00');
   await platform(page, { badge: true, ios: true });
   await page.evaluate(() => void (location.hash = '#/inicio'));
-  await expect(banner(page)).toContainText('o número no ícone do app não aparece');
+  await expect(banner(page)).toContainText('o número no ícone do app pode não aparecer');
   await expect(banner(page)).toContainText('A contagem fica dentro do app');
   await expect(banner(page).getByRole('link', { name: 'Como instalar' })).toBeVisible();
   await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(2);
@@ -246,6 +246,6 @@ test('RF-29: no iPhone com o app instalado, a faixa continua explicando e não o
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   await platform(page, { badge: true, ios: true });
   await page.evaluate(() => void (location.hash = '#/inicio'));
-  await expect(banner(page)).toContainText('o número no ícone do app não aparece');
+  await expect(banner(page)).toContainText('o número no ícone do app pode não aparecer');
   await expect(banner(page).getByRole('link', { name: 'Como instalar' })).toHaveCount(0);
 });
