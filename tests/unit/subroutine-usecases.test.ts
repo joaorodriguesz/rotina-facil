@@ -68,12 +68,20 @@ describe('subrotina (RF-25)', () => {
     expect(await view(1)).toEqual(['1:a:feito', '2:b c', '3:d']);
     await store.execute(setSubroutineItemDoneUseCase(deps, idOf('a'), false));
     await store.execute(updateSubroutineItemUseCase(deps, idOf('d'), 'mandar email para xpo'));
-    await store.execute(reorderSubroutineItemUseCase(deps, idOf('mandar email para xpo'), -1));
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('mandar email para xpo'), 1));
     expect(await view(1)).toEqual(['1:a', '2:mandar email para xpo', '3:b c']);
-    await store.execute(reorderSubroutineItemUseCase(deps, idOf('a'), -1)); // na ponta: nada muda
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('a'), -1)); // fora da lista: nada muda
     await store.execute(removeSubroutineItemUseCase(deps, idOf('a')));
     expect(await view(1)).toEqual(['1:mandar email para xpo', '2:b c']);
     expect(store.getState()).toEqual(await stored());
+  });
+
+  it('RN-78: arrastar por várias posições é um passo só, e desfazer devolve a ordem (T-103)', async () => {
+    await add(1, 'a', 'b', 'c', 'd');
+    const done = await store.execute(reorderSubroutineItemUseCase(deps, idOf('d'), 0));
+    expect(await view(1)).toEqual(['1:d', '2:a', '3:b', '4:c']);
+    await store.execute(done.inverse);
+    expect(await view(1)).toEqual(['1:a', '2:b', '3:c', '4:d']);
   });
 
   it('RN-77a: texto vazio, só invisível ou de 81 caracteres dá erro no campo "text" e nada é gravado', async () => {
@@ -117,7 +125,7 @@ describe('subrotina (RF-25)', () => {
 
   it('RN-78a: estado e ordem sobrevivem a reabrir o banco na semana seguinte', async () => {
     await add(1, 'a', 'b');
-    await store.execute(reorderSubroutineItemUseCase(deps, idOf('b'), -1));
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('b'), 0));
     await store.execute(setSubroutineItemDoneUseCase(deps, idOf('b'), true));
     const before = await stored();
     db.close();
@@ -138,7 +146,7 @@ describe('subrotina (RF-25)', () => {
       () => addSubroutineItemUseCase(deps, 1, 'd'),
       () => updateSubroutineItemUseCase(deps, idOf('b'), 'z'),
       () => setSubroutineItemDoneUseCase(deps, idOf('c'), true),
-      () => reorderSubroutineItemUseCase(deps, idOf('a'), 1),
+      () => reorderSubroutineItemUseCase(deps, idOf('a'), 2),
       () => removeSubroutineItemUseCase(deps, idOf('a')),
     ];
     for (const make of cases) {
@@ -193,7 +201,7 @@ describe('remover tipo com subrotina (D-49)', () => {
     await add(5, 'x');
     await add(3, 'a', 'b');
     const typeStore = await types(); // retrato anterior às mudanças abaixo
-    await store.execute(reorderSubroutineItemUseCase(deps, idOf('b'), -1));
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('b'), 0));
     await add(3, 'c');
     const removed = await typeStore.execute(removeTypeUseCase(deps, 3, 5));
     const after = await stored();
@@ -212,7 +220,7 @@ describe('remover tipo com subrotina (D-49)', () => {
     const typeStore = await types();
     const removed = await typeStore.execute(removeTypeUseCase(deps, 3, 5));
     await add(5, 'y');
-    for (let i = 0; i < 3; i += 1) await store.execute(reorderSubroutineItemUseCase(deps, idOf('y'), -1));
+    await store.execute(reorderSubroutineItemUseCase(deps, idOf('y'), 0));
     await typeStore.execute(removed.inverse);
     expect(await view(3)).toEqual(['1:a', '2:b']);
     expect(await view(5)).toEqual(['1:y', '2:x']);
