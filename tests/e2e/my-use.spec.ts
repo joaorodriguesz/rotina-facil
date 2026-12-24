@@ -85,3 +85,47 @@ test('erro: avisa e "Tentar de novo" recupera', async ({ page }) => {
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(text(page, 'Ainda sem resposta do navegador')).toBeVisible();
 });
+
+/** Semanas gravadas direto no banco, depois que o app o criou. */
+const seedWeeks = (page: Page, weeks: readonly (readonly [string, number | null])[]) =>
+  page.evaluate(
+    (input) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('rf-rotinafacil');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('weeks', 'readwrite');
+          for (const [weekStart, adjustments] of input) {
+            tx.objectStore('weeks').put({
+              weekStart, weekStartDay: 0, seed: 0, accepted: adjustments === null ? null : 1795000000, adjustments: adjustments ?? 0,
+              adjustmentsAtAcceptance: adjustments, fixedCopy: [], suppressed: [], sessions: [], createdAt: 1795000000, updatedAt: 1795000000,
+            });
+          }
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onabort = () => reject(tx.error);
+        };
+      }),
+    weeks,
+  );
+
+test('semanas aceitas: vazio, depois a janela, a proporção e os ajustes, sem taxa de frases', async ({ page }) => {
+  await page.clock.setFixedTime('2026-12-23T10:00:00');
+  await page.goto('/#/uso');
+  await expect(text(page, 'Ainda sem dados. Aceite sua primeira semana.')).toBeVisible();
+  await seedWeeks(page, [['2026-11-23', 5], ['2026-12-07', 2], ['2026-12-14', 3], ['2026-12-21', null]]);
+  await page.reload();
+  await expect(text(page, 'Total: 3')).toBeVisible();
+  await expect(page.getByText('3 de 4 aceitas')).toBeVisible();
+  await expect(text(page, 'Dentro da meta (ao menos 3 de 4)')).toBeVisible();
+  await expect(text(page, 'Semanas dentro da meta: 2 de 3 (67%)')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Ajustes:' })).toHaveText([
+    /Ajustes: 3, na meta/,
+    /Ajustes: 2, na meta/,
+    /Ajustes: 5, acima da meta/,
+  ]);
+  await expect(page.getByText(/frases/i)).toHaveCount(0);
+  await expectAccessible(page);
+});
