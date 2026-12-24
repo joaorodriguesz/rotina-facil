@@ -46,4 +46,14 @@ Correção sugerida: em iPhone ou iPad com o app não instalado (`isIos()` e `us
 | M9 | Menor | Resolvido | Com itens cadastrados, o botão é "Adicionar item à rotina" |
 | M10 | Menor | Resolvido | 10 passos: "Lembretes" com "Seus dados" e os dois de cadastro em um. Barra mantida passo a passo, pois a pessoa pediu para mostrar cada botão; validar no piloto |
 
-Veredito: reprovado
+## Reavaliação (2026-12-24, commit c4d9530)
+
+As seções "O que está certo", "Graves" e "Menores" acima descrevem a primeira versão, de 12 passos. Conferi as correções no código, nos textos, no CSS, na especificação, no E2E (lido) e em capturas de `test-results/shots/`, entre elas a do último passo no iPhone simulado. Não rodei testes nem servidores. G1 e M1 a M10 estão resolvidos como descreve a tabela. Não há grave novo.
+
+Observações que não impedem a aprovação, para validar no piloto:
+
+- **O1.** A 320 x 640, os passos "Lembretes e dados" e "Primeiro cadastro" passam da altura visível e não há sinal de que o meio rola. Os botões continuam à vista.
+- **O2.** No último passo, um toque repetido no lugar de "Próximo" aciona o botão principal e fecha o tutorial. Nada é criado e dá para rever em Mais.
+- **O3.** Fora de teste em aparelho real: aviso e detecção de app instalado no iPhone, TalkBack e VoiceOver.
+
+Veredito: aprovado
