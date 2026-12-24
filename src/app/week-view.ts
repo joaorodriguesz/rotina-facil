@@ -11,7 +11,7 @@ import { getSettings } from '../persistence/repositories/settings-repository';
 import { loadTypesState } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
 import { appDb } from './review';
-import { loadWeekContext } from './usecases/saved-week-use-cases';
+import { hiddenOccurrences, loadWeekContext } from './usecases/saved-week-use-cases';
 import { WeekUseCaseError } from './usecases/week-use-cases';
 import { weekSummary } from './week-build';
 
@@ -51,6 +51,8 @@ export interface WeekDay {
   readonly month: number;
   readonly year: number;
   readonly today: boolean;
+  /** Dia que está em outra semana gravada (D-87): sem blocos nem ações nesta tela. */
+  readonly away: boolean;
 }
 
 export interface WeekView {
@@ -68,6 +70,8 @@ export interface WeekView {
   readonly acceptance: { readonly adjustments: number; readonly after: number } | null;
   /** Semana não passada e com atividades cadastradas. */
   readonly canBuild: boolean;
+  /** Primeiro dia que é desta semana: a data a passar às ações (D-87). */
+  readonly ref: DateStr;
   /** Atividades que não couberam (selo "N não couberam"). */
   readonly notFit: number;
   /** Atividades a que faltam sessões que uma nova montagem colocaria. */
@@ -218,12 +222,13 @@ export async function loadWeekView(
   for (let column = 0; column < 7; column += 1) {
     const current = addDays(week.weekStart, column)!;
     const [year, month, dayOfMonth] = current.split('-').map(Number) as [number, number, number];
-    days.push({ date: current, day: ((week.weekStartDay + column) % 7) as DayOfWeek, dayOfMonth, month, year, today: diffDays(today, current) === 0 });
+    const day = ((week.weekStartDay + column) % 7) as DayOfWeek;
+    days.push({ date: current, day, dayOfMonth, month, year, today: diffDays(today, current) === 0, away: week.away.includes(day) });
   }
   const blocks = weekBlocks({
     weekStartDay: week.weekStartDay,
     fixed: week.fixed,
-    suppressed: week.record?.suppressed ?? [],
+    suppressed: hiddenOccurrences(week),
     sessions: week.plan.sessions,
     activities: activities.value,
     types,
@@ -236,7 +241,8 @@ export async function loadWeekView(
     activeStart: settings.value.activeStart,
     activeEnd: settings.value.activeEnd,
     blocks,
-    free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd),
+    free: freeMinutes(blocks, settings.value.activeStart, settings.value.activeEnd).map((free, i) => (days[i]!.away ? 0 : free)),
+    ref: days.find((d) => !d.away)!.date,
     types,
     frozen: week.frozen,
     acceptance: acceptanceOf(week.record),
@@ -245,6 +251,9 @@ export async function loadWeekView(
   });
 }
 
-/** Data de referência da semana vizinha: a véspera do primeiro dia ou o dia seguinte ao último. */
-export const neighborDate = (view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null =>
-  from === null ? addDays(direction < 0 ? view.days[0]!.date : view.days[6]!.date, direction) : addDays(from, 7 * direction);
+/** Data de referência da semana vizinha: a véspera do primeiro dia DELA ou o dia seguinte ao último (D-87). */
+export function neighborDate(view: WeekView, direction: -1 | 1, from: DateStr | null = null): DateStr | null {
+  if (from !== null) return addDays(from, 7 * direction);
+  const own = view.days.filter((d) => !d.away);
+  return addDays(own[direction < 0 ? 0 : own.length - 1]!.date, direction);
+}

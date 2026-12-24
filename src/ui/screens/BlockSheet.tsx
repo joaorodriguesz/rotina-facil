@@ -118,7 +118,7 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
     );
   // a sessão é o único caso com "Desfazer" (o dos demais é da T-082)
   const removeThisSession = () =>
-    applyAdjust(view.days[0]!.date, { kind: 'remove', sessionId: block.sessionId! }).then(
+    applyAdjust(view.ref, { kind: 'remove', sessionId: block.sessionId! }).then(
       (outcome) => {
         busy.current = false;
         if (outcome.status === 'saved') onSaved('remove', outcome.undo);

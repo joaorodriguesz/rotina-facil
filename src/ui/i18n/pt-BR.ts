@@ -105,6 +105,8 @@ export const ptBR = {
   'week.legendLocked': 'Travada',
   'week.legendConflict': 'Conflito ou reajuste',
   'week.legendOutside': 'Fora da preferência',
+  'week.away': 'Os dias com “—” já estão em outra semana gravada: use as setas para vê-los.',
+  'week.awayLabel': '{day} {date}: em outra semana gravada',
   'week.filter': 'Filtrar por tipo',
   'week.filterAll': 'Todos',
   'week.filtered': 'Mostrando só {type}. As horas livres contam todos os tipos.',

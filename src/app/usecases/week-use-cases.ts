@@ -221,7 +221,8 @@ export function assessSessionPlacement(context: ProposalInput, sessions: readonl
     minutes >= GRID_MINUTES &&
     minutes <= 480 &&
     start + minutes <= 1440;
-  if (!valid) fail('INVALID_PLACEMENT');
+  // dia que é de outra semana gravada (D-87)
+  if (!valid || !context.week.activeDays.includes(day)) fail('INVALID_PLACEMENT');
   const block = { start, end: start + minutes };
   const fixed = context.fixed.filter((f) => f.days.includes(day)).map((f) => ({ start: f.start, end: f.end }));
   const r = checkSessionPlacement(block, fixed);
