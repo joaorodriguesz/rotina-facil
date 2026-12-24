@@ -85,7 +85,7 @@ describe('RF-09: não coube', () => {
     const light = await notFit(false);
     expect(light.items).toMatchObject([{ title: 'Projeto', partial: '2 de 3 couberam.', suggestions: [] }]);
     const full = await notFit();
-    expect(full.items[0]!.reason).toBe('Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.');
+    expect(full.items[0]!.reason).toBe('Os dias disponíveis não têm um horário livre do tamanho da sessão.');
     expect(full.items[0]!.suggestions).toEqual([{ kind: 'reduce_sessions', text: 'Reduzir para 2 vezes por semana.' }]);
   });
 

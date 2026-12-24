@@ -1,10 +1,12 @@
-// Tela 18, "Meu uso", base (T-045; RF-18, RN-76, R-19, SEC-30). Sem estatísticas (T-049). Nada é enviado.
+// Tela 18, "Meu uso", (T-045, T-049; RF-18, RF-23, RN-76, R-19, SEC-30). Sem a taxa H3 (D-81). Nada é enviado.
 import { useEffect, useState } from 'preact/hooks';
-import { loadStorageReport, type StorageReport } from '../../app/my-use';
+import { loadStorageReport, loadUseStats, type StorageReport } from '../../app/my-use';
+import type { UseStats } from '../../domain/rules/use-stats';
 import { BackupCopy } from '../components/BackupCopy';
 import { Icon } from '../components/Icon';
 import { Repair } from '../components/Repair';
 import { Screen } from '../components/Screen';
+import { UseStatsSection } from '../components/UseStatsSection';
 import { faArrowLeft, faCircleCheck, faCircleInfo, faCircleXmark, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 
@@ -24,12 +26,18 @@ function usedLabel(bytes: number): string {
 export function MyUseScreen() {
   // `undefined` = carregando; `null` = erro
   const [report, setReport] = useState<StorageReport | null | undefined>(undefined);
+  const [stats, setStats] = useState<UseStats | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setReport(undefined);
-    void loadStorageReport().then((loaded) => alive && setReport(loaded));
+    setStats(undefined);
+    void Promise.all([loadStorageReport(), loadUseStats()]).then(([loaded, use]) => {
+      if (!alive) return;
+      setReport(loaded);
+      setStats(use);
+    });
     return () => {
       alive = false;
     };
@@ -62,6 +70,14 @@ export function MyUseScreen() {
         )}
         {report && persist && (
           <>
+            {stats ? (
+              <UseStatsSection stats={stats} />
+            ) : (
+              <p class="error" role="alert">
+                <Icon icon={faTriangleExclamation} />
+                <span>{t('myUse.statsFailed')}</span>
+              </p>
+            )}
             <h2>{t('myUse.protection')}</h2>
             <p class={persist.tone}>
               <Icon icon={persist.icon} />

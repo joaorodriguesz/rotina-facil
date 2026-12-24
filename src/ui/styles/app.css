@@ -2196,3 +2196,15 @@ html:has(.day-notice .notice.on) {
     transition: none;
   }
 }
+
+/* Meu uso: semanas aceitas (T-049) */
+.use-weeks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.use-weeks li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}

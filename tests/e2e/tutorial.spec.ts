@@ -12,7 +12,7 @@ const TITLES = [
   'Adicionar: algo novo',
   'Dia: hora por hora',
   'Mais: o resto',
-  'Subrotina: passos',
+  'Subrotina: sua lista',
   'Marque o que fez',
   'Lembretes e dados',
   'Primeiro cadastro',

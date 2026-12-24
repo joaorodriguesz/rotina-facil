@@ -185,11 +185,11 @@ export function describeReason(reason: PlacementReason): string {
 export function describeNotFitReason(reason: NotFitReason): string {
   switch (reason) {
     case 'no_gap':
-      return 'Os dias disponíveis não têm uma lacuna livre do tamanho da sessão.';
+      return 'Os dias disponíveis não têm um horário livre do tamanho da sessão.';
     case 'no_day':
       return 'Há mais sessões do que dias disponíveis (no máximo 1 sessão por dia).';
     case 'strict_window':
-      return 'Há lacuna, mas nenhuma dentro da janela escolhida.';
+      return 'Há horário livre, mas não no período escolhido.';
     case 'limit':
       return 'Passa de um limite do app: até 8 h por sessão, 7 sessões por atividade e 100 sessões na semana.';
     default:
