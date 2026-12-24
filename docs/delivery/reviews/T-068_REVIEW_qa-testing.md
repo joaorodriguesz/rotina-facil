@@ -1,4 +1,4 @@
-Veredito: reprovado
+Veredito: aprovado
 
 Revisor: qa-testing (não é o dono). Data: 2026-12-23. Branch atual, commit f180a6f, `git diff main...HEAD` contra a linha T-068 do backlog. Foco: pessoa leiga no celular, 320 px.
 
@@ -42,3 +42,13 @@ Revisor: qa-testing (não é o dono). Data: 2026-12-23. Branch atual, commit f18
 | M6 | Tarefas não contam como dados | Aceito: o convite trata da rotina (compromissos e atividades); impacto baixo |
 | M7 | Falta teste negativo do convite | Resolvido: E2E com item cadastrado e nada hoje |
 | M8 | `webkit` falha no spec novo | Aceito: webkit é suíte informativa (G10) e não conta como aprovação; a causa (CSP na captura de tela) segue como hipótese não verificada |
+
+## Reavaliação (2026-12-24, commit 9d92cf3)
+Veredito: aprovado, sem graves em aberto. As seções de evidência e achados acima descrevem o commit f180a6f.
+
+- G1 resolvido: a 320 px, a captura `t068-semana-salvo` mostra "Salvo. Toque em Montar semana para encaixar Academia." no topo da Semana. O E2E confere que a mensagem sai depois de "Montar semana".
+- M1 (aviso antes de "Adicionar", conferido na captura), M3 e M7 resolvidos. Concordo com os itens aceitos (ressalva no tutorial, M2, M4, M5, M6, M8).
+- `npm run build` passou. `first-run`, `add`, `items` e `week` em `chromium`: 20 de 20.
+- `first-run` em `webkit`: 2 passaram e 4 falharam (informativa, G10), com "Refused to apply a stylesheet" (CSP). A causa segue como hipótese.
+- Não rodei a suíte inteira nem testei em aparelho real.
+- **M9 (menor, novo, não bloqueia).** No Android, se a pessoa toca em instalar e cancela, o botão some e o texto passa a dizer "Seu navegador não oferece o botão aqui". A instrução pelo menu continua válida; só a primeira frase fica estranha. Achado por leitura do código, não reproduzido em aparelho.
