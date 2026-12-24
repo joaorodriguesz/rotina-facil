@@ -10,6 +10,8 @@ import { loadWeekView, type WeekBlock, type WeekView } from '../../app/week-view
 import type { Id, RoutineType } from '../../domain/model/types';
 import type { DateStr } from '../../domain/time/calendar';
 import { Icon } from '../components/Icon';
+import { useReminders } from '../components/ReminderBanner';
+import { TypeSwatch } from '../components/TypeSwatch';
 import { faChevronRight } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { adjustError, type AdjustKind } from './AdjustForm';
@@ -122,15 +124,14 @@ function Rows({ view, entries, minute, onOpen, onAdd }: RowsProps) {
 
 /** Um cartão por tipo com bloco no dia (D-39), na ordem do primeiro bloco: abre a subrotina dele. */
 function TypeCards({ types, progress, onOpen }: { types: readonly RoutineType[]; progress: ReadonlyMap<Id, Progress> | null; onOpen: (id: Id) => void }) {
+  const reminders = useReminders();
   if (types.length === 0) return null;
   return (
     <ul class="rows">
       {types.map((type) => (
         <li key={type.id}>
           <a class="row" href="#/subrotina" onClick={() => onOpen(type.id)}>
-            <span class={`swatch c-${type.colorId}`}>
-              <Icon icon={TYPE_ICONS[type.iconId]} />
-            </span>
+            <TypeSwatch colorId={type.colorId} iconId={type.iconId} count={reminders.find((c) => c.typeId === type.id)?.pending.length} />
             <span class="row-text">
               <b>{t('subroutine.card', { name: type.name })}</b>
               <span class="hint">{progress ? progressLabel(progress.get(type.id)) : t('subroutine.open')}</span>

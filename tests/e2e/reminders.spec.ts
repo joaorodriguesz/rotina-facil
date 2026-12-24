@@ -130,3 +130,70 @@ test('NFR-19: com a faixa já visível, "Fechar" vale mesmo com o formulário em
   await expect(banner(page)).toHaveCount(0);
   await expect(field).toHaveValue('Comprar pão');
 });
+
+// T-079 (RF-29, RN-82, SEC-32): permissão negada, API do ícone ausente e iPhone sem instalar.
+type Spy = { asked: number; badges: number[] };
+const spy = (page: Page) => page.evaluate(() => (window as unknown as { __rf: Spy }).__rf);
+
+async function platform(page: Page, { badge, ios = false }: { badge: boolean; ios?: boolean }) {
+  await page.addInitScript(
+    ({ badge, ios }) => {
+      const state: Spy = { asked: 0, badges: [] };
+      (window as unknown as { __rf: Spy }).__rf = state;
+      const set = (target: object, name: string, value: unknown) => Object.defineProperty(target, name, { value, configurable: true });
+      set(window, 'Notification', {
+        permission: 'denied',
+        requestPermission: () => Promise.resolve(((state.asked += 1), 'denied')),
+      });
+      set(navigator, 'setAppBadge', badge ? (n: number) => Promise.resolve(void state.badges.push(n)) : undefined);
+      set(navigator, 'clearAppBadge', badge ? () => Promise.resolve(void state.badges.push(0)) : undefined);
+      if (ios) set(navigator, 'userAgent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)');
+    },
+    { badge, ios },
+  );
+  await page.context().setOffline(false);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+}
+
+test('RF-29: permissão negada e sem número no ícone do app, a contagem fica no ícone do tipo e nada é pedido', async ({ page }) => {
+  await at(page, '2026-12-22T09:10:00');
+  await platform(page, { badge: false });
+  await page.evaluate(() => void (location.hash = '#/inicio'));
+  // abrir o app no meio do intervalo já mostra o lembrete
+  await expect(banner(page)).toContainText('Trabalho: 2 itens por fazer');
+  await expect(banner(page)).not.toContainText('iPhone');
+  const count = page.getByRole('main').locator('.type-count');
+  await expect(count).toHaveText('2');
+  await tap(nav(page, 'Dia'));
+  await expect(count).toHaveText('2');
+  await page.evaluate(() => void (location.hash = '#/tipos'));
+  await expect(count).toHaveText('2');
+  await expectAccessible(page);
+  await page.screenshot({ path: 'test-results/shots/t079-tipos.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  expect((await spy(page)).asked).toBe(0);
+});
+
+test('RF-29: com a API do ícone, o número acompanha os pendentes; no iPhone sem instalar, explica', async ({ page }) => {
+  await at(page, '2026-12-22T09:00:00');
+  await platform(page, { badge: true, ios: true });
+  await page.evaluate(() => void (location.hash = '#/inicio'));
+  await expect(banner(page)).toContainText('exigem instalar o app na Tela de Início');
+  await expect(banner(page).getByRole('link', { name: 'Como instalar' })).toBeVisible();
+  await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expectAccessible(page);
+  await page.screenshot({ path: 'test-results/shots/t079-iphone.png', fullPage: true });
+
+  await tap(banner(page).getByRole('link', { name: 'Abrir lista de Trabalho' }));
+  await tap(page.getByRole('checkbox', { name: 'Falar com fulano' }));
+  await expect(page.getByRole('checkbox', { name: 'Falar com fulano' })).toBeChecked();
+  // sair do app recalcula o número
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(async () => (await spy(page)).badges.at(-1)).toBe(1);
+  expect((await spy(page)).asked).toBe(0);
+});

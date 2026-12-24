@@ -8,6 +8,7 @@ import type { AppState, FixedItem, Week } from '../../src/domain/model/types';
 import { ok } from '../../src/domain/result';
 import { openDb, runTransaction, type DataDb } from '../../src/persistence/db';
 import { replaceAll } from '../../src/persistence/exchange';
+import { setIconBadge } from '../../src/platform/badge';
 import { createFakeClock, type FakeClock } from '../../src/platform/clock';
 import { aFixed, anItem, aType, aWeek } from './data-fixtures';
 
@@ -80,6 +81,37 @@ describe('driver dos lembretes', () => {
     await d.dismiss([card!.key]);
     expect((await load(d))[0]!.dismissed).toBe(true);
     expect(await marks()).toBeUndefined();
+  });
+
+  it('RF-29: o número do ícone segue os pendentes do bloco ativo, também com a faixa fechada, e zera fora dele', async () => {
+    await replaceAll(db, state([aFixed()]), null);
+    const counts: number[] = [];
+    const d = createReminderDriver({ clock, open: async () => ok(db), isWriter: async () => writer, badge: (n) => counts.push(n) });
+    const [card] = await load(d);
+    expect(card).toMatchObject({ colorId: expect.any(String), iconId: expect.any(String) });
+    await d.dismiss([card!.key]);
+    await load(d);
+    clock.set(at('2026-12-22T18:00:00'));
+    await load(d);
+    expect(counts).toEqual([1, 1, 0]);
+  });
+
+  it('RF-29: sem a API do ícone, ou com ela recusando, nada quebra; nenhuma permissão é pedida', async () => {
+    expect(() => setIconBadge(2, undefined)).not.toThrow();
+    expect(() => setIconBadge(2, {})).not.toThrow();
+    expect(() => setIconBadge(2, { setAppBadge: () => Promise.reject(new Error('NotAllowedError')) })).not.toThrow();
+    expect(() =>
+      setIconBadge(0, {
+        clearAppBadge: () => {
+          throw new Error('x');
+        },
+      }),
+    ).not.toThrow();
+    const calls: (number | 'clear')[] = [];
+    const nav = { setAppBadge: async (n: number) => void calls.push(n), clearAppBadge: async () => void calls.push('clear') };
+    setIconBadge(3, nav);
+    setIconBadge(0, nav);
+    expect(calls).toEqual([3, 'clear']);
   });
 
   it('sem item pendente não há lembrete', async () => {
