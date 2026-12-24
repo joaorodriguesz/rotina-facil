@@ -38,9 +38,9 @@
 
 | ID | Gravidade | Situação | Como foi resolvido |
 |---|---|---|---|
-| G1 | Grave | Corrigido | "Não coube" e pendência comparam com a meta da proposta (proporcional na transição), não com a do cadastro; na transição não se sugere reduzir as vezes por semana. Testes em `week-transition.test.ts` (`pending` e `notFit` zerados; parcial com a meta proporcional). |
-| G2 | Grave | Corrigido | Texto de "Semana começa na" reescrito conforme o D-87; `CHANGELOG.md` corrigido. O E2E D-87 confere o texto. |
-| G3 | Grave | Corrigido | Valor recusado é devolvido ao campo no próprio evento. E2E com duas recusas seguidas. |
+| G1 | Grave | Resolvido | "Não coube" e pendência comparam com a meta da proposta (proporcional na transição), não com a do cadastro; na transição não se sugere reduzir as vezes por semana. Testes em `week-transition.test.ts` (`pending` e `notFit` zerados; parcial com a meta proporcional). |
+| G2 | Grave | Resolvido | Texto de "Semana começa na" reescrito conforme o D-87; `CHANGELOG.md` corrigido. O E2E D-87 confere o texto. |
+| G3 | Grave | Resolvido | Valor recusado é devolvido ao campo no próprio evento. E2E com duas recusas seguidas. |
 | M1 | Menor | Corrigido | A tela valida contra o último valor enviado; o alerta de ordem sai ao mudar qualquer campo aceito. E2E troca fim e início sem esperar a releitura (o `reload` de contorno saiu). |
 | M2 | Menor | Aceito | Exige toques mais rápidos que a releitura, só na transição; não há perda de dado e a seta contrária alcança a janela pulada. Corrigir pede calcular a vizinha no banco a cada toque. |
 | M3 | Menor | Corrigido | Janela cujos dias próprios já passaram todos não oferece montar nem adicionar. Teste unitário. |
