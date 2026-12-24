@@ -78,3 +78,11 @@ Fora da medição, por serem decorativos: separadores e trilhos em `#e2e8f0` (o 
 ## Limites
 - Só Chromium de computador; sem aparelho real, leitor de tela ou zoom de texto a 200% neste percurso.
 - O axe cobre parte dos critérios; o roteiro manual segue pendente (T-087).
+
+## Limites desta medição (revisão da T-085)
+
+- A regra `target-size` (WCAG 2.5.8) vem desligada no axe: o tamanho dos alvos é conferido só onde há teste próprio.
+- O percurso E-10 roda com o service worker bloqueado.
+- A guarda de contraste só falha com cor nova em `app.css`; combinações novas de cores já medidas não são detectadas.
+- A rota oculta `#/texto` (D-81) continua alcançável, mesmo sem link.
+- Foco e anúncio na troca de tela, barra inferior com texto a 200% e leitor de tela não foram verificados (T-087).
