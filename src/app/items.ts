@@ -10,6 +10,9 @@ import { listActivities } from '../persistence/repositories/activities-repositor
 import { fixedGroup } from '../persistence/repositories/fixed-repository';
 import type { DataDb } from '../persistence/db';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep, type StepKind } from './history';
+import { createStore } from './store';
+import type { UseCase } from './use-case';
 import {
   appDb,
   confirmDrafts,
@@ -28,6 +31,7 @@ import {
   removeFixedUseCase,
   updateActivityUseCase,
   updateFixedUseCase,
+  type ManageState,
 } from './usecases/item-use-cases';
 import { ReviewUseCaseError } from './usecases/review-use-cases';
 import { WeekUseCaseError } from './usecases/week-use-cases';
@@ -118,6 +122,20 @@ async function run(work: () => unknown): Promise<Result<void, DataError>> {
 
 const NOTHING = { fixed: [], activities: [], weeks: [] };
 
+/** Executa o passo e o põe no desfazer da sessão (T-082). */
+async function step(kind: StepKind, useCase: UseCase<ManageState>, before: ManageState = NOTHING): Promise<void> {
+  const store = createStore(before);
+  const { inverse } = await store.execute(useCase);
+  recordStep(kind, async () => {
+    try {
+      await store.execute(inverse);
+      return 'undone';
+    } catch (e) {
+      return e instanceof WeekUseCaseError ? e.code : 'DATA_ERROR';
+    }
+  });
+}
+
 /** Só chame com `draftErrors` vazio. `editing` nulo cria. */
 export async function saveItem(
   items: Items,
@@ -129,21 +147,21 @@ export async function saveItem(
   const db = await open();
   if (!db.ok) return db;
   if (editing === null) {
-    const created = await confirmDrafts(db.value, items.context, [draft], clock);
+    const created = await confirmDrafts(db.value, items.context, [draft], clock, 'itemAdded');
     return created.ok ? ok(undefined) : created;
   }
   const deps = { db: db.value, clock };
   const item = toReviewedItem(draft);
   if (item.kind === 'fixed') {
     const { kind: _kind, ...input } = item;
-    return run(() => updateFixedUseCase(deps, editing.id, input).run(NOTHING));
+    return run(() => step('itemSaved', updateFixedUseCase(deps, editing.id, input)));
   }
   const { kind: _kind, ...input } = item;
   // janela gravada que não é um dos três períodos não aparece no formulário: não a apague em silêncio
   const old = items.records.find((a) => a.id === editing.id);
   const keep = old?.window != null && periodOf(old.window) === null && input.window === null;
   const patch = keep ? { ...input, window: old.window, windowStrict: old.windowStrict } : input;
-  return run(() => updateActivityUseCase(deps, editing.id, patch).run(NOTHING));
+  return run(() => step('itemSaved', updateActivityUseCase(deps, editing.id, patch)));
 }
 
 export async function removeItem(item: ItemRef, clock: Clock = systemClock, open: typeof appDb = appDb): Promise<Result<void, DataError>> {
@@ -153,7 +171,7 @@ export async function removeItem(item: ItemRef, clock: Clock = systemClock, open
   const before = await loadManageState(db.value);
   if (!before.ok) return before;
   const useCase = item.kind === 'fixed' ? removeFixedUseCase(deps, item.id) : removeActivityUseCase(deps, item.id);
-  return run(() => useCase.run(before.value));
+  return run(() => step('itemRemoved', useCase, before.value));
 }
 
 /** Por que não removeu; a UI traduz. */
@@ -175,7 +193,7 @@ export async function removeOccurrence(
   const db = await open();
   if (!db.ok) return removeProblem(db.error);
   try {
-    await removeFixedOccurrenceUseCase({ db: db.value, clock }, fixedId, date).run(NOTHING);
+    await step('itemRemoved', removeFixedOccurrenceUseCase({ db: db.value, clock }, fixedId, date));
     return 'removed';
   } catch (e) {
     if (!(e instanceof WeekUseCaseError)) return 'failed';

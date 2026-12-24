@@ -2,6 +2,7 @@
 // (com "Desfazer") e se vai à tela da lista. Semana passada (RN-65) e aba só de leitura: só consulta. Textos são dados da
 // pessoa: só como texto (SEC-01). O rodapé fica fixo para "Fechar" e "Desfazer" seguirem à mão em lista longa.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { dismissNotice, onUndone } from '../../app/history';
 import { reminderDriver } from '../../app/reminders';
 import { getStorageStatus, subscribeStorageStatus } from '../../app/storage-status';
 import { loadTypeItems, setItemDone, type ItemProblem } from '../../app/subroutine';
@@ -10,7 +11,7 @@ import { t } from '../i18n/pt-BR';
 import { useTapGuard } from '../tap-guard';
 import { Problem } from './SubroutineScreen';
 import { progressLabel } from './subroutine-summary';
-import { UndoNotice, type Notice } from './UndoNotice';
+import { UndoNotice } from './UndoNotice';
 
 type Lists = ReadonlyMap<Id, readonly ChecklistItem[]>;
 
@@ -28,7 +29,6 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
   const [failed, setFailed] = useState(false);
   const [readOnly, setReadOnly] = useState(() => getStorageStatus().readOnly);
   const [problem, setProblem] = useState<ItemProblem | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
   const close = useRef<HTMLButtonElement>(null);
   const marked = useRef<HTMLInputElement | null>(null);
@@ -61,15 +61,18 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
     void reminderDriver.refresh().catch(() => undefined);
   };
 
+  useEffect(() => onUndone(() => void changed().catch(() => setFailed(true))));
+
   const mark = async (id: Id, done: boolean) => {
     busy.current = true;
     setProblem(null);
     const outcome = await setItemDone(id, done);
     await changed().catch(() => setFailed(true));
     busy.current = false;
-    // o foco fica na caixa: marcar vários passos seguidos não rola a folha
-    setNotice(outcome.ok ? { message: done ? 'subroutine.checked' : 'subroutine.unchecked', undo: outcome.undo, keepFocus: true } : null);
-    if (!outcome.ok) setProblem(outcome.problem);
+    if (!outcome.ok) {
+      dismissNotice();
+      setProblem(outcome.problem);
+    }
   };
 
   // o "Desfazer" sai da tela: o foco volta à caixa marcada; com o teclado, rola até ela
@@ -149,7 +152,8 @@ export function SheetSteps({ types, frozen, onList, onChanged, onClose }: Props)
         })}
       <div class={markable ? 'sheet-foot markable' : 'sheet-foot'}>
         {problem && <Problem problem={problem} />}
-        <UndoNotice notice={notice} onUndone={() => void changed().catch(() => setFailed(true))} onFocusLost={focusBack} />
+        {/* o foco fica na caixa: marcar vários passos seguidos não rola a folha */}
+        <UndoNotice level={2} keepFocus onFocusLost={focusBack} />
         <button ref={close} type="button" class="btn" autofocus onClick={onClose}>
           {t('week.close')}
         </button>

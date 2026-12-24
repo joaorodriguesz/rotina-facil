@@ -1,7 +1,7 @@
 // Tela 10, ajustar sessão (T-041; RF-10, RN-05..07, D-25, D-35): mover, mudar a duração ou adicionar, só por toque e teclado
 // (botões e listas; nada depende de arrastar). Cada salvamento é uma operação. Nomes são dados da pessoa: só texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { applyAdjust, assessTarget, freeStarts, loadAdjust, type AdjustData, type PlacementConfirmation, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+import { applyAdjust, assessTarget, freeStarts, loadAdjust, type AdjustData, type PlacementConfirmation, type WeekErrorCode } from '../../app/week-adjust';
 import type { WeekBlock, WeekView } from '../../app/week-view';
 import type { Id } from '../../domain/model/types';
 import type { DayOfWeek } from '../../domain/time/calendar';
@@ -98,7 +98,7 @@ function Stepper({ label, less, more, value, options, text, error, id, onChange 
 interface Props {
   readonly view: WeekView;
   readonly mode: AdjustMode;
-  readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
+  readonly onSaved: () => void;
   readonly onCancel: () => void;
 }
 
@@ -187,7 +187,7 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
     applyAdjust(date, step, confirmed).then(
       (outcome) => {
         setBusy(false);
-        if (outcome.status === 'saved') return onSaved(mode.kind, outcome.undo);
+        if (outcome.status === 'saved') return onSaved();
         if (outcome.status === 'confirm') return setConfirm(outcome.confirm);
         setConfirm(null);
         setError(outcome.code);

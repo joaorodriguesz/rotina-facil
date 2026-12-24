@@ -2,14 +2,14 @@
 // Tela 11 (T-048; RF-16, RN-60, RN-61): remover pergunta "só esta ocorrência" ou "todas"; editar abre o formulário do item.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { removeItem, removeOccurrence, removeProblem, type ItemRef, type RemoveProblem } from '../../app/items';
-import { applyAdjust, type UndoStep, type WeekErrorCode } from '../../app/week-adjust';
+import { applyAdjust, type WeekErrorCode } from '../../app/week-adjust';
 import type { Id } from '../../domain/model/types';
 import type { BlockMark, WeekBlock, WeekDay, WeekView } from '../../app/week-view';
 import { Icon } from '../components/Icon';
 import { faClock, faLock, faShapes, faTriangleExclamation } from '../icons/fa-solid';
 import { t, type MessageKey } from '../i18n/pt-BR';
 import { useTapGuard } from '../tap-guard';
-import { AdjustForm, adjustError, ErrorLine, type AdjustKind, type AdjustMode } from './AdjustForm';
+import { AdjustForm, adjustError, ErrorLine, type AdjustMode } from './AdjustForm';
 import { clockLabel, daysInWords } from './format';
 import { TYPE_ICONS } from './ItemFields';
 import { REMOVE_PROBLEMS } from './remove-problems';
@@ -45,10 +45,10 @@ interface SheetProps {
   readonly view: WeekView;
   readonly state: SheetState;
   readonly onChange: (state: SheetState) => void;
-  readonly onSaved: (kind: AdjustKind, undo: UndoStep) => void;
+  readonly onSaved: () => void;
   readonly onClose: () => void;
   readonly onLock: (block: WeekBlock) => void;
-  /** Remoção sem "Desfazer" (fixo, ou todas as ocorrências). */
+  /** Removido fixo, ou todas as ocorrências. */
   readonly onRemoved: (message: MessageKey) => void;
   readonly onEdit: (block: WeekBlock, item: ItemRef) => void;
   /** T-104: vai à tela da lista do tipo; a tela de origem guarda a semana ou o dia para a volta. */
@@ -116,12 +116,11 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
       (result) => (result === 'removed' ? onRemoved('items.removedOnce') : refused(result)),
       () => refused('failed'),
     );
-  // a sessão é o único caso com "Desfazer" (o dos demais é da T-082)
   const removeThisSession = () =>
     applyAdjust(view.ref, { kind: 'remove', sessionId: block.sessionId! }).then(
       (outcome) => {
         busy.current = false;
-        if (outcome.status === 'saved') onSaved('remove', outcome.undo);
+        if (outcome.status === 'saved') onSaved();
         else if (outcome.status === 'error') setError(adjustError(outcome.code));
       },
       () => {

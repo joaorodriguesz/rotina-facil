@@ -10,6 +10,7 @@ import type { ProposalInput } from '../domain/proposal/types';
 import type { DateStr, DayOfWeek } from '../domain/time/calendar';
 import { listActivities } from '../persistence/repositories/activities-repository';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep } from './history';
 import { appDb } from './review';
 import { createStore } from './store';
 import type { UseCase } from './use-case';
@@ -158,6 +159,7 @@ export async function applyAdjust(
         return codeOf(e);
       }
     };
+    recordStep(change.kind === 'lock' && !change.locked ? 'unlock' : change.kind, undo);
     return { status: 'saved', undo };
   } catch (e) {
     if (e instanceof WeekUseCaseError && e.code === 'NEEDS_CONFIRMATION') return { status: 'confirm', confirm: e.confirm };

@@ -1,6 +1,7 @@
 // Itens cadastrados (T-035; RF-06, RF-16 "todas", RN-05, RN-61, RN-73). Editar e remover, com confirmação.
 // Nomes são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { loadItems, removeItem, removeProblem, setEditTarget, takeNotice, type Items } from '../../app/items';
 import { appDb, overlapWarnings, type Draft } from '../../app/review';
 import { Icon } from '../components/Icon';
@@ -105,6 +106,14 @@ export function ItemsScreen() {
     else setFailure('review.loadFailed');
   };
   useEffect(() => void load().catch(() => setFailure('review.loadFailed')), []);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setDone(null);
+        void load();
+      }),
+    [],
+  );
   useEffect(() => {
     if (done) status.current?.focus();
   }, [done, items === null]);

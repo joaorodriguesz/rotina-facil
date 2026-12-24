@@ -264,6 +264,10 @@ test('grupo com nomes visíveis e fixo menor sobreposto: nome acessível contém
   await button(page, 'Confirmar 2 itens').click();
   await expect(page.getByRole('navigation')).toBeVisible();
   await nav(page, 'Semana').click();
+  // T-082: o aviso acompanha só uma troca de tela; a grade é conferida sem ele na barra de baixo
+  await nav(page, 'Dia').click();
+  await nav(page, 'Semana').click();
+  await expect(button(page, 'Desfazer')).toHaveCount(0);
 
   const group = page.getByRole('button', { name: /^escondido cobre\. 2 itens: escondido, Dom 27/ });
   await expect(group.locator('.blk-title')).toHaveText(['escondido', 'cobre']);

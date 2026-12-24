@@ -9,6 +9,7 @@ import type { Result } from '../domain/result';
 import { textProblem } from '../domain/text';
 import { hasVisibleChar } from '../interpreter/apply-answers';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep, type StepKind } from './history';
 import { appDb, cleanTitle } from './review';
 import { createStore } from './store';
 import type { UseCase } from './use-case';
@@ -82,6 +83,7 @@ function failure(e: unknown): ItemOutcome {
 }
 
 async function execute(
+  kind: StepKind,
   make: (deps: SubroutineDeps) => UseCase<readonly ChecklistItem[]>,
   { clock = systemClock, open = appDb }: SubroutineOptions,
 ): Promise<ItemOutcome> {
@@ -95,6 +97,7 @@ async function execute(
         () => 'undone' as const,
         () => 'NO_CHANGE' as const, // qualquer recusa: a tela diz que não conseguiu desfazer
       );
+    recordStep(kind, undo);
     return { ok: true, undo };
   } catch (e) {
     return failure(e);
@@ -104,27 +107,27 @@ async function execute(
 export async function addItem(typeId: Id, text: string, options: SubroutineOptions = {}): Promise<ItemOutcome> {
   const problem = itemTextProblem(text);
   if (problem !== null) return { ok: false, problem };
-  return execute((deps) => addSubroutineItemUseCase(deps, typeId, cleanTitle(text)), options);
+  return execute('stepAdded', (deps) => addSubroutineItemUseCase(deps, typeId, cleanTitle(text)), options);
 }
 
 export async function editItem(id: Id, text: string, options: SubroutineOptions = {}): Promise<ItemOutcome> {
   const problem = itemTextProblem(text);
   if (problem !== null) return { ok: false, problem };
-  return execute((deps) => updateSubroutineItemUseCase(deps, id, cleanTitle(text)), options);
+  return execute('stepSaved', (deps) => updateSubroutineItemUseCase(deps, id, cleanTitle(text)), options);
 }
 
 export const setItemDone = (id: Id, done: boolean, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
-  execute((deps) => setSubroutineItemDoneUseCase(deps, id, done), options);
+  execute(done ? 'stepChecked' : 'stepUnchecked', (deps) => setSubroutineItemDoneUseCase(deps, id, done), options);
 
 export const removeItem = (id: Id, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
-  execute((deps) => removeSubroutineItemUseCase(deps, id), options);
+  execute('stepRemoved', (deps) => removeSubroutineItemUseCase(deps, id), options);
 
 /** `to`: posição de destino na lista do tipo, a partir de 0. */
 export const moveItem = (id: Id, to: number, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
-  execute((deps) => reorderSubroutineItemUseCase(deps, id, to), options);
+  execute('stepMoved', (deps) => reorderSubroutineItemUseCase(deps, id, to), options);
 
 export const uncheckAll = (typeId: Id, options: SubroutineOptions = {}): Promise<ItemOutcome> =>
-  execute((deps) => uncheckAllSubroutineUseCase(deps, typeId), options);
+  execute('stepsUnchecked', (deps) => uncheckAllSubroutineUseCase(deps, typeId), options);
 
 // Qual lista abrir: só em memória (o hash não leva dado, SEC-01).
 let target: Id | null = null;

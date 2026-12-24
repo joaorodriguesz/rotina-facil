@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { clearHistory, dismissNotice, noticeShown } from '../app/history';
 import { erasePending } from '../app/erase';
 import { getStartup, setStartup as publishStartup, subscribeStartup } from '../app/startup';
 import { claimWriterRole } from '../app/storage-status';
@@ -16,6 +17,7 @@ import { Tutorial } from './components/Tutorial';
 import { t, type MessageKey } from './i18n/pt-BR';
 import { useRoute, type Route } from './routes';
 import { installTapGuard, useTapGuard } from './tap-guard';
+import { UndoNotice } from './screens/UndoNotice';
 import { useFixedTop } from './useFixedTop';
 import { AboutScreen } from './screens/AboutScreen';
 import { AddScreen } from './screens/AddScreen';
@@ -103,6 +105,18 @@ export function App() {
     setStartup(getStartup());
     return unsubscribe;
   }, []);
+  // T-082: o aviso acompanha UMA troca de tela (salvar leva à lista); o resultado de um desfazer, nenhuma
+  const carried = useRef(0);
+  useEffect(() => {
+    const shown = noticeShown();
+    if (!shown) return;
+    if (shown.result !== null || carried.current === shown.step.id) dismissNotice();
+    else carried.current = shown.step.id;
+  }, [route]);
+  // SEC-28: apagando ou sem os dados, o histórico da memória também sai
+  useEffect(() => {
+    if (startup.kind !== 'ok') clearHistory();
+  }, [startup.kind]);
   useEffect(() => {
     document.title = `${t(accepted ? title : 'terms.title')} · ${t('app.name')}`;
   }, [title, accepted]);
@@ -157,6 +171,9 @@ export function App() {
       {(route === 'inicio' || route === 'semana') && <ExportReminder key={route} />}
       <ReminderBanner route={route} />
       <View />
+      <div class="app-notice">
+        <UndoNotice level={0} onFocusLost={() => document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })} />
+      </div>
       <BottomNav route={route} />
       {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
     </div>

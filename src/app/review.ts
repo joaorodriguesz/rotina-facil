@@ -15,15 +15,20 @@ import { hasVisibleChar } from '../interpreter/apply-answers';
 import { OVERNIGHT_END_MAX, OVERNIGHT_START_MIN } from '../interpreter/read-fixed';
 import type { Field, InterpretResult, Interpreter, ParsedItem, PeriodId, Span } from '../interpreter/types';
 import { type DataDb } from '../persistence/db';
+import { listActivities } from '../persistence/repositories/activities-repository';
+import { listFixed } from '../persistence/repositories/fixed-repository';
 import { openMigrated } from '../persistence/migration';
+import { loadItemsState } from '../persistence/repositories/review-repository';
 import { getSettings } from '../persistence/repositories/settings-repository';
 import { recordPhrase } from '../persistence/repositories/usage-repository';
 import { loadTypesState, seedInitialTypes } from '../persistence/repositories/types-repository';
 import { systemClock, type Clock } from '../platform/clock';
+import { recordStep, type StepKind } from './history';
 import { EMPTY_ENTRY, excerptAt, getEntry, setEntry, type Answers } from './entry';
 import { erasePending } from './erase';
 import { fatalStartupError, setStartup, startupFailure, getStartup } from './startup';
 import { claimWriterRole, STORAGE_HOOKS } from './storage-status';
+import { createStore } from './store';
 import { confirmReview, ReviewUseCaseError, type ReviewedItem } from './usecases/review-use-cases';
 
 export interface ReviewContext {
@@ -386,6 +391,7 @@ export async function confirmDrafts(
   context: ReviewContext,
   drafts: readonly Draft[],
   clock: Clock = systemClock,
+  kind: StepKind = 'itemsAdded',
 ): Promise<Result<number, DataError>> {
   let items = drafts.map(toReviewedItem);
   if (!context.stored) {
@@ -396,7 +402,23 @@ export async function confirmDrafts(
     items = items.map((item) => ({ ...item, typeId: idByName.get(nameById.get(item.typeId) ?? '') ?? item.typeId }));
   }
   try {
-    await confirmReview({ db, clock }, items).run({ fixed: [], activities: [] });
+    const fixed = await listFixed(db);
+    if (!fixed.ok) return fixed;
+    const activities = await listActivities(db);
+    if (!activities.ok) return activities;
+    const store = createStore({ fixed: fixed.value, activities: activities.value });
+    const { inverse } = await store.execute(confirmReview({ db, clock }, items));
+    const after = JSON.stringify(store.getState());
+    recordStep(kind, async () => {
+      // o inverso devolve o cadastro inteiro: só age se nada mudou desde o passo
+      const current = await loadItemsState(db);
+      if (!current.ok) return 'DATA_ERROR';
+      if (JSON.stringify(current.value) !== after) return 'UNDO_CONFLICT';
+      return store.execute(inverse).then(
+        () => 'undone' as const,
+        () => 'NO_CHANGE' as const,
+      );
+    });
   } catch (e) {
     if (e instanceof ReviewUseCaseError) return err(e.error);
     throw e;

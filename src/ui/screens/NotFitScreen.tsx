@@ -2,6 +2,7 @@
 // depois, fora do caminho de pintura. Não há caso de uso para aplicar uma sugestão: a tela diz o que fazer.
 // Nomes são dados da pessoa: só como texto (SEC-01).
 import { useEffect, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { focusedWeek, loadNotFit, type NotFitView } from '../../app/week-build';
 import { Icon } from '../components/Icon';
 import { faArrowLeft, faCircleCheck, faShapes } from '../icons/fa-solid';
@@ -18,6 +19,7 @@ const afterPaint = (run: () => void): void => {
 export function NotFitScreen() {
   const [{ view, complete, failed }, setLoad] = useState<Load>({ view: null, complete: false, failed: false });
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => onUndone(() => setAttempt((n) => n + 1)), []);
 
   useEffect(() => {
     let live = true;

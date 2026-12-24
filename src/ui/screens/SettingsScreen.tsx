@@ -1,6 +1,7 @@
 // Tela 15, Configurações (T-080; RF-28, RN-81, RN-82, D-41, D-47, SEC-32): lembretes da subrotina por tipo e avisos do
 // sistema; e dia e semana (T-081; RF-21, RN-06..08). Grava na hora. Este é o único ponto que pede a permissão de avisos, e só no toque. Nomes são dados da pessoa (SEC-01).
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { onUndone } from '../../app/history';
 import { isIos } from '../../app/install';
 import { closeNotices, noticeState, requestNoticePermission, type NoticeState } from '../../app/notices';
 import { reminderDriver } from '../../app/reminders';
@@ -169,6 +170,7 @@ export function SettingsScreen() {
     return loaded;
   };
   useEffect(() => void load(), []);
+  useEffect(() => onUndone(() => void load()), []);
 
   // a releitura devolve a tela ao que está gravado, também quando a gravação falha
   const save = async (work: Promise<boolean>) => {

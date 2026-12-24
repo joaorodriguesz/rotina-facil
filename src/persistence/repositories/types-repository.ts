@@ -228,7 +228,7 @@ export function removeType(
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Desfazer: leva os tipos, o `typeId` de fixos e atividades e os lembretes de volta ao `snapshot` (estado anterior ao passo),
+ * Desfazer: leva os tipos, o `typeId` de fixos e atividades e os lembretes dos tipos removidos de volta ao `snapshot` (estado anterior ao passo),
  * registro a registro, com os mesmos carimbos. Os itens de subrotina NÃO saem do `snapshot` (a store deles é outra e ele pode
  * estar velho): só os de `itemMoves` voltam ao tipo anterior, com as listas em 1..n. Recusa se passaria de 30
  * (`LIMIT_REACHED`) ou se apagaria um tipo que ainda tem item (`TYPE_REFERENCED`, I-02). Não apaga fixo nem atividade e não devolve ID (contador só cresce, I-09).
@@ -308,10 +308,13 @@ export function restoreTypesState(
       const saved = await tx.put(STORE.weeks, { ...week.value, fixedCopy });
       if (!saved.ok) return saved;
     }
-    if (!same(snapshot.reminders, now.reminders)) {
+    // Lembretes: os dos tipos que voltam são recuperados e os dos que saem, apagados; o resto fica como a pessoa deixou.
+    const existing = new Set(now.types.map((t) => t.id));
+    const reminders = [...now.reminders.filter((r) => keep.has(r.typeId)), ...snapshot.reminders.filter((r) => !existing.has(r.typeId))];
+    if (!same(reminders, now.reminders)) {
       const settings = await tx.settings();
       if (!settings.ok) return settings;
-      const saved = await tx.putSettings({ ...settings.value, reminders: snapshot.reminders });
+      const saved = await tx.putSettings({ ...settings.value, reminders });
       if (!saved.ok) return saved;
     }
     for (const type of now.types) {

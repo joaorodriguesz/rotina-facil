@@ -1493,8 +1493,26 @@ button.day-card {
   background: var(--surface);
 }
 
-.day-notice .notice.on {
+.day-notice .notice.on,
+.app-notice .notice.on {
   padding-top: 8px;
+}
+
+/* T-082: o aviso das telas sem lugar próprio, acima da barra e no fluxo (não cobre o fim do conteúdo). */
+.app-notice {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 1px);
+  padding: 0 16px;
+  background: var(--surface);
+}
+
+.app:has(.flow) .app-notice {
+  bottom: env(safe-area-inset-bottom);
+}
+
+html:has(.app-notice .notice.on) {
+  scroll-padding-bottom: calc(var(--nav-height) + 80px);
 }
 
 html:has(.day-notice .notice.on) {

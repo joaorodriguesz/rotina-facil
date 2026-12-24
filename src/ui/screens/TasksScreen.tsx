@@ -1,5 +1,6 @@
 // Tela 13, tarefas do dia (T-046; RF-15, RF-16, RN-50..54, RN-61). Remover não pede confirmação: o aviso desfaz.
 // Títulos são dados da pessoa: só como texto (SEC-01).
+import { onUndone } from '../../app/history';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { localNow, shiftDay } from '../../app/day-view';
 import {
@@ -22,7 +23,7 @@ import { t, type MessageKey } from '../i18n/pt-BR';
 import { useUnsaved } from '../useUnsaved';
 import { useTapGuard } from '../tap-guard';
 import { clockLabel, durationLabel, timeMinutes, timeValue } from './format';
-import { UndoNotice, type Notice } from './UndoNotice';
+import { UndoNotice } from './UndoNotice';
 import { useNow } from './useNow';
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
@@ -141,7 +142,6 @@ export function TasksScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [viewed, setViewed] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const busy = useRef(false);
@@ -155,6 +155,15 @@ export function TasksScreen() {
     setLoadFailed(!loaded.ok);
   }, []);
   useEffect(() => void load().catch(() => setLoadFailed(true)), [load]);
+  useEffect(
+    () =>
+      onUndone(() => {
+        setMessage(null);
+        setFailure(null);
+        void load();
+      }),
+    [load],
+  );
 
   const day = tasks ? tasksOfDay(tasks, date) : [];
   const untimed = day.filter((task) => task.start === null);
@@ -162,7 +171,7 @@ export function TasksScreen() {
   // o que muda sob o dedo não recebe o segundo toque
   useTapGuard(`${date}:${editing}:${day.map((x) => x.id).join()}:${pending.length}`);
 
-  const act = async (work: () => Promise<TaskOutcome>, done?: MessageKey) => {
+  const act = async (work: () => Promise<TaskOutcome>) => {
     if (busy.current) return;
     busy.current = true;
     setFailure(null);
@@ -172,13 +181,10 @@ export function TasksScreen() {
     busy.current = false;
     if (!outcome.ok) return setFailure(failureOf(outcome).message);
     if (outcome.droppedTime) setMessage(t('tasks.droppedTime'));
-    // sem aviso novo, o anterior sai: desfazer depois de outra mudança seria recusado
-    setNotice(done ? { message: done, undo: outcome.undo } : null);
   };
 
   const saved = async (outcome: Extract<TaskOutcome, { ok: true }>) => {
     setEditing(null);
-    setNotice(null);
     setFailure(null);
     await load();
     setMessage(outcome.overSession === null ? t('tasks.saved') : t('tasks.overSession', { title: outcome.overSession }));
@@ -228,7 +234,7 @@ export function TasksScreen() {
           <button type="button" class="btn" aria-label={t('review.editItem', { name })} onClick={() => setEditing(task.id)}>
             {t('review.edit')}
           </button>
-          <button type="button" class="btn quiet" aria-label={t('items.removeItem', { name })} onClick={() => void act(() => removeTask(task.id), 'tasks.removed')}>
+          <button type="button" class="btn quiet" aria-label={t('items.removeItem', { name })} onClick={() => void act(() => removeTask(task.id))}>
             {t('items.remove')}
           </button>
         </div>
@@ -281,7 +287,7 @@ export function TasksScreen() {
                       type="button"
                       class="btn"
                       aria-label={t('tasks.moveItem', { name: task.title })}
-                      onClick={() => void act(() => moveTaskToToday(task), 'tasks.moved')}
+                      onClick={() => void act(() => moveTaskToToday(task))}
                     >
                       {t('tasks.move')}
                     </button>
@@ -289,7 +295,7 @@ export function TasksScreen() {
                       type="button"
                       class="btn quiet"
                       aria-label={t('tasks.discardItem', { name: task.title })}
-                      onClick={() => void act(() => removeTask(task.id), 'tasks.discarded')}
+                      onClick={() => void act(() => removeTask(task.id, {}, 'taskDiscarded'))}
                     >
                       {t('tasks.discard')}
                     </button>
@@ -308,7 +314,7 @@ export function TasksScreen() {
           <Icon icon={faChevronRight} />
         </a>
         <div class="day-notice">
-          <UndoNotice notice={notice} onUndone={() => void load()} onFocusLost={() => list.current?.focus()} />
+          <UndoNotice onFocusLost={() => list.current?.focus()} />
         </div>
       </div>
     </Screen>

@@ -27,7 +27,8 @@ import { hasPreviousScreen } from '../routes';
 import { useTapGuard } from '../tap-guard';
 import { TYPE_ICONS } from './ItemFields';
 import { progressLabel } from './subroutine-summary';
-import { UndoNotice, type Notice } from './UndoNotice';
+import { dismissNotice, onUndone } from '../../app/history';
+import { UndoNotice } from './UndoNotice';
 
 const problemText = (problem: ItemProblem): string => t(`subroutine.error.${problem}` as MessageKey, { max: ITEM_TEXT_MAX, items: ITEMS_MAX });
 const isTextProblem = (problem: ItemProblem | null): boolean => problem?.startsWith('text') ?? false;
@@ -145,7 +146,6 @@ function List({ typeId }: { typeId: Id }) {
   const [text, setText] = useState('');
   useUnsaved(text !== '');
   const [problem, setProblem] = useState<ItemProblem | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
   const title = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -170,11 +170,12 @@ function List({ typeId }: { typeId: Id }) {
     setLoadFailed(false);
   }, [typeId]);
   useEffect(() => void load().catch(() => setLoadFailed(true)), [load]);
+  useEffect(() => onUndone(() => void load()), [load]);
 
   // o que muda sob o dedo não recebe o segundo toque
   useTapGuard(`${editing}:${renaming}:${(items ?? []).map((i) => i.id).join()}`);
 
-  const act = async (work: () => Promise<ItemOutcome>, done?: MessageKey, keepFocus = false) => {
+  const act = async (work: () => Promise<ItemOutcome>) => {
     if (busy.current) return false;
     busy.current = true;
     setProblem(null);
@@ -182,11 +183,10 @@ function List({ typeId }: { typeId: Id }) {
     await load();
     busy.current = false;
     if (!outcome.ok) {
+      dismissNotice();
       setProblem(outcome.problem);
       return false;
     }
-    // sem aviso novo, o anterior sai: desfazer depois de outra mudança seria recusado
-    setNotice(done ? { message: done, undo: outcome.undo, keepFocus } : null);
     return true;
   };
 
@@ -207,7 +207,7 @@ function List({ typeId }: { typeId: Id }) {
     if (to < 0 || to >= total) return announce(t(to < 0 ? 'subroutine.first' : 'subroutine.last', { name }));
     refocus.current = item.id;
     setMenu(null);
-    if (await act(() => moveItem(item.id, to), 'subroutine.moved', true)) {
+    if (await act(() => moveItem(item.id, to))) {
       announce(t('subroutine.position', { name, position: to + 1, total }));
     } else drag.reset();
   };
@@ -247,7 +247,7 @@ function List({ typeId }: { typeId: Id }) {
                 const done = e.currentTarget.checked;
                 // gravação em andamento: o toque não conta e a caixa volta
                 if (busy.current) e.currentTarget.checked = item.done;
-                else void act(() => setItemDone(item.id, done), done ? 'subroutine.checked' : 'subroutine.unchecked');
+                else void act(() => setItemDone(item.id, done));
               }}
             />
             <span class="task-name">{name}</span>
@@ -263,7 +263,6 @@ function List({ typeId }: { typeId: Id }) {
             onCancel={() => setRenaming(null)}
             onSaved={() => {
               setRenaming(null);
-              setNotice(null);
               setProblem(null);
               void load();
             }}
@@ -338,7 +337,7 @@ function List({ typeId }: { typeId: Id }) {
             type="button"
             class="btn danger"
             aria-label={t('subroutine.removeItem', { name })}
-            onClick={() => void act(() => removeItem(item.id), 'subroutine.removed')}
+            onClick={() => void act(() => removeItem(item.id))}
           >
             <Icon icon={faTrashCan} />
           </button>
@@ -421,14 +420,14 @@ function List({ typeId }: { typeId: Id }) {
           {problem && <Problem problem={problem} id="error-new" />}
           {items && editing && type && (
             <>
-              <UncheckAll disabled={pending === list.length} onConfirm={() => void act(() => uncheckAll(typeId), 'subroutine.uncheckedAll')} />
+              <UncheckAll disabled={pending === list.length} onConfirm={() => void act(() => uncheckAll(typeId))} />
               <a class="btn" href="#/editar-tipo" onClick={() => setTypeTarget(type.id)}>
                 {t('types.editTitle')}
               </a>
             </>
           )}
           <div class="day-notice">
-            <UndoNotice notice={notice} onUndone={() => void load()} onFocusLost={() => title.current?.focus({ preventScroll: true })} />
+            <UndoNotice onFocusLost={() => title.current?.focus({ preventScroll: true })} />
           </div>
         </div>
       </main>
