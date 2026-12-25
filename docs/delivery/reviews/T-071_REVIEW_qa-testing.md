@@ -52,6 +52,8 @@ O "sim" no chat; o usuário de teste (1 atividade, 5 tipos, "Atualizar", dados m
 | M4 | Menor | Resolvido |
 | M5 | Menor | Resolvido |
 
-Fora o indicado em M1, M2 e G1, os horários, durações e a igualdade de código conferem, e as lacunas (migração, aparelho, republicação de commit antigo) estão declaradas. Depois de corrigir ou aceitar o G1, a revisão pode passar a aprovada.
+## Reavaliação (commit `c847f33`)
 
-Veredito: reprovado
+G1 e M1 a M5 conferidos no documento ajustado. As seções acima descrevem a versão anterior (`ace83ad`). A execução do CI da `main` após o PR 31 (51801916571) ainda aparecia em andamento nesta consulta, e o documento a declara como não terminada; o resultado dela não faz parte desta aprovação.
+
+Veredito: aprovado

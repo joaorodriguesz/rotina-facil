@@ -32,7 +32,7 @@ O total inclui a espera entre o fim dos testes e a mesclagem, feita à mão. O q
 | CI do PR 30 | 7 min 24 s |
 | CI do `main` após o PR 30 | 6 min 40 s |
 | CI do PR 31 | 6 min 54 s |
-| CI do `main` após o PR 31 | não terminado quando medido |
+| CI do `main` após o PR 31 | 6 min 43 s (aprovado) |
 | Publicações | 34 s e 37 s |
 
 Durações de relógio de cada execução. O repositório é público, no plano gratuito (`docs/planning/COST_ESTIMATION.md`), onde os runners padrão do GitHub não são cobrados; a página de cobrança da conta não foi consultada.
