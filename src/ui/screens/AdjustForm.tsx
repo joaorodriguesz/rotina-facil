@@ -1,6 +1,6 @@
 // Tela 10, ajustar sessão (T-041; RF-10, RN-05..07, D-25, D-35): mover, mudar a duração ou adicionar, só por toque e teclado
 // (botões e listas; nada depende de arrastar). Cada salvamento é uma operação. Nomes são dados da pessoa: só texto (SEC-01).
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { applyAdjust, assessTarget, freeStarts, loadAdjust, type AdjustData, type PlacementConfirmation, type WeekErrorCode } from '../../app/week-adjust';
 import type { WeekBlock, WeekView } from '../../app/week-view';
 import type { Id } from '../../domain/model/types';
@@ -150,10 +150,10 @@ export function AdjustForm({ view, mode, onSaved, onCancel }: Props) {
   }, []);
   // foco na ação segura: ao abrir o formulário, quando a confirmação aparece e ao voltar dela
   const ready = data !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ready) cancel.current?.focus();
   }, [ready]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (confirm) back.current?.focus();
     else if (returning.current) cancel.current?.focus();
     returning.current = false;
