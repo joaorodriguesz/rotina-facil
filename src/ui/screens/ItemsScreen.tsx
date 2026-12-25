@@ -1,6 +1,6 @@
 // Itens cadastrados (T-035; RF-06, RF-16 "todas", RN-05, RN-61, RN-73). Editar e remover, com confirmação.
 // Nomes são dados da pessoa: só como texto (SEC-01).
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { onUndone } from '../../app/history';
 import { loadItems, removeItem, removeProblem, setEditTarget, takeNotice, type Items } from '../../app/items';
 import { appDb, overlapWarnings, type Draft } from '../../app/review';
@@ -32,7 +32,7 @@ function ItemCard({ draft, items, conflict, confirming, busy, onAsk, onRemove }:
   const trigger = useRef<HTMLButtonElement>(null);
   const asked = useRef(false);
   // foco na ação segura ao perguntar; ao desistir, volta para "Remover"
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (confirming) cancel.current?.focus();
     else if (asked.current) trigger.current?.focus();
     asked.current = confirming;
