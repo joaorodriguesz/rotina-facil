@@ -1,6 +1,6 @@
 // Folha dos blocos (T-041, T-042), usada pela Semana e pelo Dia (T-043): detalhes, travar, ajustar, remover e opções.
 // Tela 11 (T-048; RF-16, RN-60, RN-61): remover pergunta "só esta ocorrência" ou "todas"; editar abre o formulário do item.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { removeItem, removeOccurrence, removeProblem, type ItemRef, type RemoveProblem } from '../../app/items';
 import { applyAdjust, type WeekErrorCode } from '../../app/week-adjust';
 import type { Id } from '../../domain/model/types';
@@ -96,8 +96,7 @@ function RemoveConfirm({ view, block, onSaved, onRemoved, onCancel }: RemoveProp
   const [all, setAll] = useState(false);
   const busy = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
-  // no mesmo commit: num efeito comum o foco chegava um quadro depois e tirava o foco de quem já estava em "Remover"
-  useLayoutEffect(() => cancel.current?.focus(), []);
+  useEffect(() => cancel.current?.focus(), []);
   const day = view.days[block.column]!;
   const fixed = block.kind === 'fixed';
   // dias desta atividade na semana mostrada, para quem vai apagar todas

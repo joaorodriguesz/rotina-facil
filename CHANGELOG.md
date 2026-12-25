@@ -7,8 +7,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 ## [Unreleased]
 
 ### Corrigido
-- T-088: ao remover (ou apagar), o foco vai para "Cancelar" no mesmo quadro em que a pergunta aparece; antes chegava um instante depois e podia cancelar o toque em "Remover" sem aviso.
-- T-088 (G6, D-56): 17 regras de negócio ganham teste que cita o ID; `trace-pending.json` fica vazio. Portões G1 a G10 registrados em `docs/quality/GATES_REPORT.md`.
 - T-073 (D-57): V1, V2 e V3 (iPhone) registrados como "não verificado" em docs/quality/TEST_STRATEGY.md; "Sobre", instalação e avisos no iPhone deixam de afirmar o que não foi testado.
 - T-085 (R-22): a borda da lacuna livre passa de 2,56:1 para 4,76:1 de contraste.
 - T-085 (G8, D-56, E-10): percurso automático de acessibilidade, CSP, rede e permissões nas telas entregues; registro em `docs/quality/ACCESSIBILITY.md`.

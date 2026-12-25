@@ -101,7 +101,7 @@ function UncheckAll({ disabled, onConfirm }: { disabled: boolean; onConfirm: () 
   const asked = useRef(false);
   useTapGuard(String(asking));
   // foco na ação segura ao perguntar; ao desistir, volta para o botão
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (asking) cancel.current?.focus();
     else if (asked.current) trigger.current?.focus();
     asked.current = asking;

@@ -1,6 +1,6 @@
 // Criar e editar um tipo de rotina (T-036; RF-12, RN-12, RN-41, RN-42, D-34, D-49): nome, cor, ícone, janelas e, na
 // edição, remover com destino. Nada é gravado antes de "Salvar"; remover pede confirmação.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { onUndone } from '../../app/history';
 import {
   COLOR_IDS,
@@ -98,7 +98,7 @@ function RemoveType({ types, type, busy, onRemove, onReset }: RemoveProps) {
   const used = types.used.has(type.id);
   const name = type.name;
   // foco na ação segura ao perguntar; ao desistir, volta para "Remover tipo"
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (asking) cancel.current?.focus();
     else if (asked.current) trigger.current?.focus();
     asked.current = asking;

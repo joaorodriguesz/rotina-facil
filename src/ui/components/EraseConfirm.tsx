@@ -1,5 +1,5 @@
 // Tela 24, confirmação (T-061; D-32, SEC-05, SEC-29): o que apaga, o que não apaga, a palavra digitada e "Cancelar" em foco.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { setStartup } from '../../app/startup';
 import { claimWriterRole } from '../../app/storage-status';
 import { faTrashCan, faTriangleExclamation } from '../icons/fa-solid';
@@ -19,7 +19,7 @@ export function EraseConfirm({ onCancel, recovery = false }: Props) {
   const [word, setWord] = useState('');
   const cancel = useRef<HTMLButtonElement>(null);
 
-  useLayoutEffect(() => cancel.current?.focus(), []);
+  useEffect(() => cancel.current?.focus(), []);
   useEffect(() => {
     let alive = true;
     void claimWriterRole().then((answer) => alive && setWriter(answer));
