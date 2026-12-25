@@ -240,3 +240,21 @@ test('atividade: os textos dizem os dias e o que não muda; "só esta vez" em ab
   await expect(question(other).getByRole('alert')).toContainText('só para leitura');
   await other.close();
 });
+
+// T-088: o foco em "Cancelar" vinha um quadro depois da pergunta e roubava o foco de quem já estivesse em "Remover".
+test('RF-16: "Cancelar" já tem o foco no instante em que a pergunta aparece', async ({ page }) => {
+  await page.clock.setFixedTime(TODAY);
+  await page.goto('./');
+  await createItems(page);
+  await goTo(page, 'semana');
+  await expect(work(page, 'Ter')).toBeVisible();
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('[role=alertdialog]')) return;
+      observer.disconnect();
+      document.body.dataset.focused = document.activeElement?.textContent ?? '';
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await act(page, work(page, 'Ter'), 'Remover');
+  await expect(page.locator('body')).toHaveAttribute('data-focused', 'Cancelar');
+});
