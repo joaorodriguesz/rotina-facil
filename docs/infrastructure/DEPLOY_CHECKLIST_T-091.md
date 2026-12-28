@@ -4,12 +4,20 @@
 > "sim" de João). Nada foi publicado, enviado ou configurado nesta tarefa. Requisitos:
 > [SECURITY_REQUIREMENTS.md](../security/SECURITY_REQUIREMENTS.md) (B bloqueia; R é recomendado).
 
+## Atualização: SEC-06 resolvida (2026-12-27)
+
+Com o "sim" de João no chat ("Podem sair"), a publicação (GitHub Pages) de `calculus`, `safe-deck` e `stack-learn` foi desligada.
+Conferido depois: os três endereços respondem 404 e `/rotina-facil/` responde 200; nenhum outro repositório da conta publica site.
+O código segue nos repositórios. Para religar (origem anterior: branch `main`, pasta `/`, modo "Deploy from a branch"), o risco de SEC-06 volta.
+**Resta:** quem abriu o app e um desses sites no mesmo aparelho deve exportar, limpar os dados do site e importar a cópia.
+As seções abaixo sobre SEC-06 descrevem a situação antes disso.
+
 ## Resumo
 
 | Situação | Total | B | R |
 |---|---|---|---|
-| Atendido | 27 | 24 | 3 |
-| Não atendido | 6 | 6 | 0 |
+| Atendido | 28 | 25 | 3 |
+| Não atendido | 5 | 5 | 0 |
 | Não verificado | 2 | 2 | 0 |
 
 **O app está no ar, mas ainda não cumpre o que o projeto exige para "valer" com dados reais.**
@@ -17,10 +25,7 @@ Pela seção 7 dos requisitos, um B não atendido bloqueia o primeiro deploy val
 
 ## O que falta (bloqueantes), em linguagem simples
 
-1. **Seus outros sites podem mexer nos dados do app (SEC-06).** `calculus`, `safe-deck` e `stack-learn`
-   estão no mesmo endereço base. Um código deles, ou de um serviço externo que eles carregam, pode ler,
-   alterar ou apagar a agenda no aparelho que abrir um desses sites. Pode também **enviar a agenda para fora** e **trocar o código do próprio app**: o `sw.js` confere o pacote só na instalação e depois serve o que está no cache, que qualquer script do mesmo endereço pode sobrescrever, inclusive o HTML com a política de segurança (conclusão por leitura de `src/pwa/sw.ts`; nenhum ataque foi executado). O aceite de 2026-12-22 vale **só
-   para dados fictícios**.
+1. **SEC-06: resolvida** (ver a atualização no topo).
 2. **O GitHub não impede mesclar com teste quebrado (SEC-22).** A proteção da `main` não exige o check
    `build`. O workflow de publicação passou a rodar os testes nesta branch, mas isso só vale depois de a
    mudança chegar à `main` do GitHub.
@@ -61,7 +66,7 @@ antes da mudança no `pages-app.yml`: o código testado é o do `main` do GitHub
 | SEC-03 | B | Atendido | `accessibility.spec.ts` (E-10) percorre as telas entregues escutando `securitypolicyviolation`; passou |
 | SEC-04 | B | Atendido | E-10 falha com requisição de outra origem; `check:bundle` 0 achados; passou |
 | SEC-05 | R | Atendido | `shell.spec.ts`: iframe de mesma e de outra origem não monta; `erase.spec.ts`: "Cancelar" em foco; `src/pwa/recover.ts` também não monta em moldura |
-| SEC-06 | B | **Não atendido** | Há três outros sites na origem (seção abaixo) |
+| SEC-06 | B | Atendido | Pages dos outros três sites desligado em 2026-12-27; lista de sites da conta conferida com `gh api`; 404 nos três |
 | SEC-07 | B | Atendido | `db.test.ts` (`INCONSISTENT_RECORD`, registro mantido), `channel.test.ts` (lista fechada, sem ação destrutiva), `hostile.test.ts` |
 | SEC-08 | B | Atendido | `hostile.test.ts` + `tests/fixtures/hostile/`; `validate.ts` (profundidade 8, nós, chaves proibidas); `exchange-usecases.test.ts`: arquivo grande nem é lido e o estado não muda |
 | SEC-09 | B | Atendido | `decoders/common.ts` monta campo a campo (busca por `Object.assign`/`structuredClone` sem uso em importação e decodificadores); `import-validate.test.ts`: `UNKNOWN_KEY` e `MISSING_KEY` |
@@ -144,7 +149,6 @@ Antes de pedir, escolher o que fazer com cada bloqueante. Cada alteração abaix
 
 | Bloqueante | Para resolver | Alternativa |
 |---|---|---|
-| SEC-06 | Uma destas: tirar o JavaScript de terceiros dos três sites e revisá-los (o requisito permite); desativar o Pages deles (custo zero; saem do ar; reativável); publicar o app sob uma organização gratuita do GitHub (outro endereço, sem custo); ou domínio próprio (custo). Mudar de endereço exige exportar os dados antes. Depois de resolver, limpar os dados do site no aparelho e importar a cópia | Manter só dados fictícios; **não** declarar o app valendo |
 | SEC-22 | Exigir o check `build` na proteção da `main` | Aceite escrito |
 | SEC-20 | Ligar os alertas do Dependabot | Aceite escrito |
 | SEC-21, SEC-27 | Pequena tarefa: script no CI e linha no modelo de PR | Aceite escrito |
@@ -159,8 +163,8 @@ Antes de pedir, escolher o que fazer com cada bloqueante. Cada alteração abaix
 >
 > **Alvo:** `https://joaorodriguesz.github.io/rotina-facil/`, repositório público `joaorodriguesz/rotina-facil`.
 >
-> **Riscos:** (1) enquanto SEC-06 não for resolvida, os outros sites da conta podem ler, apagar ou enviar para
-> fora sua agenda e trocar o código do app; (2) os dados ficam só no aparelho e sem cifra: sem exportar, podem ser perdidos; (3) o GitHub
+> **Riscos:** (1) se outro site da conta voltar a ser publicado no mesmo endereço, ele poderá ler, apagar ou enviar para
+> fora a agenda e trocar o código do app; (2) os dados ficam só no aparelho e sem cifra: sem exportar, podem ser perdidos; (3) o GitHub
 > Pages não permite cabeçalhos próprios de segurança; (4) iPhone e parte do Android não verificados;
 > (5) primeira execução do workflow com testes: pode falhar e, nesse caso, nada é publicado;
 > (6) sem revisão de advogado (D-86).
