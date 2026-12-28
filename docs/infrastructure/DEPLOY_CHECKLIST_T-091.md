@@ -8,9 +8,9 @@
 
 | Situação | Total | B | R |
 |---|---|---|---|
-| Atendido | 28 | 25 | 3 |
+| Atendido | 27 | 24 | 3 |
 | Não atendido | 6 | 6 | 0 |
-| Não verificado | 1 | 1 | 0 |
+| Não verificado | 2 | 2 | 0 |
 
 **O app está no ar, mas ainda não cumpre o que o projeto exige para "valer" com dados reais.**
 Pela seção 7 dos requisitos, um B não atendido bloqueia o primeiro deploy valendo.
@@ -19,7 +19,7 @@ Pela seção 7 dos requisitos, um B não atendido bloqueia o primeiro deploy val
 
 1. **Seus outros sites podem mexer nos dados do app (SEC-06).** `calculus`, `safe-deck` e `stack-learn`
    estão no mesmo endereço base. Um código deles, ou de um serviço externo que eles carregam, pode ler,
-   alterar ou apagar a agenda no aparelho que abrir um desses sites. O aceite de 2026-12-22 vale **só
+   alterar ou apagar a agenda no aparelho que abrir um desses sites. Pode também **enviar a agenda para fora** e **trocar o código do próprio app**: o `sw.js` confere o pacote só na instalação e depois serve o que está no cache, que qualquer script do mesmo endereço pode sobrescrever, inclusive o HTML com a política de segurança (conclusão por leitura de `src/pwa/sw.ts`; nenhum ataque foi executado). O aceite de 2026-12-22 vale **só
    para dados fictícios**.
 2. **O GitHub não impede mesclar com teste quebrado (SEC-22).** A proteção da `main` não exige o check
    `build`. O workflow de publicação passou a rodar os testes nesta branch, mas isso só vale depois de a
@@ -89,7 +89,7 @@ antes da mudança no `pages-app.yml`: o código testado é o do `main` do GitHub
 | SEC-32 | B | Atendido | E-10 (nenhum pedido na abertura), `terms.test.ts`, `settings.spec.ts`, `storage.spec.ts` |
 | SEC-33 | R | Atendido | `about.spec.ts` confere o texto de privacidade em Mais > Sobre (D-52 confirmada) |
 | SEC-34 | B | Atendido | `backup.test.ts`, `exchange-usecases.test.ts`, `migration.spec.ts` ("Descartar cópia", falhas e retomada) |
-| SEC-35 | B | Atendido | `exchange.spec.ts` (nada sem toque, aviso antes dos botões, sem chave nova), `migration.spec.ts` (nome `rotinafacil-raw-*.json`), `git check-ignore`. O arquivo compartilhado sai como `.txt`, que o `.gitignore` não cobre (pendência menor) |
+| SEC-35 | B | **Não verificado** (falta o teste de `.gitignore` que o requisito pede) | `exchange.spec.ts` (nada sem toque, aviso antes dos botões, sem chave nova), `migration.spec.ts` (nome `rotinafacil-raw-*.json`), `git check-ignore`. O arquivo compartilhado sai como `.txt`, que o `.gitignore` não cobre (pendência menor) |
 
 ## SEC-06: o que há na origem (somente leitura)
 
@@ -143,7 +143,7 @@ Antes de pedir, escolher o que fazer com cada bloqueante. Cada alteração abaix
 
 | Bloqueante | Para resolver | Alternativa |
 |---|---|---|
-| SEC-06 | Desativar o Pages de `calculus`, `safe-deck` e `stack-learn` (custo zero; saem do ar; reativável) ou domínio próprio (custo; muda o endereço, exporte os dados antes) | Manter só dados fictícios; **não** declarar o app valendo |
+| SEC-06 | Uma destas: tirar o JavaScript de terceiros dos três sites e revisá-los (o requisito permite); desativar o Pages deles (custo zero; saem do ar; reativável); publicar o app sob uma organização gratuita do GitHub (outro endereço, sem custo); ou domínio próprio (custo). Mudar de endereço exige exportar os dados antes. Depois de resolver, limpar os dados do site no aparelho e importar a cópia | Manter só dados fictícios; **não** declarar o app valendo |
 | SEC-22 | Exigir o check `build` na proteção da `main` | Aceite escrito |
 | SEC-20 | Ligar os alertas do Dependabot | Aceite escrito |
 | SEC-21, SEC-27 | Pequena tarefa: script no CI e linha no modelo de PR | Aceite escrito |
@@ -157,16 +157,18 @@ Antes de pedir, escolher o que fazer com cada bloqueante. Cada alteração abaix
 >
 > **Alvo:** `https://joaorodriguesz.github.io/rotina-facil/`, repositório público `joaorodriguesz/rotina-facil`.
 >
-> **Riscos:** (1) enquanto SEC-06 não for resolvida, os outros sites da conta podem ler ou apagar sua
-> agenda; (2) os dados ficam só no aparelho e sem cifra: sem exportar, podem ser perdidos; (3) o GitHub
+> **Riscos:** (1) enquanto SEC-06 não for resolvida, os outros sites da conta podem ler, apagar ou enviar para
+> fora sua agenda e trocar o código do app; (2) os dados ficam só no aparelho e sem cifra: sem exportar, podem ser perdidos; (3) o GitHub
 > Pages não permite cabeçalhos próprios de segurança; (4) iPhone e parte do Android não verificados;
 > (5) primeira execução do workflow com testes: pode falhar e, nesse caso, nada é publicado;
 > (6) sem revisão de advogado (D-86).
 >
 > **Rollback:** reverter o commit ruim por Pull Request e disparar o mesmo workflow (ensaiado em cerca de
-> 10 minutos; deve demorar mais com os testes no `build`). Não vale para versão que muda o esquema do
+> 10 minutos; com os testes no `build` somam 6 a 7 minutos, e um E2E instável pode barrar a volta). Não vale para versão que muda o esquema do
 > banco (exportar antes e corrigir para a frente, D-63). Tirar do ar: desativar o Pages; o app já
 > instalado continua abrindo a versão guardada no aparelho (`F0V_PAGES_RUNBOOK.md`).
+>
+> **Diferença do requisito:** SEC-22 pede publicar a cada `push`; o workflow é manual.
 >
 > **Depois:** cada nova publicação continua manual e pede "sim".
 >
