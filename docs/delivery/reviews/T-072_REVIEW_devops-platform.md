@@ -31,12 +31,18 @@
 
 | Achado | Gravidade | Ação esperada | Situação |
 |---|---|---|---|
-| G1 | Grave | Marcar o item 4 como "não verificado" | Pendente |
-| G2 | Grave | Marcar o item 6 e V7 como "não verificado" | Pendente |
-| G3 | Grave | Uma linha por item com o vocabulário do aceite; relato geral à parte | Pendente |
-| M1 | Menor | Remover a afirmação sobre aparelho e app publicado | Pendente |
-| M2 | Menor | Corrigir a lista (resolvido junto com G3) | Pendente |
-| M3 | Menor | Registrar o estado de V5 a V8 | Pendente |
-| M4 | Menor | Declarar o aceite não atendido em aparelho e versão | Pendente |
+| G1 | Grave | Marcar o item 4 como "não verificado" | Resolvido em 235f11f |
+| G2 | Grave | Marcar o item 6 e V7 como "não verificado" | Resolvido em 235f11f |
+| G3 | Grave | Uma linha por item com o vocabulário do aceite; relato geral à parte | Resolvido em 235f11f |
+| M1 | Menor | Remover a afirmação sobre aparelho e app publicado | Resolvido em 235f11f |
+| M2 | Menor | Corrigir a lista (resolvido junto com G3) | Resolvido em 235f11f |
+| M3 | Menor | Registrar o estado de V5 a V8 | Resolvido em 235f11f |
+| M4 | Menor | Declarar o aceite não atendido em aparelho e versão | Resolvido em 235f11f |
 
-Veredito: reprovado
+| M5 | Menor | Dizer no resultado que a pessoa optou por não informar modelo e versão | Aberto, não impede |
+
+## Reavaliação (2026-12-27, HEAD 235f11f)
+
+A pessoa foi perguntada "Instalar, usar sem internet, exportar, importar e os avisos funcionaram?" e respondeu "Sim, todos funcionaram". O documento marca como "funciona" só os itens 1 a 3 e 7 a 9; os demais ficam não verificados. G1 a G3 e M1 a M4 estão resolvidos. Modelo e versão não informados (opção da pessoa, segundo o coordenador): limitação declarada, D-57 não atendido.
+
+Veredito: aprovado
