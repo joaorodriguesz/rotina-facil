@@ -1,6 +1,7 @@
-# Publica o app (dist/) no GitHub Pages para teste com DADOS FICTÍCIOS. SÓ MANUAL, só da main.
-# Risco SEC-06 (origem compartilhada) aceito em 2026-12-22: docs/infrastructure/F0V_PAGES_RUNBOOK.md
-# Sem secrets. Não roda os testes (são do ci.yml): conferir o CI verde do commit antes de disparar.
+# Publica o app (dist/) no GitHub Pages. SÓ MANUAL, só da main (SEC-22).
+# O job `build` roda os mesmos testes do ci.yml antes de enviar o pacote; mudou lá, mude aqui.
+# SEC-06 (origem compartilhada) NÃO está atendida; o aceite de 2026-12-22 cobre só dados fictícios:
+# docs/infrastructure/DEPLOY_CHECKLIST_T-091.md. Sem secrets.
 name: Pages app (manual)
 
 on:
@@ -17,7 +18,10 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      # O runner já traz o Google Chrome; o Playwright usa-o e NÃO baixa navegadores.
+      PW_CHANNEL: chrome
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -32,12 +36,31 @@ jobs:
       - name: Instalar dependências (sem scripts de instalação)
         run: npm ci --ignore-scripts
 
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Testes unitários (Vitest)
+        run: npm run test:unit
+
+      - name: Testes unitários (node --test)
+        run: npm run test:unit-node
+
+      - name: Verificações estáticas
+        run: npm run check:static
+
+      - name: Auditoria de dependências de produção (alto e crítico; SEC-20)
+        run: npm audit --omit=dev --audit-level=high
+
       # base './' (vite.config.ts): os recursos resolvem sob /rotina-facil/.
       - name: Build
         run: npm run build
 
       - name: Verificar o pacote
         run: npm run check:bundle
+
+      # Testa o mesmo dist/ que será enviado (o E2E só lê a pasta).
+      - name: E2E (Chrome do runner)
+        run: npm run test:e2e
 
       # App instalável e uso sem internet (T-094): o pacote publicado precisa levar estes arquivos.
       - name: Conferir os arquivos do app instalável
