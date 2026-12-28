@@ -84,16 +84,23 @@ Playwright não é guardado como artefato para diagnóstico. Registrar no rollba
 
 ## Resolução
 
+Reavaliação em 2026-12-27, no commit `79a06a7`, por leitura do diff; sem testes. Os achados acima
+descrevem o commit `122b5ad`.
+
+**M6 (novo).** SEC-35 passou a "Não verificado" e é tipo B, mas não entrou em "O que falta
+(bloqueantes)" nem na tabela do pedido de "sim". Incluir antes de enviar o pedido.
+
 | Achado | Gravidade | Situação | Quando |
 |---|---|---|---|
-| G1 | Grave | Resolvido | Antes de concluir a T-091 e de pedir o "sim" |
-| M1 | Menor | Resolvido | Junto com G1, antes de pedir o "sim" |
-| M2 | Menor | Resolvido | Junto com G1 |
-| M3 | Menor | Resolvido | Quando houver conveniência |
-| M4 | Menor | Resolvido | Quando houver conveniência |
-| M5 | Menor | Resolvido | Quando houver conveniência |
+| G1 | Grave | Resolvido | — |
+| M1 | Menor | Resolvido | — |
+| M2 | Menor | Resolvido | — |
+| M3 | Menor | Resolvido | — |
+| M4 | Menor | Resolvido | — |
+| M5 | Menor | Resolvido | — |
+| M6 | Menor | Resolvido | Antes de enviar o pedido de "sim" |
 
 Os requisitos declarados como não atendidos ou não verificados continuam bloqueando o primeiro deploy
 valendo (seção 7 dos requisitos); isso não conta como falha desta revisão.
 
-Veredito: reprovado
+Veredito: aprovado

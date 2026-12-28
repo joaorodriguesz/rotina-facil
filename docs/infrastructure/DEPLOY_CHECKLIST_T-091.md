@@ -33,6 +33,7 @@ Pela seção 7 dos requisitos, um B não atendido bloqueia o primeiro deploy val
    outra janela em vez de assumir o controle. A revisão da T-061 achou o código mais conservador, mas o
    texto do requisito não foi atualizado e não há "sim" registrado.
 7. **Verificação em duas etapas da conta GitHub (SEC-26): não verificada.** Só você consegue conferir.
+8. **Teste de que arquivos exportados não entram no Git (SEC-35): não verificado.** Falta o teste que o requisito pede, e o `.txt` compartilhado não é coberto pelo `.gitignore`.
 
 ## Como foi verificado
 
@@ -149,6 +150,7 @@ Antes de pedir, escolher o que fazer com cada bloqueante. Cada alteração abaix
 | SEC-21, SEC-27 | Pequena tarefa: script no CI e linha no modelo de PR | Aceite escrito |
 | SEC-28 | "Sim" para atualizar o texto do item (b) | Mudar o código |
 | SEC-26 | Você confere o 2FA | nenhuma |
+| SEC-35 | Pequena tarefa: teste do `.gitignore` e cobrir o `.txt` | Aceite escrito |
 
 "Aceite escrito" segue a seção 7 dos requisitos: justificativa, responsável, prazo e plano.
 
