@@ -19,7 +19,7 @@
 | T-010 | (pessoa) Varredura de segredos | Must | — | T-011 |
 | T-011 | (pessoa) Proteger a main | Must | T-010 | T-012, T-013, T-069 |
 | T-012 | Página mínima F0-V | Must | T-007, T-009, T-011 | T-013 |
-| T-013 | (pessoa) Executar F0-V | Must | T-011, T-012 | T-069 |
+| T-013 | [Removida por D-88] (pessoa) Executar F0-V | Must | T-011, T-012 | T-069 |
 | T-014 | Domínio e calendário | Must | T-005 | T-015, T-016, T-017, T-020 |
 | T-015 | Regras de itens | Must | T-014 | T-019, T-024, T-025, T-046 |
 | T-016 | Forma do caso de uso e store | Must | T-005, T-014 | T-019, T-024, T-029, T-040, T-046, T-078, T-082 |
@@ -75,12 +75,12 @@
 | T-066 | Atualização só por toque | Must | T-060, T-064 | T-067, T-068, T-069 |
 | T-067 | recover.ts e Reparar o app | Must | T-003, T-045, T-066 | T-069, T-085 |
 | T-068 | Primeira execução (02) | Should | T-003, T-032, T-066 | T-083 |
-| T-069 | Preparar o ensaio (depois de F5) | Must | T-011, T-013, T-065, T-066, T-067 | T-070 |
-| T-070 | (pessoa) "Sim" e publicar o ensaio | Must | T-069 | T-071, T-072 |
-| T-071 | (pessoa) Ensaio de rollback | Must | T-070 | T-074 |
-| T-072 | (pessoa) Android com Chrome: V7 e V8 | Must | T-070 | T-074 |
+| T-069 | [Removida por D-88] Preparar o ensaio (depois de F5) | Must | T-011, T-013, T-065, T-066, T-067 | T-070 |
+| T-070 | [Removida por D-88] (pessoa) "Sim" e publicar o ensaio | Must | T-069 | T-071, T-072 |
+| T-071 | (pessoa) Ensaio de rollback | Must | T-088 | T-091 |
+| T-072 | (pessoa) Android com Chrome: V7 e V8 | Must | T-080, T-088 | T-091 |
 | T-073 | iPhone: V1 a V3 não verificado | Must | T-003 | T-074 |
-| T-074 | (pessoa) Retirar o ensaio | Must | T-071, T-072, T-073 | T-089, T-091 |
+| T-074 | [Removida por D-88] (pessoa) Retirar o ensaio | Must | T-071, T-072, T-073 | T-089, T-091 |
 | T-075 | Entrada por voz (04) | Should | T-003, T-032 | T-076, T-086, T-089 |
 | T-076 | Voz na subrotina | Should | T-052, T-075 | — |
 | T-077 | Política pura de lembretes | Must | T-018, T-050 | T-078 |
@@ -95,9 +95,9 @@
 | T-086 | Axe das telas 04 e 22 | Should | T-052, T-075, T-085 | — |
 | T-087 | (pessoa) TalkBack | Should | T-085 | — |
 | T-088 | Fechamento dos portões G1 a G10 (M3) | Must | T-006, T-008, T-023, T-028, T-060, T-065, T-085 | T-089, T-091 |
-| T-089 | (pessoa) Segundo ensaio: V4 a V6 | Should | T-074, T-075, T-080, T-088 | T-090 |
-| T-090 | (pessoa) Retirar o segundo ensaio | Should | T-089 | — |
-| T-091 | Checklist do primeiro deploy | Must | T-074, T-088 | T-092 |
+| T-089 | [Removida por D-88] (pessoa) Segundo ensaio: V4 a V6 | Should | T-074, T-075, T-080, T-088 | T-090 |
+| T-090 | [Removida por D-88] (pessoa) Retirar o segundo ensaio | Should | T-089 | — |
+| T-091 | Checklist do primeiro deploy | Must | T-071, T-072, T-088 | T-092 |
 | T-092 | (pessoa) Primeiro deploy valendo | Must | T-091 | — |
 
 ## Dependências externas
